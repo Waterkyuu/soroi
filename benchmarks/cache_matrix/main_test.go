@@ -49,6 +49,10 @@ func TestRenderReport(t *testing.T) {
 	if got := strings.Count(report, "| BenchmarkCacheBaseline/"); got != 48 {
 		t.Fatalf("got %d report rows, want 48", got)
 	}
+	decimalReport, err := renderReport(matrixOutput(4, 1.1), after, "")
+	if err != nil || !strings.Contains(decimalReport, "14.3 (11–17.6)") {
+		t.Fatalf("decimal medians should avoid floating-point display noise: %v", err)
+	}
 
 	cases := map[string][]byte{
 		"missing round": matrixOutput(3, 1),

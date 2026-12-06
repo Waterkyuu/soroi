@@ -315,6 +315,10 @@ func renderReport(before, after []byte, metadata string) (string, error) {
 	fmt.Fprintln(&report, "Four samples per case and version; median is the mean of the middle two values.")
 	fmt.Fprintln(
 		&report,
+		"Time values use up to six significant digits. Go truncates allocs/op to an integer; Mixed may show 0 allocs/op with nonzero B/op.",
+	)
+	fmt.Fprintln(
+		&report,
 		"Time ranges show observed minimum–maximum. Small changes and overlapping ranges require more sampling; these results do not establish statistical significance.",
 	)
 	fmt.Fprintln(
@@ -345,7 +349,7 @@ func renderReport(before, after []byte, metadata string) (string, error) {
 		rightBytes, _, _ := metricSummary(candidate[name], 1)
 		leftAllocs, _, _ := metricSummary(baseline[name], 2)
 		rightAllocs, _, _ := metricSummary(candidate[name], 2)
-		fmt.Fprintf(&report, "| %s | %g (%g–%g) | %g (%g–%g) | %+.1f%% | %g | %g | %g | %g |\n",
+		fmt.Fprintf(&report, "| %s | %.6g (%.6g–%.6g) | %.6g (%.6g–%.6g) | %+.1f%% | %g | %g | %g | %g |\n",
 			name, left, lowLeft, highLeft, right, lowRight, highRight, (right/left-1)*100,
 			leftBytes, rightBytes, leftAllocs, rightAllocs)
 	}
