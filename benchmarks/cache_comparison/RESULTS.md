@@ -3,7 +3,7 @@
 Recorded on October 31, 2026: Apple M3 Pro, Darwin ARM64, Go 1.27.1,
 Otter v2.4.0, Redis 8.10.0. The Soroi baseline is
 `2daa75e6b1c2a82b03de329305765ebd523228ae`. See [methodology](README.md),
-[baseline output](before-darwin-arm64.txt), and [optimized output](after-darwin-arm64.txt).
+[baseline output](archive/README.md#before-darwin-arm64txt), and [optimized output](archive/README.md#after-darwin-arm64txt).
 
 Both binaries were built with the same benchmark sources and dependency graph.
 Only the Soroi source replacement differed. Measurements ran sequentially,

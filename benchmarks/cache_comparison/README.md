@@ -116,3 +116,10 @@ go tool pprof -top /tmp/soroi-comparison.test /tmp/soroi-mutex.pprof
 
 Use a separate allocation profile to locate heap traffic. Profiling changes
 timing, so profile samples do not replace the uninstrumented comparison.
+
+## Historical samples
+
+Older raw samples are preserved in [the compressed archive](archive/README.md).
+Its index records original source revisions and SHA-256 checksums. The latest
+landed snapshot samples remain in `landed-single-key-snapshots-darwin-arm64.txt`.
+For required soroi before/after comparisons, use [the cache matrix](../cache_matrix/README.md).
