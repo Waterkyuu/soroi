@@ -10,17 +10,20 @@ import (
 	"github.com/Waterkyuu/soroi"
 )
 
-// BenchmarkCacheBaseline measures warm public value reads and overwrites across cache policies.
+// BenchmarkCacheBaseline measures warm public reads, overwrites and mixed traffic across cache policies.
 func BenchmarkCacheBaseline(b *testing.B) {
 	policies := []struct {
-		name    string
+		// name preserves the policy label used in historical measurements.
+		name string
+		// options enables one policy without changing the default clock or other policies.
 		options soroi.Options
 	}{
-		{"Default", soroi.Options{}},
-		{"MaxAge", soroi.Options{MaxAge: time.Hour}},
-		{"GCTime", soroi.Options{GCTime: time.Hour}},
+		{name: "Default", options: soroi.Options{}},
+		{name: "MaxAge", options: soroi.Options{MaxAge: time.Hour}},
+		{name: "GCTime", options: soroi.Options{GCTime: time.Hour}},
+		{name: "MaxEntries", options: soroi.Options{MaxEntries: 1024}},
 	}
-	for _, operation := range []string{"Get", "Set"} {
+	for _, operation := range []string{"Get", "Set", "Mixed"} {
 		for _, keys := range []int{1, 1024} {
 			for _, policy := range policies {
 				name := fmt.Sprintf("%s/Keys=%d/%s", operation, keys, policy.name)
@@ -75,6 +78,32 @@ func measureCacheBaseline(b *testing.B, operation string, keyCount int, options 
 			return
 		}
 		generation := 1
+		if operation == "Mixed" {
+			write := true
+			for pb.Next() {
+				if write {
+					if err := soroi.Set(client, stripe[index], values[generation]); err != nil {
+						b.Error(err)
+						return
+					}
+					write = false
+					continue
+				}
+				// Shared-key writers can replace our value before this read; either prepared value is valid.
+				value, ok := client.Get(stripe[index])
+				if !ok || (value != values[0] && value != values[1]) {
+					b.Errorf("mixed read failed for %v: %v", stripe[index], value)
+					return
+				}
+				write = true
+				index++
+				if index == len(stripe) {
+					index = 0
+					generation ^= 1
+				}
+			}
+			return
+		}
 		for pb.Next() {
 			if err := soroi.Set(client, stripe[index], values[generation]); err != nil {
 				b.Error(err)

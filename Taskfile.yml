@@ -18,6 +18,7 @@ tasks:
         echo "  task test              Run tests with race detection"
         echo "  task test-cover        Run tests with coverage"
         echo "  task build             Compile the library"
+        echo "  task bench-cache       Compare the cache matrix (BASELINE=<commit>)"
         echo "  task hooks             Install local Git hooks"
   fmt:
     desc: Format Go source
@@ -42,6 +43,14 @@ tasks:
     desc: Compile the library
     cmds:
       - go build ./...
+  bench-cache:
+    desc: Compare all 48 cache cases against BASELINE with four samples per version
+    env:
+      SOROI_BENCH_BASELINE: '{{.BASELINE | default ""}}'
+      SOROI_BENCH_TIME: '{{.BENCHTIME | default "300ms"}}'
+      SOROI_BENCH_OUTPUT: '{{.OUTPUT | default ""}}'
+    cmds:
+      - go run ./benchmarks/cache_matrix -baseline "$SOROI_BENCH_BASELINE" -benchtime "$SOROI_BENCH_TIME" -output "$SOROI_BENCH_OUTPUT"
   hooks:
     desc: Install local Git hooks
     preconditions:
