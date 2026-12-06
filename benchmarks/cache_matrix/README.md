@@ -2,8 +2,8 @@
 
 Use this command after each performance optimization to compare every required
 cache workload with its pre-optimization version. AI agents must complete this
-comparison before committing an optimization, as specified in the root
-[AGENTS.md](../../AGENTS.md).
+comparison before committing an optimization, as specified in the
+[performance optimization standard](../../references/performance-optimization.md).
 
 ## Run a comparison
 
@@ -103,6 +103,7 @@ The report retains zeros for B/op and allocs/op and shows minimum–maximum time
 ranges. Negative time change means faster execution. Parallel ns/op measures
 aggregate throughput, not individual request latency. Every row is reported
 separately; there is no combined performance score or automatic percentage gate.
+Go truncates allocs/op to an integer; Mixed may show zero with nonzero B/op.
 Four samples describe trends; small changes or noisy ranges require additional
 independent runs and, when needed, more samples for statistical analysis.
 
