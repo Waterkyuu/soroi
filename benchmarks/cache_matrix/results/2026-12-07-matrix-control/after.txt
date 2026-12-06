@@ -1,0 +1,220 @@
+
+# Round 1: after
+goos: darwin
+goarch: arm64
+pkg: github.com/Waterkyuu/soroi
+cpu: Apple M3 Pro
+BenchmarkCacheBaseline/Get/Keys=1/Default           	17956474	        19.97 ns/op	       0 B/op	       0 allocs/op
+BenchmarkCacheBaseline/Get/Keys=1/Default-8         	92843326	         3.552 ns/op	       0 B/op	       0 allocs/op
+BenchmarkCacheBaseline/Get/Keys=1/MaxAge            	 6861248	        51.61 ns/op	       0 B/op	       0 allocs/op
+BenchmarkCacheBaseline/Get/Keys=1/MaxAge-8          	42039700	         8.755 ns/op	       0 B/op	       0 allocs/op
+BenchmarkCacheBaseline/Get/Keys=1/GCTime            	 9634286	        39.92 ns/op	       0 B/op	       0 allocs/op
+BenchmarkCacheBaseline/Get/Keys=1/GCTime-8          	 4488733	        77.96 ns/op	       0 B/op	       0 allocs/op
+BenchmarkCacheBaseline/Get/Keys=1/MaxEntries        	  935266	       382.4 ns/op	       0 B/op	       0 allocs/op
+BenchmarkCacheBaseline/Get/Keys=1/MaxEntries-8      	  625791	       568.2 ns/op	       0 B/op	       0 allocs/op
+BenchmarkCacheBaseline/Get/Keys=1024/Default        	11672283	        30.61 ns/op	       0 B/op	       0 allocs/op
+BenchmarkCacheBaseline/Get/Keys=1024/Default-8      	73980976	         4.888 ns/op	       0 B/op	       0 allocs/op
+BenchmarkCacheBaseline/Get/Keys=1024/MaxAge         	 5855248	        61.67 ns/op	       0 B/op	       0 allocs/op
+BenchmarkCacheBaseline/Get/Keys=1024/MaxAge-8       	35336109	        10.68 ns/op	       0 B/op	       0 allocs/op
+BenchmarkCacheBaseline/Get/Keys=1024/GCTime         	 8001658	        44.23 ns/op	       0 B/op	       0 allocs/op
+BenchmarkCacheBaseline/Get/Keys=1024/GCTime-8       	43391356	         8.025 ns/op	       0 B/op	       0 allocs/op
+BenchmarkCacheBaseline/Get/Keys=1024/MaxEntries     	  906134	       398.0 ns/op	       0 B/op	       0 allocs/op
+BenchmarkCacheBaseline/Get/Keys=1024/MaxEntries-8   	  579577	       624.8 ns/op	       0 B/op	       0 allocs/op
+BenchmarkCacheBaseline/Set/Keys=1/Default           	 3265687	       111.2 ns/op	      64 B/op	       1 allocs/op
+BenchmarkCacheBaseline/Set/Keys=1/Default-8         	 1526893	       229.7 ns/op	      64 B/op	       1 allocs/op
+BenchmarkCacheBaseline/Set/Keys=1/MaxAge            	 3188838	       114.4 ns/op	      64 B/op	       1 allocs/op
+BenchmarkCacheBaseline/Set/Keys=1/MaxAge-8          	 1782259	       209.5 ns/op	      64 B/op	       1 allocs/op
+BenchmarkCacheBaseline/Set/Keys=1/GCTime            	 2545002	       144.6 ns/op	      64 B/op	       1 allocs/op
+BenchmarkCacheBaseline/Set/Keys=1/GCTime-8          	 1700019	       212.5 ns/op	      64 B/op	       1 allocs/op
+BenchmarkCacheBaseline/Set/Keys=1/MaxEntries        	  847856	       421.4 ns/op	       0 B/op	       0 allocs/op
+BenchmarkCacheBaseline/Set/Keys=1/MaxEntries-8      	  592754	       616.6 ns/op	       0 B/op	       0 allocs/op
+BenchmarkCacheBaseline/Set/Keys=1024/Default        	 2834398	       125.6 ns/op	      64 B/op	       1 allocs/op
+BenchmarkCacheBaseline/Set/Keys=1024/Default-8      	 7331216	        47.69 ns/op	      64 B/op	       1 allocs/op
+BenchmarkCacheBaseline/Set/Keys=1024/MaxAge         	 2783527	       128.9 ns/op	      64 B/op	       1 allocs/op
+BenchmarkCacheBaseline/Set/Keys=1024/MaxAge-8       	 7378081	        48.64 ns/op	      64 B/op	       1 allocs/op
+BenchmarkCacheBaseline/Set/Keys=1024/GCTime         	 2169669	       165.6 ns/op	      64 B/op	       1 allocs/op
+BenchmarkCacheBaseline/Set/Keys=1024/GCTime-8       	 5861930	        61.15 ns/op	      64 B/op	       1 allocs/op
+BenchmarkCacheBaseline/Set/Keys=1024/MaxEntries     	  811822	       444.8 ns/op	       0 B/op	       0 allocs/op
+BenchmarkCacheBaseline/Set/Keys=1024/MaxEntries-8   	  513277	       686.0 ns/op	       0 B/op	       0 allocs/op
+BenchmarkCacheBaseline/Mixed/Keys=1/Default         	 5321451	        72.06 ns/op	      32 B/op	       0 allocs/op
+BenchmarkCacheBaseline/Mixed/Keys=1/Default-8       	 2548633	       141.5 ns/op	      32 B/op	       0 allocs/op
+BenchmarkCacheBaseline/Mixed/Keys=1/MaxAge          	 4373464	        84.49 ns/op	      32 B/op	       0 allocs/op
+BenchmarkCacheBaseline/Mixed/Keys=1/MaxAge-8        	 2179124	       166.5 ns/op	      32 B/op	       0 allocs/op
+BenchmarkCacheBaseline/Mixed/Keys=1/GCTime          	 3994660	        92.12 ns/op	      32 B/op	       0 allocs/op
+BenchmarkCacheBaseline/Mixed/Keys=1/GCTime-8        	 2300396	       150.2 ns/op	      32 B/op	       0 allocs/op
+BenchmarkCacheBaseline/Mixed/Keys=1/MaxEntries      	  876400	       405.7 ns/op	       0 B/op	       0 allocs/op
+BenchmarkCacheBaseline/Mixed/Keys=1/MaxEntries-8    	  589274	       603.3 ns/op	       0 B/op	       0 allocs/op
+BenchmarkCacheBaseline/Mixed/Keys=1024/Default      	 4413717	        83.17 ns/op	      32 B/op	       0 allocs/op
+BenchmarkCacheBaseline/Mixed/Keys=1024/Default-8    	11607458	        30.22 ns/op	      32 B/op	       0 allocs/op
+BenchmarkCacheBaseline/Mixed/Keys=1024/MaxAge       	 3578569	        99.76 ns/op	      32 B/op	       0 allocs/op
+BenchmarkCacheBaseline/Mixed/Keys=1024/MaxAge-8     	10475938	        34.48 ns/op	      32 B/op	       0 allocs/op
+BenchmarkCacheBaseline/Mixed/Keys=1024/GCTime       	 3254097	       110.5 ns/op	      32 B/op	       0 allocs/op
+BenchmarkCacheBaseline/Mixed/Keys=1024/GCTime-8     	 9088489	        38.09 ns/op	      32 B/op	       0 allocs/op
+BenchmarkCacheBaseline/Mixed/Keys=1024/MaxEntries   	  865194	       419.5 ns/op	       0 B/op	       0 allocs/op
+BenchmarkCacheBaseline/Mixed/Keys=1024/MaxEntries-8 	  564952	       642.2 ns/op	       0 B/op	       0 allocs/op
+PASS
+
+# Round 2: after
+goos: darwin
+goarch: arm64
+pkg: github.com/Waterkyuu/soroi
+cpu: Apple M3 Pro
+BenchmarkCacheBaseline/Get/Keys=1/Default           	18320415	        19.63 ns/op	       0 B/op	       0 allocs/op
+BenchmarkCacheBaseline/Get/Keys=1/Default-8         	100000000	         3.506 ns/op	       0 B/op	       0 allocs/op
+BenchmarkCacheBaseline/Get/Keys=1/MaxAge            	 6873808	        54.89 ns/op	       0 B/op	       0 allocs/op
+BenchmarkCacheBaseline/Get/Keys=1/MaxAge-8          	38275305	         9.096 ns/op	       0 B/op	       0 allocs/op
+BenchmarkCacheBaseline/Get/Keys=1/GCTime            	 9259516	        36.80 ns/op	       0 B/op	       0 allocs/op
+BenchmarkCacheBaseline/Get/Keys=1/GCTime-8          	 4383314	        79.47 ns/op	       0 B/op	       0 allocs/op
+BenchmarkCacheBaseline/Get/Keys=1/MaxEntries        	  871388	       413.7 ns/op	       0 B/op	       0 allocs/op
+BenchmarkCacheBaseline/Get/Keys=1/MaxEntries-8      	  614994	       563.6 ns/op	       0 B/op	       0 allocs/op
+BenchmarkCacheBaseline/Get/Keys=1024/Default        	11498780	        30.28 ns/op	       0 B/op	       0 allocs/op
+BenchmarkCacheBaseline/Get/Keys=1024/Default-8      	72966810	         5.366 ns/op	       0 B/op	       0 allocs/op
+BenchmarkCacheBaseline/Get/Keys=1024/MaxAge         	 5763000	        61.18 ns/op	       0 B/op	       0 allocs/op
+BenchmarkCacheBaseline/Get/Keys=1024/MaxAge-8       	35503833	        10.30 ns/op	       0 B/op	       0 allocs/op
+BenchmarkCacheBaseline/Get/Keys=1024/GCTime         	 7973509	        45.28 ns/op	       0 B/op	       0 allocs/op
+BenchmarkCacheBaseline/Get/Keys=1024/GCTime-8       	43939947	         7.852 ns/op	       0 B/op	       0 allocs/op
+BenchmarkCacheBaseline/Get/Keys=1024/MaxEntries     	  882244	       397.8 ns/op	       0 B/op	       0 allocs/op
+BenchmarkCacheBaseline/Get/Keys=1024/MaxEntries-8   	  575722	       627.4 ns/op	       0 B/op	       0 allocs/op
+BenchmarkCacheBaseline/Set/Keys=1/Default           	 3325250	       109.3 ns/op	      64 B/op	       1 allocs/op
+BenchmarkCacheBaseline/Set/Keys=1/Default-8         	 1830292	       237.4 ns/op	      64 B/op	       1 allocs/op
+BenchmarkCacheBaseline/Set/Keys=1/MaxAge            	 2626563	       115.2 ns/op	      64 B/op	       1 allocs/op
+BenchmarkCacheBaseline/Set/Keys=1/MaxAge-8          	 1570891	       234.7 ns/op	      64 B/op	       1 allocs/op
+BenchmarkCacheBaseline/Set/Keys=1/GCTime            	 2476431	       150.0 ns/op	      64 B/op	       1 allocs/op
+BenchmarkCacheBaseline/Set/Keys=1/GCTime-8          	 1656181	       202.0 ns/op	      64 B/op	       1 allocs/op
+BenchmarkCacheBaseline/Set/Keys=1/MaxEntries        	  873097	       426.3 ns/op	       0 B/op	       0 allocs/op
+BenchmarkCacheBaseline/Set/Keys=1/MaxEntries-8      	  568226	       621.0 ns/op	       0 B/op	       0 allocs/op
+BenchmarkCacheBaseline/Set/Keys=1024/Default        	 2939864	       124.7 ns/op	      64 B/op	       1 allocs/op
+BenchmarkCacheBaseline/Set/Keys=1024/Default-8      	 7152974	        47.57 ns/op	      64 B/op	       1 allocs/op
+BenchmarkCacheBaseline/Set/Keys=1024/MaxAge         	 2883666	       146.4 ns/op	      64 B/op	       1 allocs/op
+BenchmarkCacheBaseline/Set/Keys=1024/MaxAge-8       	 6991806	        48.65 ns/op	      64 B/op	       1 allocs/op
+BenchmarkCacheBaseline/Set/Keys=1024/GCTime         	 2218357	       164.3 ns/op	      64 B/op	       1 allocs/op
+BenchmarkCacheBaseline/Set/Keys=1024/GCTime-8       	 5862810	        60.34 ns/op	      64 B/op	       1 allocs/op
+BenchmarkCacheBaseline/Set/Keys=1024/MaxEntries     	  811549	       438.1 ns/op	       0 B/op	       0 allocs/op
+BenchmarkCacheBaseline/Set/Keys=1024/MaxEntries-8   	  518850	       685.4 ns/op	       0 B/op	       0 allocs/op
+BenchmarkCacheBaseline/Mixed/Keys=1/Default         	 5387164	        69.55 ns/op	      32 B/op	       0 allocs/op
+BenchmarkCacheBaseline/Mixed/Keys=1/Default-8       	 2647590	       137.9 ns/op	      32 B/op	       0 allocs/op
+BenchmarkCacheBaseline/Mixed/Keys=1/MaxAge          	 4480170	        84.56 ns/op	      32 B/op	       0 allocs/op
+BenchmarkCacheBaseline/Mixed/Keys=1/MaxAge-8        	 2308123	       160.9 ns/op	      32 B/op	       0 allocs/op
+BenchmarkCacheBaseline/Mixed/Keys=1/GCTime          	 4054150	        90.82 ns/op	      32 B/op	       0 allocs/op
+BenchmarkCacheBaseline/Mixed/Keys=1/GCTime-8        	 2636400	       157.0 ns/op	      32 B/op	       0 allocs/op
+BenchmarkCacheBaseline/Mixed/Keys=1/MaxEntries      	  870572	       403.6 ns/op	       0 B/op	       0 allocs/op
+BenchmarkCacheBaseline/Mixed/Keys=1/MaxEntries-8    	  535935	       609.6 ns/op	       0 B/op	       0 allocs/op
+BenchmarkCacheBaseline/Mixed/Keys=1024/Default      	 4555741	        79.43 ns/op	      32 B/op	       0 allocs/op
+BenchmarkCacheBaseline/Mixed/Keys=1024/Default-8    	12202975	        27.85 ns/op	      32 B/op	       0 allocs/op
+BenchmarkCacheBaseline/Mixed/Keys=1024/MaxAge       	 3788335	        97.72 ns/op	      32 B/op	       0 allocs/op
+BenchmarkCacheBaseline/Mixed/Keys=1024/MaxAge-8     	10848696	        32.47 ns/op	      32 B/op	       0 allocs/op
+BenchmarkCacheBaseline/Mixed/Keys=1024/GCTime       	 3417189	       108.5 ns/op	      32 B/op	       0 allocs/op
+BenchmarkCacheBaseline/Mixed/Keys=1024/GCTime-8     	 9121341	        36.54 ns/op	      32 B/op	       0 allocs/op
+BenchmarkCacheBaseline/Mixed/Keys=1024/MaxEntries   	  864337	       415.5 ns/op	       0 B/op	       0 allocs/op
+BenchmarkCacheBaseline/Mixed/Keys=1024/MaxEntries-8 	  556869	       645.9 ns/op	       0 B/op	       0 allocs/op
+PASS
+
+# Round 3: after
+goos: darwin
+goarch: arm64
+pkg: github.com/Waterkyuu/soroi
+cpu: Apple M3 Pro
+BenchmarkCacheBaseline/Get/Keys=1/Default           	18737800	        19.20 ns/op	       0 B/op	       0 allocs/op
+BenchmarkCacheBaseline/Get/Keys=1/Default-8         	100000000	         3.285 ns/op	       0 B/op	       0 allocs/op
+BenchmarkCacheBaseline/Get/Keys=1/MaxAge            	 7019790	        50.27 ns/op	       0 B/op	       0 allocs/op
+BenchmarkCacheBaseline/Get/Keys=1/MaxAge-8          	42044614	         8.922 ns/op	       0 B/op	       0 allocs/op
+BenchmarkCacheBaseline/Get/Keys=1/GCTime            	10355862	        34.48 ns/op	       0 B/op	       0 allocs/op
+BenchmarkCacheBaseline/Get/Keys=1/GCTime-8          	 4578259	        86.16 ns/op	       0 B/op	       0 allocs/op
+BenchmarkCacheBaseline/Get/Keys=1/MaxEntries        	  863222	       392.6 ns/op	       0 B/op	       0 allocs/op
+BenchmarkCacheBaseline/Get/Keys=1/MaxEntries-8      	  737458	       563.3 ns/op	       0 B/op	       0 allocs/op
+BenchmarkCacheBaseline/Get/Keys=1024/Default        	11307064	        30.73 ns/op	       0 B/op	       0 allocs/op
+BenchmarkCacheBaseline/Get/Keys=1024/Default-8      	68537113	         5.155 ns/op	       0 B/op	       0 allocs/op
+BenchmarkCacheBaseline/Get/Keys=1024/MaxAge         	 5726188	        62.06 ns/op	       0 B/op	       0 allocs/op
+BenchmarkCacheBaseline/Get/Keys=1024/MaxAge-8       	33580785	        11.19 ns/op	       0 B/op	       0 allocs/op
+BenchmarkCacheBaseline/Get/Keys=1024/GCTime         	 7997030	        45.77 ns/op	       0 B/op	       0 allocs/op
+BenchmarkCacheBaseline/Get/Keys=1024/GCTime-8       	43458999	         8.671 ns/op	       0 B/op	       0 allocs/op
+BenchmarkCacheBaseline/Get/Keys=1024/MaxEntries     	  908316	       412.2 ns/op	       0 B/op	       0 allocs/op
+BenchmarkCacheBaseline/Get/Keys=1024/MaxEntries-8   	  601641	       595.7 ns/op	       0 B/op	       0 allocs/op
+BenchmarkCacheBaseline/Set/Keys=1/Default           	 3300423	       109.0 ns/op	      64 B/op	       1 allocs/op
+BenchmarkCacheBaseline/Set/Keys=1/Default-8         	 1892142	       229.7 ns/op	      64 B/op	       1 allocs/op
+BenchmarkCacheBaseline/Set/Keys=1/MaxAge            	 3280644	       112.5 ns/op	      64 B/op	       1 allocs/op
+BenchmarkCacheBaseline/Set/Keys=1/MaxAge-8          	 1853022	       233.6 ns/op	      64 B/op	       1 allocs/op
+BenchmarkCacheBaseline/Set/Keys=1/GCTime            	 2505820	       144.2 ns/op	      64 B/op	       1 allocs/op
+BenchmarkCacheBaseline/Set/Keys=1/GCTime-8          	 1606142	       200.1 ns/op	      64 B/op	       1 allocs/op
+BenchmarkCacheBaseline/Set/Keys=1/MaxEntries        	  857653	       425.6 ns/op	       0 B/op	       0 allocs/op
+BenchmarkCacheBaseline/Set/Keys=1/MaxEntries-8      	  569596	       621.2 ns/op	       0 B/op	       0 allocs/op
+BenchmarkCacheBaseline/Set/Keys=1024/Default        	 2860825	       128.3 ns/op	      64 B/op	       1 allocs/op
+BenchmarkCacheBaseline/Set/Keys=1024/Default-8      	 6550048	        52.37 ns/op	      64 B/op	       1 allocs/op
+BenchmarkCacheBaseline/Set/Keys=1024/MaxAge         	 2770108	       129.1 ns/op	      64 B/op	       1 allocs/op
+BenchmarkCacheBaseline/Set/Keys=1024/MaxAge-8       	 7062464	        48.18 ns/op	      64 B/op	       1 allocs/op
+BenchmarkCacheBaseline/Set/Keys=1024/GCTime         	 2212784	       163.5 ns/op	      64 B/op	       1 allocs/op
+BenchmarkCacheBaseline/Set/Keys=1024/GCTime-8       	 5947410	        60.54 ns/op	      64 B/op	       1 allocs/op
+BenchmarkCacheBaseline/Set/Keys=1024/MaxEntries     	  829922	       434.0 ns/op	       0 B/op	       0 allocs/op
+BenchmarkCacheBaseline/Set/Keys=1024/MaxEntries-8   	  514135	       682.5 ns/op	       0 B/op	       0 allocs/op
+BenchmarkCacheBaseline/Mixed/Keys=1/Default         	 4983706	        73.34 ns/op	      32 B/op	       0 allocs/op
+BenchmarkCacheBaseline/Mixed/Keys=1/Default-8       	 3066670	       133.0 ns/op	      32 B/op	       0 allocs/op
+BenchmarkCacheBaseline/Mixed/Keys=1/MaxAge          	 4422556	        90.79 ns/op	      32 B/op	       0 allocs/op
+BenchmarkCacheBaseline/Mixed/Keys=1/MaxAge-8        	 2235895	       154.7 ns/op	      32 B/op	       0 allocs/op
+BenchmarkCacheBaseline/Mixed/Keys=1/GCTime          	 4026777	        93.64 ns/op	      32 B/op	       0 allocs/op
+BenchmarkCacheBaseline/Mixed/Keys=1/GCTime-8        	 2240774	       147.6 ns/op	      32 B/op	       0 allocs/op
+BenchmarkCacheBaseline/Mixed/Keys=1/MaxEntries      	  900514	       408.8 ns/op	       0 B/op	       0 allocs/op
+BenchmarkCacheBaseline/Mixed/Keys=1/MaxEntries-8    	  584628	       600.4 ns/op	       0 B/op	       0 allocs/op
+BenchmarkCacheBaseline/Mixed/Keys=1024/Default      	 4504240	        82.82 ns/op	      32 B/op	       0 allocs/op
+BenchmarkCacheBaseline/Mixed/Keys=1024/Default-8    	 9784546	        34.16 ns/op	      32 B/op	       0 allocs/op
+BenchmarkCacheBaseline/Mixed/Keys=1024/MaxAge       	 3397194	       110.7 ns/op	      32 B/op	       0 allocs/op
+BenchmarkCacheBaseline/Mixed/Keys=1024/MaxAge-8     	 9834340	        37.35 ns/op	      32 B/op	       0 allocs/op
+BenchmarkCacheBaseline/Mixed/Keys=1024/GCTime       	 3155834	       111.6 ns/op	      32 B/op	       0 allocs/op
+BenchmarkCacheBaseline/Mixed/Keys=1024/GCTime-8     	 8579701	        39.80 ns/op	      32 B/op	       0 allocs/op
+BenchmarkCacheBaseline/Mixed/Keys=1024/MaxEntries   	  834249	       432.2 ns/op	       0 B/op	       0 allocs/op
+BenchmarkCacheBaseline/Mixed/Keys=1024/MaxEntries-8 	  565821	       667.8 ns/op	       0 B/op	       0 allocs/op
+PASS
+
+# Round 4: after
+goos: darwin
+goarch: arm64
+pkg: github.com/Waterkyuu/soroi
+cpu: Apple M3 Pro
+BenchmarkCacheBaseline/Get/Keys=1/Default           	18248251	        20.18 ns/op	       0 B/op	       0 allocs/op
+BenchmarkCacheBaseline/Get/Keys=1/Default-8         	88811216	         3.675 ns/op	       0 B/op	       0 allocs/op
+BenchmarkCacheBaseline/Get/Keys=1/MaxAge            	 6931640	        50.35 ns/op	       0 B/op	       0 allocs/op
+BenchmarkCacheBaseline/Get/Keys=1/MaxAge-8          	42850128	         8.939 ns/op	       0 B/op	       0 allocs/op
+BenchmarkCacheBaseline/Get/Keys=1/GCTime            	 8850128	        37.95 ns/op	       0 B/op	       0 allocs/op
+BenchmarkCacheBaseline/Get/Keys=1/GCTime-8          	 4320554	        78.46 ns/op	       0 B/op	       0 allocs/op
+BenchmarkCacheBaseline/Get/Keys=1/MaxEntries        	  945490	       379.6 ns/op	       0 B/op	       0 allocs/op
+BenchmarkCacheBaseline/Get/Keys=1/MaxEntries-8      	  624759	       573.1 ns/op	       0 B/op	       0 allocs/op
+BenchmarkCacheBaseline/Get/Keys=1024/Default        	12076669	        29.74 ns/op	       0 B/op	       0 allocs/op
+BenchmarkCacheBaseline/Get/Keys=1024/Default-8      	74581766	         4.835 ns/op	       0 B/op	       0 allocs/op
+BenchmarkCacheBaseline/Get/Keys=1024/MaxAge         	 5984294	        60.84 ns/op	       0 B/op	       0 allocs/op
+BenchmarkCacheBaseline/Get/Keys=1024/MaxAge-8       	36540339	        10.38 ns/op	       0 B/op	       0 allocs/op
+BenchmarkCacheBaseline/Get/Keys=1024/GCTime         	 7980786	        45.28 ns/op	       0 B/op	       0 allocs/op
+BenchmarkCacheBaseline/Get/Keys=1024/GCTime-8       	46475851	         8.151 ns/op	       0 B/op	       0 allocs/op
+BenchmarkCacheBaseline/Get/Keys=1024/MaxEntries     	  799267	       413.7 ns/op	       0 B/op	       0 allocs/op
+BenchmarkCacheBaseline/Get/Keys=1024/MaxEntries-8   	  562404	       612.9 ns/op	       0 B/op	       0 allocs/op
+BenchmarkCacheBaseline/Set/Keys=1/Default           	 3300246	       113.4 ns/op	      64 B/op	       1 allocs/op
+BenchmarkCacheBaseline/Set/Keys=1/Default-8         	 1815598	       232.8 ns/op	      64 B/op	       1 allocs/op
+BenchmarkCacheBaseline/Set/Keys=1/MaxAge            	 3180763	       112.9 ns/op	      64 B/op	       1 allocs/op
+BenchmarkCacheBaseline/Set/Keys=1/MaxAge-8          	 1511845	       235.7 ns/op	      64 B/op	       1 allocs/op
+BenchmarkCacheBaseline/Set/Keys=1/GCTime            	 2245443	       157.3 ns/op	      64 B/op	       1 allocs/op
+BenchmarkCacheBaseline/Set/Keys=1/GCTime-8          	 1693338	       210.4 ns/op	      64 B/op	       1 allocs/op
+BenchmarkCacheBaseline/Set/Keys=1/MaxEntries        	  817492	       443.7 ns/op	       0 B/op	       0 allocs/op
+BenchmarkCacheBaseline/Set/Keys=1/MaxEntries-8      	  580137	       623.1 ns/op	       0 B/op	       0 allocs/op
+BenchmarkCacheBaseline/Set/Keys=1024/Default        	 2891566	       128.4 ns/op	      64 B/op	       1 allocs/op
+BenchmarkCacheBaseline/Set/Keys=1024/Default-8      	 7307906	        51.98 ns/op	      64 B/op	       1 allocs/op
+BenchmarkCacheBaseline/Set/Keys=1024/MaxAge         	 2855209	       129.0 ns/op	      64 B/op	       1 allocs/op
+BenchmarkCacheBaseline/Set/Keys=1024/MaxAge-8       	 6988334	        48.61 ns/op	      64 B/op	       1 allocs/op
+BenchmarkCacheBaseline/Set/Keys=1024/GCTime         	 2200310	       165.9 ns/op	      64 B/op	       1 allocs/op
+BenchmarkCacheBaseline/Set/Keys=1024/GCTime-8       	 5951932	        60.11 ns/op	      64 B/op	       1 allocs/op
+BenchmarkCacheBaseline/Set/Keys=1024/MaxEntries     	  830457	       432.7 ns/op	       0 B/op	       0 allocs/op
+BenchmarkCacheBaseline/Set/Keys=1024/MaxEntries-8   	  516032	       683.9 ns/op	       0 B/op	       0 allocs/op
+BenchmarkCacheBaseline/Mixed/Keys=1/Default         	 5299432	        72.83 ns/op	      32 B/op	       0 allocs/op
+BenchmarkCacheBaseline/Mixed/Keys=1/Default-8       	 2959630	       140.3 ns/op	      32 B/op	       0 allocs/op
+BenchmarkCacheBaseline/Mixed/Keys=1/MaxAge          	 4277182	        86.94 ns/op	      32 B/op	       0 allocs/op
+BenchmarkCacheBaseline/Mixed/Keys=1/MaxAge-8        	 2371617	       159.6 ns/op	      32 B/op	       0 allocs/op
+BenchmarkCacheBaseline/Mixed/Keys=1/GCTime          	 4072460	        92.71 ns/op	      32 B/op	       0 allocs/op
+BenchmarkCacheBaseline/Mixed/Keys=1/GCTime-8        	 2657379	       135.3 ns/op	      32 B/op	       0 allocs/op
+BenchmarkCacheBaseline/Mixed/Keys=1/MaxEntries      	  890078	       403.2 ns/op	       0 B/op	       0 allocs/op
+BenchmarkCacheBaseline/Mixed/Keys=1/MaxEntries-8    	  582606	       597.7 ns/op	       0 B/op	       0 allocs/op
+BenchmarkCacheBaseline/Mixed/Keys=1024/Default      	 4286931	        84.92 ns/op	      32 B/op	       0 allocs/op
+BenchmarkCacheBaseline/Mixed/Keys=1024/Default-8    	11948408	        32.22 ns/op	      32 B/op	       0 allocs/op
+BenchmarkCacheBaseline/Mixed/Keys=1024/MaxAge       	 3468451	       101.3 ns/op	      32 B/op	       0 allocs/op
+BenchmarkCacheBaseline/Mixed/Keys=1024/MaxAge-8     	10575598	        34.56 ns/op	      32 B/op	       0 allocs/op
+BenchmarkCacheBaseline/Mixed/Keys=1024/GCTime       	 3251036	       113.5 ns/op	      32 B/op	       0 allocs/op
+BenchmarkCacheBaseline/Mixed/Keys=1024/GCTime-8     	 8471061	        38.16 ns/op	      32 B/op	       0 allocs/op
+BenchmarkCacheBaseline/Mixed/Keys=1024/MaxEntries   	  858735	       420.9 ns/op	       0 B/op	       0 allocs/op
+BenchmarkCacheBaseline/Mixed/Keys=1024/MaxEntries-8 	  556363	       671.7 ns/op	       0 B/op	       0 allocs/op
+PASS
