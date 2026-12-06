@@ -98,4 +98,4 @@ for repeat in 1 2; do
 done
 ```
 
-[All 192 measurements](eager-snapshot-darwin-arm64.txt) · [Previous first-read experiment](LAZY_GET_RESULTS.md)
+[All 192 measurements](archive/README.md#eager-snapshot-darwin-arm64txt) · [Previous first-read experiment](LAZY_GET_RESULTS.md)

@@ -84,4 +84,4 @@ for round in 1 2 3 4 5 6 7 8; do
 done
 ```
 
-[All 96 measurements](lazy-get-darwin-arm64.txt)
+[All 96 measurements](archive/README.md#lazy-get-darwin-arm64txt)

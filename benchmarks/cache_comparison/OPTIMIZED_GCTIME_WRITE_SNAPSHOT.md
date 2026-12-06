@@ -85,4 +85,4 @@ for order in 'baseline first-get each-set' 'baseline each-set first-get' \
 done
 ```
 
-[All 144 measurements](optimized-gctime-write-snapshot-darwin-arm64.txt) · [Historical prototype comparison](EAGER_SNAPSHOT_RESULTS.md)
+[All 144 measurements](archive/README.md#optimized-gctime-write-snapshot-darwin-arm64txt) · [Historical prototype comparison](EAGER_SNAPSHOT_RESULTS.md)
