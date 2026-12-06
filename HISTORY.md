@@ -47,7 +47,7 @@ These runs predate the public value-only Get in `0250a1f`. The old Get returned 
 
 Measured on 2026-11-19 with Go 1.27.1, macOS 14.6/arm64 and an Apple M3 Pro. Each row measures one successful untyped `client.Get(key)` or one overwrite using `soroi.Set`. Workers either divide 1,024 naturally hashed strings into disjoint stripes or share a single key. All keys are populated and read before timing. Writes alternate the prepared integers 42 and 43 on successive passes. Readback follows the timed writes. Policies use defaults, MaxAge alone at one hour, or GCTime alone at one hour.
 
-Each cell shows **ns/op / B/op / allocs/op**. The percentage is the change in ns/op from the baseline identified for that column. Negative values mean less elapsed time per completed operation. Parallel ns/op measures aggregate throughput. Memory figures use Go's integer benchmem counters. Each figure is the median of three 100 ms samples. Binaries ran sequentially, with the source order reversed in round two. Small differences in these short runs can be noise. [Measurement criteria](AGENTS.md#get-and-set-baseline-measurement-criteria) · [Harness](cache_baseline_benchmark_test.go) · [All 1,008 samples](benchmarks/cache_comparison/history-matrix-darwin-arm64.txt)
+Each cell shows **ns/op / B/op / allocs/op**. The percentage is the change in ns/op from the baseline identified for that column. Negative values mean less elapsed time per completed operation. Parallel ns/op measures aggregate throughput. Memory figures use Go's integer benchmem counters. Each figure is the median of three 100 ms samples. Binaries ran sequentially, with the source order reversed in round two. Small differences in these short runs can be noise. [Measurement criteria](references/performance-optimization.md#cache-performance-matrix) · [Harness](cache_baseline_benchmark_test.go) · [All 1,008 samples](benchmarks/cache_comparison/archive/README.md#history-matrix-darwin-arm64txt)
 
 ### Retained changes
 
@@ -507,7 +507,7 @@ Each cache is warmed before timing. Soroi calls the untyped `client.Get(key)` wi
 | Set | 1 | 1 | GCTime | 107.8 / 0 / 0 | 110.0 / 0 / 0 | 92.18 / 0 / 0 | -16.2% |
 | Set | 1 | 8 | GCTime | 258.3 / 0 / 0 | 260.3 / 0 / 0 | 214.3 / 0 / 0 | -17.7% |
 
-[Original branch output](benchmarks/cache_comparison/443a17e-baseline-darwin-arm64.txt) · [Paired raw output and run order](benchmarks/cache_comparison/443a17e-otter-paired-darwin-arm64.txt) · [Soroi harness](cache_baseline_benchmark_test.go) · [Otter harness](benchmarks/cache_comparison/otter_baseline_benchmark_test.go)
+[Original branch output](benchmarks/cache_comparison/archive/README.md#443a17e-baseline-darwin-arm64txt) · [Paired raw output and run order](benchmarks/cache_comparison/archive/README.md#443a17e-otter-paired-darwin-arm64txt) · [Soroi harness](cache_baseline_benchmark_test.go) · [Otter harness](benchmarks/cache_comparison/otter_baseline_benchmark_test.go)
 
 To repeat the branch baseline, run the first command under [Reproduction](#reproduction). For the comparison, run these commands from the repository root in a POSIX shell.
 
@@ -537,7 +537,7 @@ The read-only diagnostic removed the `RLock` and deferred `RUnlock` only in the 
 | 1 | 24.07 / 0 / 0 | 22.165 / 0 / 0 | 18.395 / 0 / 0 | 1.905 |
 | 8 | 96.7 / 0 / 0 | 3.725 / 0 / 0 | 3.118 / 0 / 0 | 92.975 |
 
-The eight-worker difference was 92.975 ns/op, about 99.4% of the 93.582 ns/op gap between the two stock libraries in this run. The difference includes the full read-lock pair and its contention. It estimates the effect on aggregate throughput for this workload. The earlier 112.3 and 3.363 ns/op came from a different run. Writes require synchronization, so the control cannot serve as a concurrent cache implementation. MaxAge, GCTime and write workloads are outside this diagnostic. [Raw control samples](benchmarks/cache_comparison/default-counter-darwin-arm64.txt)
+The eight-worker difference was 92.975 ns/op, about 99.4% of the 93.582 ns/op gap between the two stock libraries in this run. The difference includes the full read-lock pair and its contention. It estimates the effect on aggregate throughput for this workload. The earlier 112.3 and 3.363 ns/op came from a different run. Writes require synchronization, so the control cannot serve as a concurrent cache implementation. MaxAge, GCTime and write workloads are outside this diagnostic. [Raw control samples](benchmarks/cache_comparison/archive/README.md#default-counter-darwin-arm64txt)
 
 ### Which publication strategy preserves overwrite allocations?
 
@@ -584,7 +584,7 @@ A second harness used default options and alternated 42 and 43. One mixed operat
 | SetGetPair | 1 | 109.05 / 0 / 0 | 143.25 / 64 / 1 (+31.4%) | 112.55 / 0 / 0 (+3.2%) |
 | SetGetPair | 8 | 194.1 / 0 / 0 | 283.05 / 64 / 1 (+45.8%) | 282 / 0 / 0 (+45.3%) |
 
-With eight workers, slot reuse raised default hot-key read throughput about 18.3 times. The default distributed overwrite cost rose by 17.2% and the mixed same-key pair cost rose by 45.3%. Choosing this design for a read-heavy workload trades some write throughput for faster reads. A mixed-production throughput estimate requires its actual read/write mix. [Full trial samples](benchmarks/cache_comparison/default-publication-darwin-arm64.txt) · [Source patches and mixed harness](benchmarks/cache_comparison/default-publication-inputs.tar.gz)
+With eight workers, slot reuse raised default hot-key read throughput about 18.3 times. The default distributed overwrite cost rose by 17.2% and the mixed same-key pair cost rose by 45.3%. Choosing this design for a read-heavy workload trades some write throughput for faster reads. A mixed-production throughput estimate requires its actual read/write mix. [Full trial samples](benchmarks/cache_comparison/archive/README.md#default-publication-darwin-arm64txt) · [Source patches and mixed harness](benchmarks/cache_comparison/default-publication-inputs.tar.gz)
 
 ### Earlier cache experiments at a glance
 
