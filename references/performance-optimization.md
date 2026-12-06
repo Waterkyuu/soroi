@@ -7,15 +7,13 @@ including changes outside the cache; add benchmarks for other affected owners.
 ## Required workflow
 
 1. Record the pre-optimization Git commit before editing code.
-2. Implement the change and complete the formatting, lint, race-test and build
-   checks required by the root [AGENTS.md](../AGENTS.md).
-3. Stage only the intended changes, then run:
+2. Stage only the intended changes, then run:
 
    ```sh
    task bench-cache BASELINE=<pre-optimization-commit>
    ```
 
-4. Review all 48 cases and record the outcome and artifacts in HISTORY.md before
+3. Review all 48 cases and record the outcome and artifacts in HISTORY.md before
    committing. Rerun after changing code. AI agents must not replace the complete
    comparison with selected cases, prior reports, estimates or correctness smoke runs.
 
