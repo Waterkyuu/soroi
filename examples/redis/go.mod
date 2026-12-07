@@ -5,7 +5,7 @@ go 1.26.0
 require (
 	github.com/Waterkyuu/soroi v0.3.1
 	github.com/Waterkyuu/soroi/store/redis v0.3.1
-	github.com/redis/go-redis/v9 v9.24.0
+	github.com/redis/go-redis/v9 v9.24.1
 )
 
 require (
