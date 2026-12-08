@@ -3,13 +3,15 @@ package soroi
 import (
 	"context"
 	"errors"
+	"fmt"
+	"sync"
 	"testing"
 	"time"
 )
 
 // TestCapacityLRU evicts the least recently used result after reads, writes, or handle creation.
 func TestCapacityLRU(t *testing.T) {
-	for _, use := range []string{"get", "fetch", "query", "set", "invalidate"} {
+	for _, use := range []string{"get", "value-get", "typed-get", "fetch", "query", "set", "invalidate"} {
 		t.Run(use, func(t *testing.T) {
 			c := NewClient(Options{StaleTime: time.Hour, MaxEntries: 2})
 			t.Cleanup(c.Close)
@@ -18,6 +20,14 @@ func TestCapacityLRU(t *testing.T) {
 			switch use {
 			case "get":
 				GetState[int](c, "a")
+			case "value-get":
+				if value, ok := c.Get("a"); !ok || value != 1 {
+					t.Fatalf("value read = (%v, %v)", value, ok)
+				}
+			case "typed-get":
+				if value, ok := Get[int](c, "a"); !ok || value != 1 {
+					t.Fatalf("typed read = (%v, %v)", value, ok)
+				}
 			case "fetch":
 				if _, err := Fetch[int](context.Background(), c, "a", nil); err != nil {
 					t.Fatal(err)
@@ -35,6 +45,120 @@ func TestCapacityLRU(t *testing.T) {
 				t.Fatal("capacity did not evict only the least recently used result")
 			}
 		})
+	}
+}
+
+// TestCapacityConcurrentWrites keeps the global limit visible after every completed write.
+func TestCapacityConcurrentWrites(t *testing.T) {
+	client := NewClient(Options{MaxEntries: 4})
+	t.Cleanup(client.Close)
+	start := make(chan struct{})
+	failures := make(chan error, 8)
+	var workers sync.WaitGroup
+	for worker := range 8 {
+		workers.Add(1)
+		go func() {
+			defer workers.Done()
+			<-start
+			for sequence := range 32 {
+				key := [2]int{worker, sequence}
+				if err := Set(client, key, sequence); err != nil {
+					failures <- err
+					return
+				}
+				if retained := client.Stats().CacheEntries; retained > 4 {
+					failures <- fmt.Errorf("retained %d results after a completed write", retained)
+					return
+				}
+			}
+		}()
+	}
+	close(start)
+	workers.Wait()
+	close(failures)
+	for err := range failures {
+		t.Error(err)
+	}
+	if stats := client.Stats(); stats.CacheEntries != 4 || stats.LRUEvictions != 252 {
+		t.Fatalf("completed unique writes = %+v", stats)
+	}
+}
+
+// TestCapacityGroupedEviction preserves ordered group updates when global LRU removes a member.
+func TestCapacityGroupedEviction(t *testing.T) {
+	client := NewClient(Options{MaxEntries: 2, StaleTime: time.Hour})
+	t.Cleanup(client.Close)
+	Set(client, "a", 1)
+	Set(client, "b", 2)
+	fetch := func(context.Context) (int, error) { return 99, nil }
+	first, err := QueryDefinition("a", fetch, QueryOptions{Disable: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	second, err := QueryDefinition("b", fetch, QueryOptions{Disable: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	group := Queries(client, first, second)
+	t.Cleanup(group.Close)
+	Set(client, "c", 3)
+	states := group.Snapshot()
+	if states[0].HasData || !states[1].HasData || states[1].Data != 2 {
+		t.Fatalf("group after eviction = %+v", states)
+	}
+	if err := Set(client, "a", "wrong type"); !errors.Is(err, ErrTypeMismatch) {
+		t.Fatalf("evicted group member binding = %v", err)
+	}
+	client.Clear()
+	for _, state := range group.Snapshot() {
+		if state.HasData {
+			t.Fatalf("group retained cleared data = %+v", state)
+		}
+	}
+	group.Close()
+	if err := Set(client, "a", "replacement"); err != nil {
+		t.Fatalf("closed group retained a cleared binding: %v", err)
+	}
+}
+
+// TestCapacityRetentionBoundaries keeps eviction, idle collection and maximum age consistent.
+func TestCapacityRetentionBoundaries(t *testing.T) {
+	scheduler := &manualGCScheduler{timers: make([]*manualGCTimer, 0)}
+	client := NewClient(Options{
+		MaxEntries: 2,
+		MaxAge:     2 * time.Minute,
+		GCTime:     time.Minute,
+		Clock:      func() time.Time { return time.Unix(0, scheduler.now.Load()) },
+	})
+	client.gcAfterFunc = scheduler.schedule
+	t.Cleanup(client.Close)
+	Set(client, "a", 1)
+	Set(client, "b", 2)
+	evicted := scheduler.latest(t)
+	scheduler.now.Store(int64(30 * time.Second))
+	if value, ok := Get[int](client, "a"); !ok || value != 1 {
+		t.Fatalf("retained read = (%v, %v)", value, ok)
+	}
+	renewed := scheduler.latest(t)
+	Set(client, "c", 3)
+	if !evicted.stopped.Load() {
+		t.Fatal("eviction left an idle timer attached")
+	}
+	evicted.callback()
+	if stats := client.Stats(); stats.CacheEntries != 2 || stats.LRUEvictions != 1 {
+		t.Fatalf("obsolete eviction timer changed retained state: %+v", stats)
+	}
+	scheduler.now.Store(int64(90 * time.Second))
+	renewed.callback()
+	if _, ok := client.Get("a"); ok || client.Stats().GCCollections != 1 {
+		t.Fatal("idle collection did not remove the renewed key at its deadline")
+	}
+	scheduler.now.Store(int64(150 * time.Second))
+	if _, ok := client.Get("c"); ok {
+		t.Fatal("maximum age retained data at its deadline")
+	}
+	if stats := client.Stats(); stats.CacheEntries != 0 || stats.AgeExpirations != 1 {
+		t.Fatalf("retention boundary stats = %+v", stats)
 	}
 }
 

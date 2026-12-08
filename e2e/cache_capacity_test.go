@@ -28,8 +28,8 @@ func TestHTTPCapacityEviction(t *testing.T) {
 		t.Fatal(err)
 	}
 	// Reading the detail makes the list the eviction candidate, regardless of insertion order.
-	if state := detail.Snapshot(); state.Data.Name != "Alice" {
-		t.Fatalf("cached detail = %+v", state)
+	if value, ok := soroi.Get[user](client, "user:42"); !ok || value.Name != "Alice" {
+		t.Fatalf("cached detail = (%+v, %v)", value, ok)
 	}
 	if _, err := soroi.Fetch(
 		context.Background(),

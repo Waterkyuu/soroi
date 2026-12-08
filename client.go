@@ -15,8 +15,8 @@ import (
 
 // Client owns shared results of different types and merges concurrent requests by key.
 // Reuse one client across components and call Close to stop background work.
-// One Client contains 64 stable buckets. Ordinary key operations lock their owner rather
-// than the whole Client; global operations and group admission/closure lock every bucket.
+// Unbounded clients contain 64 stable buckets; capacity-limited clients share one owner
+// for their global LRU. Global operations and group admission/closure lock every bucket.
 // Grouped publications may lock a connected set of owners; see client_lock.go.
 type Client struct {
 	// mu coordinates operations that require a coherent view of every bucket.
@@ -172,14 +172,20 @@ type flight struct {
 
 // NewClient constructs an independently owned client with optional freshness and retry policies.
 // NewClient(Options{}) returns one *Client containing 64 buckets with initially nil per-key maps.
+// A positive MaxEntries uses one bucket because strict LRU already serializes retained state.
 // Call Close when finished: it stops the shared background lifetime and releases subscriptions.
 // The bucket count does not split capacity, statistics, or cancellation into separate clients.
 func NewClient(options Options) *Client {
-	return newClient(options, defaultBucketCount)
+	bucketCount := defaultBucketCount
+	if options.MaxEntries > 0 {
+		// Strict global LRU already serializes these operations; extra owners only add lock work.
+		bucketCount = 1
+	}
+	return newClient(options, bucketCount)
 }
 
 // newClient constructs one lifetime and a fixed power-of-two set of storage buckets.
-// NewClient passes the fixed default count; internal tests can pass other powers of two.
+// NewClient selects the count from its capacity policy; tests can pass other powers of two.
 // For example, newClient(Options{}, 8) returns one Client with eight stable owners, while
 // a non-positive or non-power-of-two count panics. This is not public configuration.
 func newClient(options Options, bucketCount int) *Client {

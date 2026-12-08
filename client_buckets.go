@@ -7,8 +7,8 @@ import (
 )
 
 // defaultBucketCount creates 64 storage owners inside one Client, not 64 independent clients.
-// Each owner has its own entries, loaders, observers, and lock. Unrelated keys can therefore
-// write concurrently when they land in different buckets. A hot key still has one owner.
+// Each owner has its own entries, loaders, observers, and lock. Unbounded clients can write
+// unrelated buckets concurrently. Capacity-limited clients use one owner for their global LRU.
 // Keep the count fixed for the Client lifetime: moving a key would invalidate retained
 // handle pointers, pending loads, and the bucket-local revision checks used by Update.
 // The count is internal; capacity and custom-clock guarantees still use coordinated locks.

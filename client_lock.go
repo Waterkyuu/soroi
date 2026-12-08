@@ -56,22 +56,21 @@ type bucketMutex struct {
 }
 
 // Lock is called before a key operation that can change cache state or publish updates.
-// It first acquires the local raw lock to inspect protected topology. For an ungrouped
-// key it returns holding only that lock; capacity/custom-clock policies acquire all owners.
+// Capacity/custom-clock policies acquire all owners directly. Other operations first take
+// the local raw lock to inspect protected topology; ungrouped keys retain only that lock.
 // For a grouped key it drops the local lock, acquires the ordered immutable component,
 // and checks that the component is still current. Admission or closure may have changed
 // it during the gap; in that case release the old set and retry before touching any data.
 // Keeping the local lock while acquiring an earlier bucket would invert the global order.
 func (m *bucketMutex) Lock() {
-	m.raw.Lock()
 	owner := m.bucket.owner
 	globalPolicy := owner.options.MaxEntries > 0 || !owner.concurrentClock
 	if globalPolicy {
-		m.raw.Unlock()
 		owner.mu.Lock()
 		m.all = true
 		return
 	}
+	m.raw.Lock()
 	for {
 		set := m.bucket.groupLocks
 		if set == nil {
