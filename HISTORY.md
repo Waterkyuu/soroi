@@ -771,3 +771,36 @@ minimum–maximum ns/op; parallel ns/op describes aggregate throughput.
 | BenchmarkCacheBaseline/Set/Keys=1024/MaxAge-8 | 52.755 (49.87–58.25) | 48.625 (48.18–48.65) | -7.8% | 64 | 64 | 1 | 1 |
 | BenchmarkCacheBaseline/Set/Keys=1024/MaxEntries | 439.85 (436.5–445.5) | 436.05 (432.7–444.8) | -0.9% | 0 | 0 | 0 | 0 |
 | BenchmarkCacheBaseline/Set/Keys=1024/MaxEntries-8 | 679.4 (640.7–746.8) | 684.65 (682.5–686) | +0.8% | 0 | 0 | 0 | 0 |
+
+
+## 2026-12-07 strict capacity LRU with one storage owner
+
+Baseline `ecfe12ef098009937d91c506312f95db1d2f5d12`; final measured candidate tree
+`a230e4f21317672620effec4929f91bbca1ee146`. Capacity-limited clients use one stable
+bucket and enter coordinated locking directly. Unbounded clients retain 64
+buckets; strict LRU order, synchronous capacity limits and lifecycle semantics
+are preserved.
+
+The initial candidate tree `76422029b664f55524cf912588def0f19a259047` also skipped
+single-owner routing hashes. Its bounded cases improved 54.4%-76.4%, but default
+one-worker hot Get regressed 19.3 -> 20.465 ns/op (+6.0%). The routing shortcut
+was discarded and the original routing function restored. Both complete
+experiments, including every time and allocation comparison, remain recorded.
+
+On Go 1.27.1, darwin/arm64, Apple M3 Pro, all 12 final MaxEntries cases improve
+52.5%-75.8%. At eight workers and 1,024 keys, Get is 625.5 -> 296.95 ns/op
+(-52.5%), Set 679.9 -> 263.65 (-61.2%), and Mixed 641.7 -> 255.2 (-60.2%).
+All 48 main-matrix cases preserve their B/op and allocs/op. Eight supplemental
+capacity-churn cases improve 28.0%-48.9%; some concurrent byte counts increase,
+including CapacityOnly-8 at 112 -> 158.5 B/op. Churn interleaving changes eviction
+frequency, so its allocation figures are not fixed per-eviction costs.
+
+The main matrix's unbounded hot MaxAge Set shows +13.4% with overlapping ranges.
+Independent eight-sample 500 ms confirmation gives 242.6 -> 238.85 ns/op (-1.5%),
+without source changes. Both observations are retained; no stable regression or
+universal improvement is claimed. The main and churn experiments use four
+300 ms samples per case per version, alternating build order and midpoint
+medians. Small changes and overlapping ranges do not establish significance.
+
+[All 48 cases for both candidates, churn data, environment and reproduction](benchmarks/cache_matrix/results/2026-12-07-capacity-single-owner/report.md) ·
+[Raw samples, candidate patches, both harnesses and checksum manifest](benchmarks/cache_matrix/results/2026-12-07-capacity-single-owner/inputs.tar.gz)
