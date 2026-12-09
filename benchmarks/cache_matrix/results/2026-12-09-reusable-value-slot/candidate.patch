@@ -1,0 +1,405 @@
+diff --git a/atomic_value.go b/atomic_value.go
+index 6125873..915a042 100644
+--- a/atomic_value.go
++++ b/atomic_value.go
+@@ -6,15 +6,37 @@ import (
+ 	"time"
+ )
+ 
++// slotMode selects how a valueSlot publishes its current result.
++type slotMode uint8
++
++const (
++	// slotRecordMode publishes immutable records for interface-typed or nil results.
++	slotRecordMode slotMode = iota
++	// slotValueMode updates a concrete result in place without allocating a record.
++	slotValueMode
++)
++
+ // valueSlot connects the existing lifecycle entry to its publicly readable result.
+ type valueSlot struct {
+-	// result publishes the immutable value and its type and age together.
+-	result atomic.Pointer[publishedValue]
++	// typ preserves the key's static result type while this slot is reachable.
++	typ reflect.Type
++	// value stores the current concrete result for lock-free reads.
++	value atomic.Value
++	// installedAt is the result installation offset from Client.publicationStart.
++	installedAt atomic.Int64
++	// version advances after a value-mode result replacement.
++	version atomic.Uint64
+ 	// task identifies the current idle interval while the key is unowned.
+ 	task atomic.Pointer[gcTask]
++	// ready reports whether value contains a concrete result.
++	ready atomic.Bool
++	// mode selects the in-place value path or the immutable record path.
++	mode slotMode
++	// result publishes an immutable record for fallback bindings.
++	result atomic.Pointer[publishedValue]
+ }
+ 
+-// publishedValue contains the result fields needed by Get.
++// publishedValue contains the result fields needed by the record fallback.
+ type publishedValue struct {
+ 	// typ preserves the key's static result type.
+ 	typ reflect.Type
+@@ -29,30 +51,89 @@ func (c *Client) publishesValues() bool {
+ 	return c.concurrentClock && c.options.MaxEntries <= 0
+ }
+ 
+-// publishValueLocked updates only this key after changing its lifecycle entry under the bucket lock.
+-func (c *clientBucket) publishValueLocked(key any, cached *entry) {
+-	if !c.owner.publishesValues() {
+-		return
++// publicationOffset returns the client clock's position relative to publicationStart.
++// The same offset form is stored in value slots and read by MaxAge checks.
++func (c *Client) publicationOffset() time.Duration {
++	return c.options.Clock().Sub(c.publicationStart)
++}
++
++// canPublishValueLocked reports whether the entry can use the in-place concrete path.
++// Interface-typed bindings and nil interface results keep the immutable record path.
++func (c *clientBucket) canPublishValueLocked(cached *entry) bool {
++	return cached.typ != nil && cached.typ.Kind() != reflect.Interface && cached.value != nil
++}
++
++// storeValueLocked publishes one concrete result through its existing value slot.
++// The value write precedes the installation time so a reader that observes a new
++// installation time must also observe the value installed with it.
++func (c *clientBucket) storeValueLocked(slot *valueSlot, cached *entry) {
++	slot.value.Store(cached.value)
++	if c.owner.options.MaxAge > 0 {
++		slot.installedAt.Store(int64(cached.updatedAt.Sub(c.owner.publicationStart)))
++	}
++	slot.ready.Store(true)
++	if c.owner.options.GCTime > 0 {
++		slot.version.Add(1)
+ 	}
++}
++
++// publishValueSlotLocked creates and publishes a concrete value slot.
++// The slot is fully initialized before the bucket index exposes it to readers.
++func (c *clientBucket) publishValueSlotLocked(key any, cached *entry) {
++	if previous := cached.published; previous != nil && previous.mode == slotValueMode {
++		previous.ready.Store(false)
++	}
++	slot := &valueSlot{typ: cached.typ, mode: slotValueMode}
++	if c.owner.options.GCTime > 0 {
++		slot.task.Store(cached.gcTask)
++	}
++	c.storeValueLocked(slot, cached)
++	cached.published = slot
++	c.published.Store(key, slot)
++}
++
++// publishRecordSlotLocked creates or updates the immutable record fallback.
++// A new slot is fully initialized before the bucket index exposes it to readers.
++func (c *clientBucket) publishRecordSlotLocked(key any, cached *entry) {
+ 	slot := cached.published
+-	isNew := slot == nil
+-	if isNew {
+-		slot = new(valueSlot)
+-		cached.published = slot
+-		if c.owner.options.GCTime > 0 {
+-			slot.task.Store(cached.gcTask)
++	reused := slot != nil && slot.mode == slotRecordMode
++	if !reused {
++		if slot != nil && slot.mode == slotValueMode {
++			slot.ready.Store(false)
+ 		}
++		slot = &valueSlot{typ: cached.typ, mode: slotRecordMode}
++		cached.published = slot
+ 	}
+ 	if cached.hasData {
+ 		slot.result.Store(&publishedValue{typ: cached.typ, value: cached.value, updatedAt: cached.updatedAt})
+ 	} else {
+ 		slot.result.Store(nil)
+ 	}
+-	if isNew {
++	if c.owner.options.GCTime > 0 {
++		slot.task.Store(cached.gcTask)
++	}
++	if !reused {
+ 		c.published.Store(key, slot)
+ 	}
+ }
+ 
++// publishValueLocked updates only this key after changing its lifecycle entry under the bucket lock.
++// Concrete bindings reuse one stable slot; interface and nil results retain immutable records.
++func (c *clientBucket) publishValueLocked(key any, cached *entry) {
++	if !c.owner.publishesValues() {
++		return
++	}
++	if cached.hasData && c.canPublishValueLocked(cached) {
++		if slot := cached.published; slot != nil && slot.mode == slotValueMode && slot.typ == cached.typ {
++			c.storeValueLocked(slot, cached)
++			return
++		}
++		c.publishValueSlotLocked(key, cached)
++		return
++	}
++	c.publishRecordSlotLocked(key, cached)
++}
++
+ // getPublishedValue looks up a result without registering a bucket reader.
+ // done is false when age or idle retention needs the authoritative locked path.
+ func (c *clientBucket) getPublishedValue(key any, typ reflect.Type) (value any, ok, done bool) {
+@@ -64,6 +145,50 @@ func (c *clientBucket) getPublishedValue(key any, typ reflect.Type) (value any,
+ 		return nil, false, true
+ 	}
+ 	slot := indexed.(*valueSlot)
++	if slot.mode == slotValueMode {
++		return c.getPublishedValueSlot(slot, typ)
++	}
++	return c.getPublishedRecord(slot, typ)
++}
++
++// getPublishedValueSlot reads one stable concrete slot without allocation.
++// A GCTime version guards the value and installation time while the idle task renews.
++func (c *clientBucket) getPublishedValueSlot(slot *valueSlot, typ reflect.Type) (any, bool, bool) {
++	gc := c.owner.options.GCTime > 0
++	if !slot.ready.Load() {
++		// An error-only or empty binding may still have an idle window to renew.
++		return nil, false, !gc
++	}
++	if typ != nil && typ != slot.typ {
++		return nil, false, true
++	}
++	var version uint64
++	if gc {
++		version = slot.version.Load()
++	}
++	if age := c.owner.options.MaxAge; age > 0 {
++		installed := slot.installedAt.Load()
++		now := int64(c.owner.publicationOffset())
++		if now >= installed && now-installed >= int64(age) {
++			return nil, false, false
++		}
++	}
++	value := slot.value.Load()
++	if gc {
++		task := slot.task.Load()
++		if task == nil || !task.recordAccess(c.owner.gcElapsed(task.startedAt)) {
++			return nil, false, false
++		}
++		// A replacement shares this idle task. Recheck the value version and task after renewing.
++		if slot.version.Load() != version || slot.task.Load() != task {
++			return nil, false, false
++		}
++	}
++	return value, true, true
++}
++
++// getPublishedRecord reads the immutable fallback used by interface and nil bindings.
++func (c *clientBucket) getPublishedRecord(slot *valueSlot, typ reflect.Type) (any, bool, bool) {
+ 	result := slot.result.Load()
+ 	gc := c.owner.options.GCTime > 0
+ 	if result == nil {
+diff --git a/client.go b/client.go
+index 9561b64..601a1cd 100644
+--- a/client.go
++++ b/client.go
+@@ -31,6 +31,8 @@ type Client struct {
+ 	concurrentClock bool
+ 	// gcDefaultClock lets idle hits sample elapsed time directly from the default monotonic clock.
+ 	gcDefaultClock bool
++	// publicationStart anchors the monotonic offsets stored in published value slots.
++	publicationStart time.Time
+ 	// eventSubscriptions indexes diagnostic streams by exact key; nil owns all-key subscriptions under mu.
+ 	eventSubscriptions map[any]map[*EventSubscription]struct{}
+ 	// eventMu serializes ordered event emission across independent key owners.
+@@ -204,9 +206,10 @@ func newClient(options Options, bucketCount int) *Client {
+ 	// The cancellation is transferred to Client.Close rather than a constructor defer.
+ 	ctx, cancel := context.WithCancel(context.Background()) // #nosec G118 -- Close owns the client's lifetime.
+ 	client := &Client{
+-		concurrentClock: concurrentClock,
+-		gcDefaultClock:  concurrentClock,
+-		options:         options, ctx: ctx, cancel: cancel,
++		concurrentClock:  concurrentClock,
++		gcDefaultClock:   concurrentClock,
++		publicationStart: options.Clock(),
++		options:          options, ctx: ctx, cancel: cancel,
+ 		loadNow: time.Now, gcAfterFunc: scheduleGC, pollAfterFunc: schedulePoll,
+ 		seed: maphash.MakeSeed(), buckets: make([]clientBucket, bucketCount),
+ 	}
+diff --git a/publication_value_test.go b/publication_value_test.go
+new file mode 100644
+index 0000000..668c670
+--- /dev/null
++++ b/publication_value_test.go
+@@ -0,0 +1,175 @@
++package soroi_test
++
++import (
++	"sync"
++	"testing"
++	"time"
++
++	"github.com/Waterkyuu/soroi"
++)
++
++// TestWarmOverwriteDoesNotAllocate requires reusable publication for concrete
++// values under every policy that permits lock-free reads. It fails when every
++// overwrite allocates a fresh snapshot record.
++func TestWarmOverwriteDoesNotAllocate(t *testing.T) {
++	for _, tc := range []struct {
++		// name identifies the policy in the subtest output.
++		name string
++		// options selects the maintenance checks exercised by overwrites.
++		options soroi.Options
++	}{
++		{name: "default"},
++		{name: "MaxAge", options: soroi.Options{MaxAge: time.Hour}},
++		{name: "GCTime", options: soroi.Options{GCTime: time.Hour}},
++		{name: "MaxAgeAndGCTime", options: soroi.Options{MaxAge: time.Hour, GCTime: time.Hour}},
++	} {
++		t.Run(tc.name, func(t *testing.T) {
++			client := soroi.NewClient(tc.options)
++			t.Cleanup(client.Close)
++			if err := soroi.Set(client, "key", 42); err != nil {
++				t.Fatal(err)
++			}
++			value := 42
++			allocs := testing.AllocsPerRun(1000, func() {
++				value ^= 1
++				if err := soroi.Set(client, "key", value); err != nil {
++					t.Error(err)
++				}
++			})
++			if allocs != 0 {
++				t.Fatalf("warm overwrite allocations = %v, want 0", allocs)
++			}
++		})
++	}
++}
++
++// TestWriteOnlyOverwritesRemainReadable checks that skipping publication for
++// write-only traffic cannot hide the latest installed value from a later read.
++func TestWriteOnlyOverwritesRemainReadable(t *testing.T) {
++	for _, tc := range []struct {
++		// name identifies the policy in the subtest output.
++		name string
++		// options selects the maintenance checks exercised after the writes.
++		options soroi.Options
++	}{
++		{name: "default"},
++		{name: "MaxAge", options: soroi.Options{MaxAge: time.Hour}},
++		{name: "GCTime", options: soroi.Options{GCTime: time.Hour}},
++		{name: "MaxAgeAndGCTime", options: soroi.Options{MaxAge: time.Hour, GCTime: time.Hour}},
++	} {
++		t.Run(tc.name, func(t *testing.T) {
++			client := soroi.NewClient(tc.options)
++			t.Cleanup(client.Close)
++			if err := soroi.Set(client, "key", 42); err != nil {
++				t.Fatal(err)
++			}
++			if value, ok := client.Get("key"); !ok || value != 42 {
++				t.Fatalf("initial read = (%v, %v)", value, ok)
++			}
++			want := 42
++			for range 100 {
++				want ^= 1
++				if err := soroi.Set(client, "key", want); err != nil {
++					t.Fatal(err)
++				}
++			}
++			if value, ok := client.Get("key"); !ok || value != want {
++				t.Fatalf("first read after writes = (%v, %v), want %v", value, ok, want)
++			}
++			if value, ok := client.Get("key"); !ok || value != want {
++				t.Fatalf("second read after writes = (%v, %v), want %v", value, ok, want)
++			}
++		})
++	}
++}
++
++// TestConcreteOverwritesReturnCompleteValues checks that readers never observe
++// a partially replaced result while writers overwrite the same key.
++func TestConcreteOverwritesReturnCompleteValues(t *testing.T) {
++	client := soroi.NewClient(soroi.Options{})
++	t.Cleanup(client.Close)
++	if err := soroi.Set(client, "hot", 42); err != nil {
++		t.Fatal(err)
++	}
++	var group sync.WaitGroup
++	start := make(chan struct{})
++	for worker := 0; worker < 8; worker++ {
++		group.Add(1)
++		go func(worker int) {
++			defer group.Done()
++			<-start
++			for index := 0; index < 1000; index++ {
++				if worker == 0 {
++					value := 42 + index&1
++					if err := soroi.Set(client, "hot", value); err != nil {
++						t.Error(err)
++						return
++					}
++				}
++				value, ok := client.Get("hot")
++				if !ok || (value != 42 && value != 43) {
++					t.Errorf("concurrent value = (%v, %v)", value, ok)
++					return
++				}
++			}
++		}(worker)
++	}
++	close(start)
++	group.Wait()
++}
++
++// TestInterfaceAndTypedNilValues checks the fallback result shapes that cannot
++// use a single concrete atomic value.
++func TestInterfaceAndTypedNilValues(t *testing.T) {
++	client := soroi.NewClient(soroi.Options{})
++	t.Cleanup(client.Close)
++	if err := soroi.Set[any](client, "interface", 42); err != nil {
++		t.Fatal(err)
++	}
++	if err := soroi.Set[any](client, "interface", "value"); err != nil {
++		t.Fatal(err)
++	}
++	if value, ok := client.Get("interface"); !ok || value != "value" {
++		t.Fatalf("interface value = (%v, %v)", value, ok)
++	}
++	if err := soroi.Set[any](client, "nil-interface", nil); err != nil {
++		t.Fatal(err)
++	}
++	if value, ok := client.Get("nil-interface"); !ok || value != nil {
++		t.Fatalf("nil interface = (%v, %v)", value, ok)
++	}
++	if err := soroi.Set[*int](client, "nil-pointer", nil); err != nil {
++		t.Fatal(err)
++	}
++	if value, ok := soroi.Get[*int](client, "nil-pointer"); !ok || value != nil {
++		t.Fatalf("typed nil = (%v, %v)", value, ok)
++	}
++}
++
++// TestRebindAndClear checks that lifecycle transitions do not expose an old binding.
++func TestRebindAndClear(t *testing.T) {
++	client := soroi.NewClient(soroi.Options{})
++	if err := soroi.Set(client, "key", 42); err != nil {
++		t.Fatal(err)
++	}
++	if err := client.Remove("key"); err != nil {
++		t.Fatal(err)
++	}
++	if err := soroi.Set(client, "key", "value"); err != nil {
++		t.Fatal(err)
++	}
++	if value, ok := client.Get("key"); !ok || value != "value" {
++		t.Fatalf("rebound value = (%v, %v)", value, ok)
++	}
++	client.Clear()
++	if value, ok := client.Get("key"); ok || value != nil {
++		t.Fatalf("cleared value = (%v, %v)", value, ok)
++	}
++	if err := soroi.Set(client, "key", 43); err != nil {
++		t.Fatal(err)
++	}
++	client.Close()
++	if value, ok := client.Get("key"); ok || value != nil {
++		t.Fatalf("closed value = (%v, %v)", value, ok)
++	}
++}

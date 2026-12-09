@@ -31,6 +31,8 @@ type Client struct {
 	concurrentClock bool
 	// gcDefaultClock lets idle hits sample elapsed time directly from the default monotonic clock.
 	gcDefaultClock bool
+	// publicationStart anchors the monotonic offsets stored in published value slots.
+	publicationStart time.Time
 	// eventSubscriptions indexes diagnostic streams by exact key; nil owns all-key subscriptions under mu.
 	eventSubscriptions map[any]map[*EventSubscription]struct{}
 	// eventMu serializes ordered event emission across independent key owners.
@@ -204,9 +206,10 @@ func newClient(options Options, bucketCount int) *Client {
 	// The cancellation is transferred to Client.Close rather than a constructor defer.
 	ctx, cancel := context.WithCancel(context.Background()) // #nosec G118 -- Close owns the client's lifetime.
 	client := &Client{
-		concurrentClock: concurrentClock,
-		gcDefaultClock:  concurrentClock,
-		options:         options, ctx: ctx, cancel: cancel,
+		concurrentClock:  concurrentClock,
+		gcDefaultClock:   concurrentClock,
+		publicationStart: options.Clock(),
+		options:          options, ctx: ctx, cancel: cancel,
 		loadNow: time.Now, gcAfterFunc: scheduleGC, pollAfterFunc: schedulePoll,
 		seed: maphash.MakeSeed(), buckets: make([]clientBucket, bucketCount),
 	}
