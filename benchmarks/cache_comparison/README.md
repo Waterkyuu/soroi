@@ -30,7 +30,8 @@ of Linux performance.
   measure admission quality, eviction hit ratios, or memory-pressure behavior.
 - `Keys=1` reads a shared hot key; `Keys=1024` cycles through the populated
   working set with worker-specific offsets. Each case shares one cache instance.
-- `Read` compares typed `soroi.Get` with `Otter.GetIfPresent`. Soroi also returns
+- `Read` compares typed `soroi.GetState` with `Otter.GetIfPresent`. Historical
+  revisions exposed the same snapshot read as `soroi.Get`. Soroi also returns
   query state, validates the result type, and evaluates consumer freshness.
   These richer semantics are part of the measured cost, not equivalent output.
 - `Fetch` compares `soroi.Fetch` with `Otter.Get`, using real one-hour clocks
@@ -115,3 +116,10 @@ go tool pprof -top /tmp/soroi-comparison.test /tmp/soroi-mutex.pprof
 
 Use a separate allocation profile to locate heap traffic. Profiling changes
 timing, so profile samples do not replace the uninstrumented comparison.
+
+## Historical samples
+
+Older raw samples are preserved in [the compressed archive](archive/README.md).
+Its index records original source revisions and SHA-256 checksums. The latest
+landed snapshot samples remain in `landed-single-key-snapshots-darwin-arm64.txt`.
+For required soroi before/after comparisons, use [the cache matrix](../cache_matrix/README.md).

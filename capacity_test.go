@@ -3,13 +3,15 @@ package soroi
 import (
 	"context"
 	"errors"
+	"fmt"
+	"sync"
 	"testing"
 	"time"
 )
 
 // TestCapacityLRU evicts the least recently used result after reads, writes, or handle creation.
 func TestCapacityLRU(t *testing.T) {
-	for _, use := range []string{"get", "fetch", "query", "set", "invalidate"} {
+	for _, use := range []string{"get", "value-get", "typed-get", "fetch", "query", "set", "invalidate"} {
 		t.Run(use, func(t *testing.T) {
 			c := NewClient(Options{StaleTime: time.Hour, MaxEntries: 2})
 			t.Cleanup(c.Close)
@@ -17,7 +19,15 @@ func TestCapacityLRU(t *testing.T) {
 			Set(c, "b", 2)
 			switch use {
 			case "get":
-				Get[int](c, "a")
+				GetState[int](c, "a")
+			case "value-get":
+				if value, ok := c.Get("a"); !ok || value != 1 {
+					t.Fatalf("value read = (%v, %v)", value, ok)
+				}
+			case "typed-get":
+				if value, ok := Get[int](c, "a"); !ok || value != 1 {
+					t.Fatalf("typed read = (%v, %v)", value, ok)
+				}
 			case "fetch":
 				if _, err := Fetch[int](context.Background(), c, "a", nil); err != nil {
 					t.Fatal(err)
@@ -31,10 +41,124 @@ func TestCapacityLRU(t *testing.T) {
 				c.Invalidate("a", InvalidateOptions{Refetch: RefetchNone})
 			}
 			Set(c, "c", 3)
-			if Get[int](c, "b").HasData || !Get[int](c, "a").HasData || !Get[int](c, "c").HasData {
+			if GetState[int](c, "b").HasData || !GetState[int](c, "a").HasData || !GetState[int](c, "c").HasData {
 				t.Fatal("capacity did not evict only the least recently used result")
 			}
 		})
+	}
+}
+
+// TestCapacityConcurrentWrites keeps the global limit visible after every completed write.
+func TestCapacityConcurrentWrites(t *testing.T) {
+	client := NewClient(Options{MaxEntries: 4})
+	t.Cleanup(client.Close)
+	start := make(chan struct{})
+	failures := make(chan error, 8)
+	var workers sync.WaitGroup
+	for worker := range 8 {
+		workers.Add(1)
+		go func() {
+			defer workers.Done()
+			<-start
+			for sequence := range 32 {
+				key := [2]int{worker, sequence}
+				if err := Set(client, key, sequence); err != nil {
+					failures <- err
+					return
+				}
+				if retained := client.Stats().CacheEntries; retained > 4 {
+					failures <- fmt.Errorf("retained %d results after a completed write", retained)
+					return
+				}
+			}
+		}()
+	}
+	close(start)
+	workers.Wait()
+	close(failures)
+	for err := range failures {
+		t.Error(err)
+	}
+	if stats := client.Stats(); stats.CacheEntries != 4 || stats.LRUEvictions != 252 {
+		t.Fatalf("completed unique writes = %+v", stats)
+	}
+}
+
+// TestCapacityGroupedEviction preserves ordered group updates when global LRU removes a member.
+func TestCapacityGroupedEviction(t *testing.T) {
+	client := NewClient(Options{MaxEntries: 2, StaleTime: time.Hour})
+	t.Cleanup(client.Close)
+	Set(client, "a", 1)
+	Set(client, "b", 2)
+	fetch := func(context.Context) (int, error) { return 99, nil }
+	first, err := QueryDefinition("a", fetch, QueryOptions{Disable: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	second, err := QueryDefinition("b", fetch, QueryOptions{Disable: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	group := Queries(client, first, second)
+	t.Cleanup(group.Close)
+	Set(client, "c", 3)
+	states := group.Snapshot()
+	if states[0].HasData || !states[1].HasData || states[1].Data != 2 {
+		t.Fatalf("group after eviction = %+v", states)
+	}
+	if err := Set(client, "a", "wrong type"); !errors.Is(err, ErrTypeMismatch) {
+		t.Fatalf("evicted group member binding = %v", err)
+	}
+	client.Clear()
+	for _, state := range group.Snapshot() {
+		if state.HasData {
+			t.Fatalf("group retained cleared data = %+v", state)
+		}
+	}
+	group.Close()
+	if err := Set(client, "a", "replacement"); err != nil {
+		t.Fatalf("closed group retained a cleared binding: %v", err)
+	}
+}
+
+// TestCapacityRetentionBoundaries keeps eviction, idle collection and maximum age consistent.
+func TestCapacityRetentionBoundaries(t *testing.T) {
+	scheduler := &manualGCScheduler{timers: make([]*manualGCTimer, 0)}
+	client := NewClient(Options{
+		MaxEntries: 2,
+		MaxAge:     2 * time.Minute,
+		GCTime:     time.Minute,
+		Clock:      func() time.Time { return time.Unix(0, scheduler.now.Load()) },
+	})
+	client.gcAfterFunc = scheduler.schedule
+	t.Cleanup(client.Close)
+	Set(client, "a", 1)
+	Set(client, "b", 2)
+	evicted := scheduler.latest(t)
+	scheduler.now.Store(int64(30 * time.Second))
+	if value, ok := Get[int](client, "a"); !ok || value != 1 {
+		t.Fatalf("retained read = (%v, %v)", value, ok)
+	}
+	renewed := scheduler.latest(t)
+	Set(client, "c", 3)
+	if !evicted.stopped.Load() {
+		t.Fatal("eviction left an idle timer attached")
+	}
+	evicted.callback()
+	if stats := client.Stats(); stats.CacheEntries != 2 || stats.LRUEvictions != 1 {
+		t.Fatalf("obsolete eviction timer changed retained state: %+v", stats)
+	}
+	scheduler.now.Store(int64(90 * time.Second))
+	renewed.callback()
+	if _, ok := client.Get("a"); ok || client.Stats().GCCollections != 1 {
+		t.Fatal("idle collection did not remove the renewed key at its deadline")
+	}
+	scheduler.now.Store(int64(150 * time.Second))
+	if _, ok := client.Get("c"); ok {
+		t.Fatal("maximum age retained data at its deadline")
+	}
+	if stats := client.Stats(); stats.CacheEntries != 0 || stats.AgeExpirations != 1 {
+		t.Fatalf("retention boundary stats = %+v", stats)
 	}
 }
 
@@ -46,7 +170,7 @@ func TestCapacityDisabled(t *testing.T) {
 			Set(c, i, i)
 		}
 		for i := 0; i < 3; i++ {
-			if state := Get[int](c, i); !state.HasData || state.Data != i {
+			if state := GetState[int](c, i); !state.HasData || state.Data != i {
 				t.Fatalf("limit %d, key %d = %+v", limit, i, state)
 			}
 		}
@@ -73,7 +197,7 @@ func TestCapacitySubscription(t *testing.T) {
 	if value, err := query.Refetch(context.Background()); value != 3 || err != nil {
 		t.Fatalf("refetch after eviction = %d, %v", value, err)
 	}
-	if Get[string](c, "b").HasData {
+	if GetState[string](c, "b").HasData {
 		t.Fatal("refetch exceeded capacity")
 	}
 }
@@ -99,7 +223,7 @@ func TestCapacityActiveLoad(t *testing.T) {
 	}()
 	<-started
 	Set(c, "b", "second")
-	if state := Get[int](c, "a"); state.HasData || !state.Fetching || state.Status != Pending {
+	if state := GetState[int](c, "a"); state.HasData || !state.Fetching || state.Status != Pending {
 		t.Fatalf("evicted refresh = %+v", state)
 	}
 	if err := Set(c, "a", "wrong type"); !errors.Is(err, ErrTypeMismatch) {
@@ -109,7 +233,7 @@ func TestCapacityActiveLoad(t *testing.T) {
 	if err := <-finished; err != nil {
 		t.Fatal(err)
 	}
-	if state := Get[int](c, "a"); !state.HasData || state.Data != 2 || Get[string](c, "b").HasData {
+	if state := GetState[int](c, "a"); !state.HasData || state.Data != 2 || GetState[string](c, "b").HasData {
 		t.Fatalf("completed refresh = %+v", state)
 	}
 }
@@ -126,11 +250,11 @@ func TestCapacityErrors(t *testing.T) {
 		"b",
 		func(context.Context) (string, error) { return "", failure },
 	)
-	if !errors.Is(err, failure) || Get[int](c, "a").HasData {
+	if !errors.Is(err, failure) || GetState[int](c, "a").HasData {
 		t.Fatalf("cached failure did not consume capacity: %v", err)
 	}
 	Set(c, "c", true)
-	if state := Get[string](c, "b"); state.Err != nil || state.Status != Idle {
+	if state := GetState[string](c, "b"); state.Err != nil || state.Status != Idle {
 		t.Fatalf("evicted failure = %+v", state)
 	}
 	if err := Set(c, "b", 2); err != nil {
@@ -162,7 +286,7 @@ func TestCapacityRemoval(t *testing.T) {
 				t.Fatal("capacity eviction retained a cleanup timer")
 			}
 			old.callback()
-			if Get[int](c, "a").HasData || Get[int](c, "b").HasData || !Get[int](c, "c").HasData {
+			if GetState[int](c, "a").HasData || GetState[int](c, "b").HasData || !GetState[int](c, "c").HasData {
 				t.Fatal("discarded capacity records affected later cache state")
 			}
 		})
@@ -178,7 +302,7 @@ func TestCapacityHandleClose(t *testing.T) {
 	Set(c, "b", 2)
 	query.Close()
 	Set(c, "c", 3)
-	if Get[int](c, "a").HasData || !Get[int](c, "b").HasData || !Get[int](c, "c").HasData {
+	if GetState[int](c, "a").HasData || !GetState[int](c, "b").HasData || !GetState[int](c, "c").HasData {
 		t.Fatal("closing a handle changed recency without reading its data")
 	}
 }

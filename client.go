@@ -15,8 +15,8 @@ import (
 
 // Client owns shared results of different types and merges concurrent requests by key.
 // Reuse one client across components and call Close to stop background work.
-// One Client contains 64 stable buckets. Ordinary key operations lock their owner rather
-// than the whole Client; global operations and group admission/closure lock every bucket.
+// Unbounded clients contain 64 stable buckets; capacity-limited clients share one owner
+// for their global LRU. Global operations and group admission/closure lock every bucket.
 // Grouped publications may lock a connected set of owners; see client_lock.go.
 type Client struct {
 	// mu coordinates operations that require a coherent view of every bucket.
@@ -29,6 +29,8 @@ type Client struct {
 	groups map[*queriesGroup]struct{}
 	// concurrentClock permits parallel reads only when the client owns its concurrency-safe default clock.
 	concurrentClock bool
+	// gcDefaultClock lets idle hits sample elapsed time directly from the default monotonic clock.
+	gcDefaultClock bool
 	// eventSubscriptions indexes diagnostic streams by exact key; nil owns all-key subscriptions under mu.
 	eventSubscriptions map[any]map[*EventSubscription]struct{}
 	// eventMu serializes ordered event emission across independent key owners.
@@ -64,10 +66,14 @@ type Client struct {
 	// closed prevents new work after resource release. Close writes it while holding every
 	// bucket exclusively; key operations can therefore inspect it under their own bucket lock.
 	closed bool
+	// publicationPhase is odd during Clear and remains odd after Close.
+	publicationPhase atomic.Uint64
 }
 
 // entry retains one typed result, including stale data and the latest load error.
 type entry struct {
+	// published points to this key binding’s optional result slot under the bucket lock.
+	published *valueSlot
 	// tags retains the union of labels registered for this key until its query state is released.
 	tags []string
 	// revision stores this entry's latest bucket-issued change number. Update captures it
@@ -98,6 +104,8 @@ type entry struct {
 	err error
 	// staleReason records the latest explicit stale cause without keeping removed-key history.
 	staleReason EventReason
+	// gcTask owns this entry's scheduled idle cleanup while the bucket is locked.
+	gcTask *gcTask
 }
 
 // queryRequest owns an erased loader and the initiating consumer's copied request policy.
@@ -164,14 +172,20 @@ type flight struct {
 
 // NewClient constructs an independently owned client with optional freshness and retry policies.
 // NewClient(Options{}) returns one *Client containing 64 buckets with initially nil per-key maps.
+// A positive MaxEntries uses one bucket because strict LRU already serializes retained state.
 // Call Close when finished: it stops the shared background lifetime and releases subscriptions.
 // The bucket count does not split capacity, statistics, or cancellation into separate clients.
 func NewClient(options Options) *Client {
-	return newClient(options, defaultBucketCount)
+	bucketCount := defaultBucketCount
+	if options.MaxEntries > 0 {
+		// Strict global LRU already serializes these operations; extra owners only add lock work.
+		bucketCount = 1
+	}
+	return newClient(options, bucketCount)
 }
 
 // newClient constructs one lifetime and a fixed power-of-two set of storage buckets.
-// NewClient passes the fixed default count; internal tests can pass other powers of two.
+// NewClient selects the count from its capacity policy; tests can pass other powers of two.
 // For example, newClient(Options{}, 8) returns one Client with eight stable owners, while
 // a non-positive or non-power-of-two count panics. This is not public configuration.
 func newClient(options Options, bucketCount int) *Client {
@@ -191,6 +205,7 @@ func newClient(options Options, bucketCount int) *Client {
 	ctx, cancel := context.WithCancel(context.Background()) // #nosec G118 -- Close owns the client's lifetime.
 	client := &Client{
 		concurrentClock: concurrentClock,
+		gcDefaultClock:  concurrentClock,
 		options:         options, ctx: ctx, cancel: cancel,
 		loadNow: time.Now, gcAfterFunc: scheduleGC, pollAfterFunc: schedulePoll,
 		seed: maphash.MakeSeed(), buckets: make([]clientBucket, bucketCount),
@@ -290,7 +305,6 @@ func (c *Client) Remove(target any) error {
 	return c.withQueryTargets(target, func(bucket *clientBucket, key any) {
 		bucket.cancelLocked(key, ReasonRemove)
 		bucket.discardLocked(key, ReasonRemove)
-		bucket.stopGCLocked(key)
 		bucket.notifyLocked(key)
 	})
 }
@@ -299,6 +313,11 @@ func (c *Client) Remove(target any) error {
 func (c *Client) Clear() {
 	c.mu.Lock()
 	defer c.mu.Unlock()
+	if c.closed {
+		return
+	}
+	c.publicationPhase.Add(1)
+	defer c.publicationPhase.Add(1)
 	c.forEachBucketLocked(func(bucket *clientBucket) {
 		for key := range bucket.pending {
 			bucket.cancelLocked(key, ReasonClear)
@@ -306,7 +325,6 @@ func (c *Client) Clear() {
 		for key := range bucket.entries {
 			bucket.discardLocked(key, ReasonClear)
 		}
-		bucket.clearGCLocked()
 		for key := range bucket.observers {
 			bucket.notifyLocked(key)
 		}
@@ -320,6 +338,7 @@ func (c *Client) Close() {
 	if c.closed {
 		return
 	}
+	c.publicationPhase.Add(1)
 	c.closed = true
 	c.cancel()
 	c.forEachBucketLocked(func(bucket *clientBucket) {
@@ -335,8 +354,13 @@ func (c *Client) Close() {
 			}
 		}
 		clear(bucket.observers)
-		clear(bucket.entries)
+		for key, cached := range bucket.entries {
+			if cached.published != nil {
+				bucket.published.Delete(key)
+			}
+		}
 		bucket.clearGCLocked()
+		clear(bucket.entries)
 	})
 	c.recency.Init()
 	clear(c.recencyEntries)
@@ -703,11 +727,15 @@ func (c *clientBucket) bindLocked(key any, typ reflect.Type) error {
 // discardLocked clears retained state, preserves active type bindings, and records an explicit removal cause.
 // ReasonNone suppresses events for internal cleanup of empty, unowned type metadata.
 func (c *clientBucket) discardLocked(key any, reason EventReason) {
+	c.stopGCLocked(key)
 	cached := c.entryLocked(key)
 	c.forgetCapacityLocked(key)
 	if len(c.observers[key]) > 0 || c.pending[key] != nil {
 		c.storeEntryLocked(key, entry{typ: cached.typ, tags: cached.tags, shared: cached.shared})
 	} else {
+		if node := c.entries[key]; node != nil && node.published != nil {
+			c.published.Delete(key)
+		}
 		delete(c.entries, key)
 	}
 	// Live handles keep empty type bindings after removal. Repeated Remove or Clear

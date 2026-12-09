@@ -1,0 +1,879 @@
+diff --git a/AGENTS.md b/AGENTS.md
+index 23f1e4c..973c3e3 100644
+--- a/AGENTS.md
++++ b/AGENTS.md
+@@ -43,6 +43,7 @@ Run commands from the repository root.
+ | `task test` | Run the complete Go test suite with race detection. |
+ | `task test-cover` | Run tests with coverage and race detection. |
+ | `task build` | Compile the library. |
++| `task bench-cache BASELINE=<commit>` | Compare the complete 48-case cache matrix against a pre-optimization commit. |
+ | `task hooks` | Configure the repository's Git hooks after installing Lefthook. |
+ 
+ Use `go test -race ./... -run TestName` for focused tests while iterating. Do not
+@@ -58,18 +59,38 @@ reference Task targets that are absent from `Taskfile.yml`.
+    1. `task lint`
+    2. `task test`
+    3. `task build`
+-6. If a local check or CI workflow fails because of the current change, fix it and
++6. For every performance optimization, run the complete cache matrix after the
++   final code change and before committing. This is mandatory for AI agents;
++   do not substitute selected benchmarks, prior reports, or estimated results.
++   Follow the performance workflow below and add relevant owner-specific
++   benchmarks when the optimization also affects behavior outside the cache.
++7. If a local check or CI workflow fails because of the current change, fix it and
+    rerun the check. If the failure is demonstrably unrelated to the current commit,
+    leave unrelated code untouched and report the failure clearly.
+ 
+ ## Git records for performance experiments
+ 
++- Before optimizing, record the pre-optimization Git commit and keep that baseline
++  fixed for the experiment. Stage only the intended changes after the normal
++  checks, then run `task bench-cache BASELINE=<commit>`. The runner freezes the
++  index tree, rejects unstaged changes and new untracked Go sources, and applies
++  the same candidate harness to both versions. Restage and rerun if code changes.
++- Review all 48 rows, including regressions and allocation changes. Do not claim
++  overall improvement from selected cases or a combined score. Four samples are
++  descriptive; small changes or noisy ranges require additional independent runs
++  and, when needed, more samples for statistical analysis.
++- Preserve each run's `before.txt`, `after.txt`, `report.md` and `candidate.patch`
++  under `benchmarks/cache_matrix/results/`. The patch is against the recorded
++  baseline; the report identifies the frozen candidate tree and harness hash.
++  Link these artifacts from HISTORY.md, record the disposition and commit them
++  with the experiment. Never overwrite earlier runs. An incomplete run is a failed
++  validation: record its error and missing metrics, then fix and rerun when possible.
+ - Maintain the root [HISTORY.md](HISTORY.md) as the chronological record of
+   performance experiments. Append an entry in the same change that records the
+   experiment. Preserve earlier measurements when a method is superseded or
+   reverted, and update its disposition. Include the baseline and candidate
+   revisions, method, outcome, and links to the harness and raw samples.
+-- For cache read or write optimizations, record all 24 Get and Set baseline
++- For cache read or write optimizations, record all 48 baseline
+   cases defined below in HISTORY.md, with before/after ns/op, B/op, allocs/op
+   and the time change. Record additional workloads such as alternating Set/Get
+   separately and define what one operation measures. For historical backfills
+@@ -101,33 +122,51 @@ One result bullet from the GCTime experiment illustrates the numeric format.
+ - BenchmarkAtomicHotKey/Soroi/Get/GCTime (one key, 1 worker, median of 6 samples): 66.08 to 42.90 ns/op (-35.1%), 0 to 0 B/op, 0 to 0 allocs/op.
+ ```
+ 
+-## Get and Set baseline measurement criteria
++## Cache performance matrix
+ 
+ Measure warm reads with the public, untyped `client.Get(key)` and overwrites
+-with `soroi.Set(client, key, value)`. Run Get and Set separately for every
+-combination below, for 12 Get cases and 12 Set cases per revision.
++with `soroi.Set(client, key, value)`. The executable matrix is defined in
++[cache_baseline_benchmark_test.go](cache_baseline_benchmark_test.go). Run Get,
++Set and Mixed separately for every combination below: 16 cases per operation,
++48 per revision. Keep the original 24 Get/Set names and measurement semantics
++compatible with historical results.
+ 
+-| Key distribution | Default options | MaxAge only | GCTime only |
+-| --- | --- | --- | --- |
+-| 1,024 distinct keys distributed by the client's default hash | 1 and 8 workers | 1 and 8 workers | 1 and 8 workers |
+-| One hot key shared by all workers | 1 and 8 workers | 1 and 8 workers | 1 and 8 workers |
++| Key distribution | Default options | MaxAge only | GCTime only | MaxEntries only |
++| --- | --- | --- | --- | --- |
++| 1,024 distinct keys distributed by the client's default hash | 1 and 8 workers | 1 and 8 workers | 1 and 8 workers | 1 and 8 workers |
++| One hot key shared by all workers | 1 and 8 workers | 1 and 8 workers | 1 and 8 workers | 1 and 8 workers |
+ 
+ - Use one client per case. The default policy uses `Options{}`. MaxAge only uses
+   `Options{MaxAge: time.Hour}`. GCTime only uses `Options{GCTime: time.Hour}`.
+-  Use the default clock and leave all other options at their defaults.
+-- Prepare string keys and values, populate the cache, and read every key once
++  MaxEntries only uses `Options{MaxEntries: 1024}`; all prepared keys fit.
++  Use the default clock and leave all other options at their defaults. This
++  matrix measures enabled-policy overhead without expiration or eviction.
++- Prepare string keys and integer values 42 and 43, populate the cache, and read every key once
+   before timing. For 1,024 keys, assign each worker a disjoint stripe and cycle
+   through it. For one hot key, all workers access the same key.
+ - In the Get loop, count one successful read per operation. In the Set loop,
+   count one successful overwrite of an existing key per operation. Use two
+   prepared values of the same type and check each Set error. Verify the stored
+   values after stopping the timer so readback is excluded from Set time.
++- In Mixed, each worker alternates Set and Get on the same key before moving to
++  its next key. One operation is one Set or one Get, not a pair. The mix is
++  approximately 50:50, with at most one extra Set per worker. Shared-key writers
++  may interleave; reads must accept either prepared value and still require hits.
+ - Use `testing.B.RunParallel` with its default parallelism and `-cpu=1,8`.
+-  Record ns/op, B/op and allocs/op for all 24 cases, including zeros. Parallel
++  Record ns/op, B/op and allocs/op for all 48 cases, including zeros. Parallel
+   ns/op is elapsed time divided by total completed operations across all workers.
+ - For a comparison, use the same harness, Go version, machine, run duration
+   and sample count for both revisions. Run the binaries sequentially in
+-  alternating order. Report the median for each case and keep the raw samples.
++  alternating order: baseline/candidate, candidate/baseline, baseline/candidate,
++  candidate/baseline. Collect four samples per case per version and use the mean
++  of the middle two sorted values as the median. Keep raw samples and time ranges.
++  Default sample duration is 300 ms; change it identically for both versions with
++  `BENCHTIME`. Performance builds must not use race or coverage instrumentation.
++- Add focused expiration, idle collection, capacity eviction or policy-combination
++  benchmarks when changing those paths; they supplement the complete matrix.
++  Read the [runner guide](benchmarks/cache_matrix/README.md) for reproduction and
++  result interpretation. Changing matrix dimensions also requires updating the
++  runner's completeness validation, tests and this contract.
+ 
+ ## Code organization
+ 
+diff --git a/Taskfile.yml b/Taskfile.yml
+index 1696d02..a4108a9 100644
+--- a/Taskfile.yml
++++ b/Taskfile.yml
+@@ -18,6 +18,7 @@ tasks:
+         echo "  task test              Run tests with race detection"
+         echo "  task test-cover        Run tests with coverage"
+         echo "  task build             Compile the library"
++        echo "  task bench-cache       Compare the cache matrix (BASELINE=<commit>)"
+         echo "  task hooks             Install local Git hooks"
+   fmt:
+     desc: Format Go source
+@@ -42,6 +43,14 @@ tasks:
+     desc: Compile the library
+     cmds:
+       - go build ./...
++  bench-cache:
++    desc: Compare all 48 cache cases against BASELINE with four samples per version
++    env:
++      SOROI_BENCH_BASELINE: '{{.BASELINE | default ""}}'
++      SOROI_BENCH_TIME: '{{.BENCHTIME | default "300ms"}}'
++      SOROI_BENCH_OUTPUT: '{{.OUTPUT | default ""}}'
++    cmds:
++      - go run ./benchmarks/cache_matrix -baseline "$SOROI_BENCH_BASELINE" -benchtime "$SOROI_BENCH_TIME" -output "$SOROI_BENCH_OUTPUT"
+   hooks:
+     desc: Install local Git hooks
+     preconditions:
+diff --git a/benchmarks/cache_matrix/README.md b/benchmarks/cache_matrix/README.md
+new file mode 100644
+index 0000000..820439f
+--- /dev/null
++++ b/benchmarks/cache_matrix/README.md
+@@ -0,0 +1,125 @@
++# Cache performance matrix
++
++Use this command after each performance optimization to compare every required
++cache workload with its pre-optimization version. AI agents must complete this
++comparison before committing an optimization, as specified in the root
++[AGENTS.md](../../AGENTS.md).
++
++## Run a comparison
++
++Requirements: Go matching the repository's minimum version or later, Git, tar,
++and Task. The runner itself uses only the Go standard library.
++
++Record the baseline before editing code:
++
++```sh
++git rev-parse HEAD
++```
++
++After implementing the change, run `task fmt`, review formatting, then run
++`task lint`, `task test`, and `task build`, in that order. Stage only the intended
++files using explicit paths. From the repository root, run:
++
++```sh
++task bench-cache BASELINE=<pre-optimization-commit>
++```
++
++The candidate is the immutable Git index tree, including staged new source files.
++Unstaged tracked changes and untracked Go sources are rejected. The runner does
++not stage files, commit, switch branches, or modify the working tree's source.
++The candidate's benchmark file is copied into the baseline export so both builds
++use exactly the same harness. A baseline that cannot compile with that public
++API harness fails explicitly.
++
++Expected completion message:
++
++```text
++Complete 48-case comparison: <repository>/benchmarks/cache_matrix/results/<UTC-timestamp>/report.md
++```
++
++Each new results directory contains:
++
++| File | Content |
++| --- | --- |
++| `before.txt` | Four complete baseline samples, with round labels and machine information |
++| `after.txt` | Four complete candidate samples, with round labels and machine information |
++| `report.md` | Source identities, harness hash, environment, commands, medians, time ranges and per-case changes |
++| `candidate.patch` | Binary-capable Git diff from the baseline commit to the candidate tree |
++
++The command exits unsuccessfully for failed builds, failed benchmark assertions,
++missing or unexpected cases, malformed measurements, or incorrect sample counts.
++An interrupted or failed comparison must not be used as a completed performance
++report. Errors caught by the runner leave an incomplete report and any available
++samples; forced termination may leave only partial artifacts. Existing results
++directories cannot be overwritten.
++
++Append the experiment, outcome, all 48 numeric comparisons, and artifact links to
++[HISTORY.md](../../HISTORY.md). Review regressions and allocation changes. Stage
++and commit the results with the experiment, including discarded candidates. If
++source code changes after measurement, rerun against the original baseline.
++
++## Matrix and measurement contract
++
++The authoritative workload implementation is
++[cache_baseline_benchmark_test.go](../../cache_baseline_benchmark_test.go).
++
++| Dimension | Values |
++| --- | --- |
++| Operation | Get, Set, Mixed |
++| Workers | 1, 8, using RunParallel with default parallelism and `-cpu=1,8` |
++| Policy | Default, MaxAge only (one hour), GCTime only (one hour), MaxEntries only (1,024) |
++| Keys | One shared hot key; 1,024 naturally hashed keys split into disjoint worker stripes |
++
++There are 48 cases per version. Each case has its own client, prepared string
++keys and integer values 42 and 43. Population and warm-up occur outside timing.
++Get measures hits; Set measures overwrites. Stored values are checked after timing.
++
++Mixed alternates Set and Get on the same key in each worker, then advances to
++the next key. One operation is one API call, not a Set/Get pair. It is approximately
++50% reads and 50% writes: each worker can finish with one extra Set. Concurrent
++writers on the hot key may interleave; a Get accepts either prepared value.
++
++Expiration and eviction do not occur in the main matrix. Add targeted workloads
++when changing expiration, idle collection, eviction, policy combinations, or
++behavior outside the cache. These workloads supplement the full matrix.
++
++## Reproduce and interpret results
++
++The runner builds two separate test binaries without race or coverage
++instrumentation. `GOFLAGS` is cleared, `GOWORK=off` and `GOTOOLCHAIN=local` are
++set for Go commands. Both snapshots use the same installed Go toolchain.
++Keep the machine idle and preserve the same runtime settings for both versions.
++
++Four rounds run sequentially in before/after, after/before, before/after,
++after/before order. Each binary executes:
++
++```sh
++<binary> -test.run='^$' -test.bench='^BenchmarkCacheBaseline$' \
++  -test.cpu=1,8 -test.benchmem -test.benchtime=300ms -test.count=1
++```
++
++For each metric, the median is the average of the middle two sorted samples.
++The report retains zeros for B/op and allocs/op and shows minimum–maximum time
++ranges. Negative time change means faster execution. Parallel ns/op measures
++aggregate throughput, not individual request latency. Every row is reported
++separately; there is no combined performance score or automatic percentage gate.
++Four samples describe trends; small changes or noisy ranges require additional
++independent runs and, when needed, more samples for statistical analysis.
++
++Use a longer common duration or an explicit new destination when needed:
++
++```sh
++task bench-cache BASELINE=<commit> BENCHTIME=1s OUTPUT=benchmarks/cache_matrix/results/<experiment>
++```
++
++Without Task, run:
++
++```sh
++go run ./benchmarks/cache_matrix -baseline <commit> -benchtime 300ms
++```
++
++To reconstruct a recorded candidate, export the report's baseline commit, then
++apply `candidate.patch` with `git apply --binary` in that export. The patch includes
++new staged files; the candidate tree ID also identifies the exact source snapshot
++in the original repository. Overlay the reconstructed candidate's harness onto a
++separate baseline export before building the two benchmark binaries.
+diff --git a/benchmarks/cache_matrix/main.go b/benchmarks/cache_matrix/main.go
+new file mode 100644
+index 0000000..7928c25
+--- /dev/null
++++ b/benchmarks/cache_matrix/main.go
+@@ -0,0 +1,353 @@
++// Command cache_matrix compares the complete cache matrix against an explicit Git baseline.
++package main
++
++import (
++	"bytes"
++	"crypto/sha256"
++	"flag"
++	"fmt"
++	"math"
++	"os"
++	"os/exec"
++	"path/filepath"
++	"regexp"
++	"sort"
++	"strconv"
++	"strings"
++	"time"
++)
++
++// main exposes one reproducible comparison command without third-party tools or libraries.
++func main() {
++	baseline := flag.String("baseline", "", "required pre-optimization Git revision")
++	output := flag.String("output", "", "new results directory (defaults to a UTC timestamp)")
++	benchtime := flag.String("benchtime", "300ms", "duration of each sample; keep identical for both versions")
++	flag.Parse()
++	root, err := command(".", "git", "rev-parse", "--show-toplevel")
++	if err == nil {
++		err = runComparison(strings.TrimSpace(string(root)), *baseline, *output, *benchtime)
++	}
++	if err != nil {
++		fmt.Fprintln(os.Stderr, err)
++		os.Exit(1)
++	}
++}
++
++// command keeps arguments out of the shell and fixes Go build settings for both snapshots.
++func command(dir, name string, args ...string) ([]byte, error) {
++	cmd := exec.Command(name, args...)
++	cmd.Dir = dir
++	if name == "go" {
++		cmd.Env = append(os.Environ(), "GOFLAGS=", "GOWORK=off", "GOTOOLCHAIN=local")
++	}
++	data, err := cmd.CombinedOutput()
++	if err != nil {
++		return data, fmt.Errorf("%s %s: %w\n%s", name, strings.Join(args, " "), err, data)
++	}
++	return data, nil
++}
++
++// gitValue resolves immutable source identities and returns Git errors with their command context.
++func gitValue(root string, args ...string) (string, error) {
++	data, err := command(root, "git", args...)
++	return strings.TrimSpace(string(data)), err
++}
++
++// exportTree extracts a Git snapshot without checking out or changing the caller's working tree.
++func exportTree(root, tree, destination string) error {
++	if err := os.Mkdir(destination, 0o750); err != nil {
++		return err
++	}
++	archive := destination + ".tar"
++	if _, err := command(root, "git", "archive", "--format=tar", "--output="+archive, tree); err != nil {
++		return err
++	}
++	_, err := command(root, "tar", "-xf", archive, "-C", destination)
++	return err
++}
++
++// runComparison freezes staged code, alternates four samples per build and preserves incomplete runs.
++func runComparison(root, baseline, output, benchtime string) (resultErr error) {
++	if baseline == "" {
++		return fmt.Errorf("baseline is required: task bench-cache BASELINE=<pre-optimization-commit>")
++	}
++	if _, err := command(root, "git", "diff", "--quiet"); err != nil {
++		return fmt.Errorf("stage the intended changes before benchmarking: %w", err)
++	}
++	untracked, err := gitValue(root, "ls-files", "--others", "--exclude-standard", "--", "*.go", "go.mod", "go.sum")
++	if err != nil {
++		return err
++	}
++	if untracked != "" {
++		return fmt.Errorf("stage new Go source files before benchmarking:\n%s", untracked)
++	}
++	before, err := gitValue(root, "rev-parse", "--verify", baseline+"^{commit}")
++	if err != nil {
++		return err
++	}
++	head, err := gitValue(root, "rev-parse", "HEAD")
++	if err != nil {
++		return err
++	}
++	tree, err := gitValue(root, "write-tree")
++	if err != nil {
++		return err
++	}
++	if output == "" {
++		output = filepath.Join(
++			"benchmarks",
++			"cache_matrix",
++			"results",
++			time.Now().UTC().Format("20060102T150405.000000000Z"),
++		)
++	}
++	if !filepath.IsAbs(output) {
++		output = filepath.Join(root, output)
++	}
++	if err := os.MkdirAll(filepath.Dir(output), 0o750); err != nil {
++		return err
++	}
++	if err := os.Mkdir(output, 0o750); err != nil {
++		return fmt.Errorf("results must use a new directory: %w", err)
++	}
++	metadata := fmt.Sprintf(
++		"Baseline commit: `%s`\n\nCandidate HEAD: `%s`\n\nCandidate tree: `%s`\n",
++		before,
++		head,
++		tree,
++	)
++	defer func() {
++		if resultErr != nil {
++			incomplete := "# Incomplete cache matrix comparison\n\n" + metadata + "\n\n```text\n" + resultErr.Error() + "\n```\n"
++			// #nosec G703 -- The local CLI intentionally writes reports into the requested results directory.
++			if err := os.WriteFile(filepath.Join(output, "report.md"), []byte(incomplete), 0o600); err != nil {
++				fmt.Fprintln(os.Stderr, "save incomplete report:", err)
++			}
++		}
++	}()
++	patch, err := command(root, "git", "diff", "--binary", before, tree)
++	if err != nil {
++		return err
++	}
++	if err := os.WriteFile(filepath.Join(output, "candidate.patch"), patch, 0o600); err != nil {
++		return err
++	}
++	temp, err := os.MkdirTemp("", "soroi-cache-matrix-")
++	if err != nil {
++		return err
++	}
++	defer func() {
++		if err := os.RemoveAll(temp); err != nil {
++			fmt.Fprintln(os.Stderr, "remove temporary snapshots:", err)
++		}
++	}()
++	for label, revision := range map[string]string{"before": before, "after": tree} {
++		if err := exportTree(root, revision, filepath.Join(temp, label)); err != nil {
++			return err
++		}
++	}
++	// #nosec G304 -- The harness has a fixed filename inside the private temporary candidate export.
++	harness, err := os.ReadFile(filepath.Join(temp, "after", "cache_baseline_benchmark_test.go"))
++	if err != nil {
++		return err
++	}
++	// #nosec G703 -- Only the fixed harness path inside the private baseline export is replaced.
++	if err := os.WriteFile(
++		filepath.Join(temp, "before", "cache_baseline_benchmark_test.go"),
++		harness,
++		0o600,
++	); err != nil {
++		return err
++	}
++	environment, err := command(
++		root,
++		"go",
++		"env",
++		"-json",
++		"GOVERSION",
++		"GOOS",
++		"GOARCH",
++		"CGO_ENABLED",
++		"GOEXPERIMENT",
++		"GOFLAGS",
++	)
++	if err != nil {
++		return err
++	}
++	metadata += fmt.Sprintf(
++		"\nHarness SHA-256: `%x`\n\nGo environment (GOFLAGS cleared, GOWORK=off, GOTOOLCHAIN=local):\n\n```json\n%s```\n",
++		sha256.Sum256(harness),
++		environment,
++	)
++	for _, key := range []string{"GOGC", "GOMEMLIMIT", "GODEBUG", "GOMAXPROCS"} {
++		metadata += fmt.Sprintf("\n%s: `%s`\n", key, os.Getenv(key))
++	}
++	args := []string{
++		"-test.run=^$",
++		"-test.bench=^BenchmarkCacheBaseline$",
++		"-test.cpu=1,8",
++		"-test.benchmem",
++		"-test.benchtime=" + benchtime,
++		"-test.count=1",
++	}
++	metadata += "\nBuild: `go test -c -o <temporary-binary> .`\n\nSample arguments: `" + strings.Join(
++		args,
++		" ",
++	) + "`\n\nOrder: before/after, after/before, before/after, after/before.\n"
++	for _, label := range []string{"before", "after"} {
++		fmt.Printf("Building %s snapshot\n", label)
++		if _, err := command(
++			filepath.Join(temp, label),
++			"go",
++			"test",
++			"-c",
++			"-o",
++			filepath.Join(temp, label+".test"),
++			".",
++		); err != nil {
++			return err
++		}
++	}
++	raw := map[string][]byte{"before": {}, "after": {}}
++	for round := range 4 {
++		order := []string{"before", "after"}
++		if round%2 != 0 {
++			order = []string{"after", "before"}
++		}
++		for _, label := range order {
++			fmt.Printf("Round %d/4: %s\n", round+1, label)
++			data, runErr := command(filepath.Join(temp, label), filepath.Join(temp, label+".test"), args...)
++			raw[label] = append(raw[label], []byte(fmt.Sprintf("\n# Round %d: %s\n", round+1, label))...)
++			raw[label] = append(raw[label], data...)
++			if err := os.WriteFile(filepath.Join(output, label+".txt"), raw[label], 0o600); err != nil {
++				return err
++			}
++			if runErr != nil {
++				return runErr
++			}
++			if _, err := parseSamples(data, 1); err != nil {
++				return fmt.Errorf("round %d %s: %w", round+1, label, err)
++			}
++		}
++	}
++	report, err := renderReport(raw["before"], raw["after"], metadata)
++	if err != nil {
++		return err
++	}
++	if err := os.WriteFile(filepath.Join(output, "report.md"), []byte(report), 0o600); err != nil {
++		return err
++	}
++	fmt.Println("Complete 48-case comparison:", filepath.Join(output, "report.md"))
++	return nil
++}
++
++// parseSamples validates the matrix contract and retains ns/op, B/op and allocs/op, including zeros.
++func parseSamples(data []byte, count int) (map[string][][3]float64, error) {
++	pattern := regexp.MustCompile(
++		`^BenchmarkCacheBaseline/(Get|Set|Mixed)/Keys=(1|1024)/(Default|MaxAge|GCTime|MaxEntries)(-8)?$`,
++	)
++	result := make(map[string][][3]float64)
++	for _, line := range bytes.Split(data, []byte{'\n'}) {
++		fields := strings.Fields(string(line))
++		if len(fields) == 0 || !strings.HasPrefix(fields[0], "Benchmark") {
++			continue
++		}
++		if len(fields) != 8 || !pattern.MatchString(fields[0]) {
++			return nil, fmt.Errorf("unexpected benchmark row: %s", line)
++		}
++		iterations, err := strconv.ParseUint(fields[1], 10, 64)
++		if err != nil || iterations == 0 {
++			return nil, fmt.Errorf("invalid operation count: %s", line)
++		}
++		var metrics [3]float64
++		for i, unit := range []string{"ns/op", "B/op", "allocs/op"} {
++			value, err := strconv.ParseFloat(fields[2+i*2], 64)
++			invalid := err != nil || math.IsNaN(value) || math.IsInf(value, 0) || value < 0
++			if invalid || fields[3+i*2] != unit {
++				return nil, fmt.Errorf("invalid %s measurement: %s", unit, line)
++			}
++			metrics[i] = value
++		}
++		if metrics[0] == 0 {
++			return nil, fmt.Errorf("zero elapsed time: %s", line)
++		}
++		result[fields[0]] = append(result[fields[0]], metrics)
++	}
++	if len(result) != 48 {
++		return nil, fmt.Errorf("got %d cases, require all 48", len(result))
++	}
++	for name, samples := range result {
++		if len(samples) != count {
++			return nil, fmt.Errorf("%s has %d samples, require %d", name, len(samples), count)
++		}
++	}
++	return result, nil
++}
++
++// metricSummary computes the midpoint median and observed range for one measurement column.
++func metricSummary(samples [][3]float64, column int) (median, minimum, maximum float64) {
++	values := make([]float64, len(samples))
++	for i, sample := range samples {
++		values[i] = sample[column]
++	}
++	sort.Float64s(values)
++	middle := len(values) / 2
++	return (values[middle-1] + values[middle]) / 2, values[0], values[len(values)-1]
++}
++
++// renderReport compares every case separately and leaves statistical interpretation to additional sampling.
++func renderReport(before, after []byte, metadata string) (string, error) {
++	baseline, err := parseSamples(before, 4)
++	if err != nil {
++		return "", fmt.Errorf("baseline: %w", err)
++	}
++	candidate, err := parseSamples(after, 4)
++	if err != nil {
++		return "", fmt.Errorf("candidate: %w", err)
++	}
++	names := make([]string, 0, len(baseline))
++	for name := range baseline {
++		names = append(names, name)
++	}
++	sort.Strings(names)
++	var report strings.Builder
++	fmt.Fprintln(&report, "# Cache matrix comparison\n\n"+metadata)
++	fmt.Fprintln(&report, "Four samples per case and version; median is the mean of the middle two values.")
++	fmt.Fprintln(
++		&report,
++		"Time ranges show observed minimum–maximum. Small changes and overlapping ranges require more sampling; these results do not establish statistical significance.",
++	)
++	fmt.Fprintln(
++		&report,
++		"One operation is one public Get or Set. Mixed alternates Set and Get on the same key per worker (approximately 50:50, at most one extra Set per worker).",
++	)
++	fmt.Fprintln(
++		&report,
++		"No worker suffix means 1 worker; -8 means 8 workers. Parallel ns/op measures aggregate throughput, not request latency.",
++	)
++	fmt.Fprintln(
++		&report,
++		"MaxAge and GCTime are one hour; MaxEntries is 1,024. All cases are warm, without expiry or eviction. Values are prepared integers 42 and 43.",
++	)
++	fmt.Fprintln(
++		&report,
++		"\n[Baseline samples](before.txt) · [Candidate samples](after.txt) · [Candidate changes against baseline](candidate.patch)",
++	)
++	fmt.Fprintln(
++		&report,
++		"\n| Case | Before ns/op (range) | After ns/op (range) | Time change | Before B/op | After B/op | Before allocs/op | After allocs/op |",
++	)
++	fmt.Fprintln(&report, "| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |")
++	for _, name := range names {
++		left, lowLeft, highLeft := metricSummary(baseline[name], 0)
++		right, lowRight, highRight := metricSummary(candidate[name], 0)
++		leftBytes, _, _ := metricSummary(baseline[name], 1)
++		rightBytes, _, _ := metricSummary(candidate[name], 1)
++		leftAllocs, _, _ := metricSummary(baseline[name], 2)
++		rightAllocs, _, _ := metricSummary(candidate[name], 2)
++		fmt.Fprintf(&report, "| %s | %g (%g–%g) | %g (%g–%g) | %+.1f%% | %g | %g | %g | %g |\n",
++			name, left, lowLeft, highLeft, right, lowRight, highRight, (right/left-1)*100,
++			leftBytes, rightBytes, leftAllocs, rightAllocs)
++	}
++	return report.String(), nil
++}
+diff --git a/benchmarks/cache_matrix/main_test.go b/benchmarks/cache_matrix/main_test.go
+new file mode 100644
+index 0000000..ae94778
+--- /dev/null
++++ b/benchmarks/cache_matrix/main_test.go
+@@ -0,0 +1,176 @@
++package main
++
++import (
++	"fmt"
++	"os"
++	"path/filepath"
++	"strings"
++	"testing"
++)
++
++// matrixOutput supplies deterministic complete samples without measuring machine speed.
++func matrixOutput(count int, scale float64) []byte {
++	var output strings.Builder
++	for round := range count {
++		for _, operation := range []string{"Get", "Set", "Mixed"} {
++			for _, keys := range []int{1, 1024} {
++				for _, policy := range []string{"Default", "MaxAge", "GCTime", "MaxEntries"} {
++					for _, suffix := range []string{"", "-8"} {
++						fmt.Fprintf(
++							&output,
++							"BenchmarkCacheBaseline/%s/Keys=%d/%s%s 100 %.2f ns/op 0 B/op 0 allocs/op\n",
++							operation,
++							keys,
++							policy,
++							suffix,
++							float64(10+round*2)*scale,
++						)
++					}
++				}
++			}
++		}
++	}
++	return []byte(output.String())
++}
++
++// TestRenderReport checks even-sample medians and prevents incomplete comparisons from passing.
++func TestRenderReport(t *testing.T) {
++	before := matrixOutput(4, 1)
++	after := matrixOutput(4, 2)
++	report, err := renderReport(before, after, "Fixture metadata")
++	if err != nil {
++		t.Fatal(err)
++	}
++	for _, want := range []string{"Fixture metadata", "13 (10–16)", "26 (20–32)", "+100.0%", "| 0 | 0 | 0 | 0 |"} {
++		if !strings.Contains(report, want) {
++			t.Fatalf("report missing %q", want)
++		}
++	}
++	if got := strings.Count(report, "| BenchmarkCacheBaseline/"); got != 48 {
++		t.Fatalf("got %d report rows, want 48", got)
++	}
++
++	cases := map[string][]byte{
++		"missing round": matrixOutput(3, 1),
++		"extra round":   matrixOutput(5, 1),
++		"missing case": []byte(strings.ReplaceAll(string(before),
++			"BenchmarkCacheBaseline/Get/Keys=1/Default 100", "NotMeasured 100")),
++		"unknown case": []byte(strings.ReplaceAll(string(before), "/Mixed/", "/Unknown/")),
++		"wrong units":  []byte(strings.ReplaceAll(string(before), "B/op", "bytes/op")),
++		"nonfinite":    []byte(strings.ReplaceAll(string(before), "10.00 ns/op", "NaN ns/op")),
++		"negative":     []byte(strings.ReplaceAll(string(before), "0 B/op", "-1 B/op")),
++		"zero time":    []byte(strings.ReplaceAll(string(before), "10.00 ns/op", "0 ns/op")),
++		"no work":      []byte(strings.ReplaceAll(string(before), " 100 ", " 0 ")),
++	}
++	for name, data := range cases {
++		t.Run(name, func(t *testing.T) {
++			if _, err := renderReport(before, data, ""); err == nil {
++				t.Fatal("invalid measurements accepted")
++			}
++		})
++	}
++}
++
++// TestRunComparison exercises Git snapshots, shared harnesses, real benchmark binaries and saved evidence.
++func TestRunComparison(t *testing.T) {
++	root := t.TempDir()
++	for _, args := range [][]string{
++		{"init", "-q"},
++		{"config", "user.name", "Matrix Test"},
++		{"config", "user.email", "matrix@example.com"},
++		{"config", "core.hooksPath", "/dev/null"},
++	} {
++		if _, err := command(root, "git", args...); err != nil {
++			t.Fatal(err)
++		}
++	}
++	for name, content := range map[string]string{
++		"go.mod": "module matrixfixture\n\ngo 1.22\n",
++		"cache_baseline_benchmark_test.go": "package matrixfixture\nimport \"testing\"\n" +
++			"func BenchmarkCacheBaseline(b *testing.B) { b.Fatal(\"old harness must be replaced\") }\n",
++	} {
++		if err := os.WriteFile(filepath.Join(root, name), []byte(content), 0o600); err != nil {
++			t.Fatal(err)
++		}
++	}
++	for _, args := range [][]string{{"add", "."}, {"commit", "-qm", "test: baseline fixture"}} {
++		if _, err := command(root, "git", args...); err != nil {
++			t.Fatal(err)
++		}
++	}
++	harness := `package matrixfixture
++import "testing"
++func BenchmarkCacheBaseline(b *testing.B) {
++ for _, op := range []string{"Get", "Set", "Mixed"} {
++  for _, keys := range []string{"1", "1024"} {
++   for _, policy := range []string{"Default", "MaxAge", "GCTime", "MaxEntries"} {
++    b.Run(op+"/Keys="+keys+"/"+policy, func(b *testing.B) {
++     b.ReportAllocs()
++     for i := 0; i < b.N; i++ { _ = i }
++     b.ReportMetric(10, "ns/op")
++    })
++   }
++  }
++ }
++}
++`
++	path := filepath.Join(root, "cache_baseline_benchmark_test.go")
++	if err := os.WriteFile(path, []byte(harness), 0o600); err != nil {
++		t.Fatal(err)
++	}
++	if _, err := command(root, "git", "add", "cache_baseline_benchmark_test.go"); err != nil {
++		t.Fatal(err)
++	}
++	output := filepath.Join(root, "results")
++	if err := runComparison(root, "HEAD", output, "1x"); err != nil {
++		t.Fatal(err)
++	}
++	for _, name := range []string{"before.txt", "after.txt", "report.md", "candidate.patch"} {
++		data, err := os.ReadFile(filepath.Join(output, name))
++		if err != nil || len(data) == 0 {
++			t.Fatalf("missing evidence %s: %v", name, err)
++		}
++	}
++	if err := runComparison(root, "HEAD", output, "1x"); err == nil {
++		t.Fatal("existing results would be overwritten")
++	}
++	if err := os.WriteFile(path, []byte(harness+"\n// Unstaged change.\n"), 0o600); err != nil {
++		t.Fatal(err)
++	}
++	if err := runComparison(root, "HEAD", filepath.Join(root, "unstaged"), "1x"); err == nil {
++		t.Fatal("unstaged source accepted")
++	}
++	if err := os.WriteFile(path, []byte(harness), 0o600); err != nil {
++		t.Fatal(err)
++	}
++	untracked := filepath.Join(root, "new.go")
++	if err := os.WriteFile(untracked, []byte("package matrixfixture\n"), 0o600); err != nil {
++		t.Fatal(err)
++	}
++	if err := runComparison(root, "HEAD", filepath.Join(root, "untracked"), "1x"); err == nil {
++		t.Fatal("new untracked source accepted")
++	}
++	if err := os.Remove(untracked); err != nil {
++		t.Fatal(err)
++	}
++	// A failed public assertion must preserve its raw output and mark the report incomplete.
++	failing := strings.Replace(harness, "b.ReportMetric(10, \"ns/op\")", "b.Fatal(\"fixture failure\")", 1)
++	if err := os.WriteFile(path, []byte(failing), 0o600); err != nil {
++		t.Fatal(err)
++	}
++	if _, err := command(root, "git", "add", "cache_baseline_benchmark_test.go"); err != nil {
++		t.Fatal(err)
++	}
++	failedOutput := filepath.Join(root, "failed")
++	if err := runComparison(root, "HEAD", failedOutput, "1x"); err == nil {
++		t.Fatal("failed benchmark accepted")
++	}
++	failedReport, err := os.ReadFile(filepath.Join(failedOutput, "report.md"))
++	if err != nil || !strings.Contains(string(failedReport), "# Incomplete cache matrix comparison") {
++		t.Fatalf("failed comparison was not identified: %v", err)
++	}
++	failedSamples, err := os.ReadFile(filepath.Join(failedOutput, "before.txt"))
++	if err != nil || !strings.Contains(string(failedSamples), "fixture failure") {
++		t.Fatalf("failed samples were not preserved: %v", err)
++	}
++}
+diff --git a/cache_baseline_benchmark_test.go b/cache_baseline_benchmark_test.go
+index f143f9d..7c607b5 100644
+--- a/cache_baseline_benchmark_test.go
++++ b/cache_baseline_benchmark_test.go
+@@ -10,17 +10,20 @@ import (
+ 	"github.com/Waterkyuu/soroi"
+ )
+ 
+-// BenchmarkCacheBaseline measures warm public value reads and overwrites across cache policies.
++// BenchmarkCacheBaseline measures warm public reads, overwrites and mixed traffic across cache policies.
+ func BenchmarkCacheBaseline(b *testing.B) {
+ 	policies := []struct {
+-		name    string
++		// name preserves the policy label used in historical measurements.
++		name string
++		// options enables one policy without changing the default clock or other policies.
+ 		options soroi.Options
+ 	}{
+-		{"Default", soroi.Options{}},
+-		{"MaxAge", soroi.Options{MaxAge: time.Hour}},
+-		{"GCTime", soroi.Options{GCTime: time.Hour}},
++		{name: "Default", options: soroi.Options{}},
++		{name: "MaxAge", options: soroi.Options{MaxAge: time.Hour}},
++		{name: "GCTime", options: soroi.Options{GCTime: time.Hour}},
++		{name: "MaxEntries", options: soroi.Options{MaxEntries: 1024}},
+ 	}
+-	for _, operation := range []string{"Get", "Set"} {
++	for _, operation := range []string{"Get", "Set", "Mixed"} {
+ 		for _, keys := range []int{1, 1024} {
+ 			for _, policy := range policies {
+ 				name := fmt.Sprintf("%s/Keys=%d/%s", operation, keys, policy.name)
+@@ -75,6 +78,32 @@ func measureCacheBaseline(b *testing.B, operation string, keyCount int, options
+ 			return
+ 		}
+ 		generation := 1
++		if operation == "Mixed" {
++			write := true
++			for pb.Next() {
++				if write {
++					if err := soroi.Set(client, stripe[index], values[generation]); err != nil {
++						b.Error(err)
++						return
++					}
++					write = false
++					continue
++				}
++				// Shared-key writers can replace our value before this read; either prepared value is valid.
++				value, ok := client.Get(stripe[index])
++				if !ok || (value != values[0] && value != values[1]) {
++					b.Errorf("mixed read failed for %v: %v", stripe[index], value)
++					return
++				}
++				write = true
++				index++
++				if index == len(stripe) {
++					index = 0
++					generation ^= 1
++				}
++			}
++			return
++		}
+ 		for pb.Next() {
+ 			if err := soroi.Set(client, stripe[index], values[generation]); err != nil {
+ 				b.Error(err)

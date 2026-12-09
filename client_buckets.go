@@ -2,12 +2,13 @@ package soroi
 
 import (
 	"hash/maphash"
+	"sync"
 	"sync/atomic"
 )
 
 // defaultBucketCount creates 64 storage owners inside one Client, not 64 independent clients.
-// Each owner has its own entries, loaders, observers, and lock. Unrelated keys can therefore
-// write concurrently when they land in different buckets. A hot key still has one owner.
+// Each owner has its own entries, loaders, observers, and lock. Unbounded clients can write
+// unrelated buckets concurrently. Capacity-limited clients use one owner for their global LRU.
 // Keep the count fixed for the Client lifetime: moving a key would invalidate retained
 // handle pointers, pending loads, and the bucket-local revision checks used by Update.
 // The count is internal; capacity and custom-clock guarantees still use coordinated locks.
@@ -39,12 +40,12 @@ type clientBucket struct {
 	// Updating a retained key reuses its node. Removal may destroy it, so callers must not
 	// retain a node pointer across an unlock. Nil maps avoid allocating for unused buckets.
 	entries map[any]*entry
+	// published indexes the independently published Get result for each bound key.
+	published sync.Map
 	// pending owns at most one active load per key and is allocated on the first load.
 	pending map[any]*flight
 	// observers owns live consumers and is allocated on the first subscription.
 	observers map[any]map[*subscription]struct{}
-	// gcTasks owns optional inactive-retention timers.
-	gcTasks map[any]*gcTask
 	// pollTasks owns optional polling timers.
 	pollTasks map[any]*pollTask
 	// groupRefs counts admitted member positions, not distinct groups or distinct keys.

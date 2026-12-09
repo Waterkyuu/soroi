@@ -62,6 +62,11 @@ reference Task targets that are absent from `Taskfile.yml`.
    rerun the check. If the failure is demonstrably unrelated to the current commit,
    leave unrelated code untouched and report the failure clearly.
 
+## Performance optimization
+
+Before any performance optimization, read and follow the
+[performance optimization standard](references/performance-optimization.md).
+
 ## Code organization
 
 - Place code in the package that owns the behavior. Do not use an unrelated file

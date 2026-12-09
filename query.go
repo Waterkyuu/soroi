@@ -274,28 +274,66 @@ func Prefetch[V any](
 	return definition.Prefetch(ctx, client)
 }
 
-// Get reads cached state without requiring a result type, starting a request, or creating a subscription.
+// Get returns the retained cache value and whether it is available. The value
+// retains its dynamic type and may be stale. A missing value, an invalid key, or
+// a closed client returns (nil, false). Use GetState for freshness and errors.
+func (c *Client) Get(key any) (any, bool) {
+	return c.bucketFor(key).getValue(key, nil)
+}
+
+// Get returns a retained typed cache value and whether it is available, without
+// starting a request. Stale values remain readable until removed or expired
+// by MaxAge. An unavailable value or incompatible result type returns the
+// zero value of V and false. Use GetState for freshness and errors.
+func Get[V any](client *Client, key any) (V, bool) {
+	value, ok := client.bucketFor(key).getValue(key, reflect.TypeFor[V]())
+	return typedValue[V](value), ok
+}
+
+// GetState reads cached state without requiring a result type, starting a request, or creating a subscription.
 // Data retains its dynamic type; use HasData to distinguish missing data from a cached nil or zero value.
 // Reads use Client freshness defaults and restart inactive retention without binding an unused key.
 // Invalid keys and closed clients return errors; existing result type bindings remain unchanged.
-func (c *Client) Get(key any) Snapshot[any] {
+func (c *Client) GetState(key any) Snapshot[any] {
 	return c.bucketFor(key).getSnapshot(key, nil, c.options)
 }
 
-// Get reads typed cached state without starting a request or binding a previously unused key.
+// GetState reads typed cached state without starting a request or binding a previously unused key.
 // Incompatible result types return ErrTypeMismatch instead of panicking or exposing another query's data.
-// Use Client.Get to inspect cached state without specifying or checking a result type.
-// For example, after Set(client, "balance", 100), Get[int](client, "balance") returns a
+// Use Client.GetState to inspect cached state without specifying or checking a result type.
+// For example, after Set(client, "balance", 100), GetState[int](client, "balance") returns a
 // Snapshot[int] with Data=100 and HasData=true; it does not invoke an application loader.
 // The call routes once, locks that owner, validates and looks up the entry once, projects
 // its state, then unlocks. Maintenance policies can require an exclusive lock and a reload.
-func Get[V any](client *Client, key any) Snapshot[V] {
+func GetState[V any](client *Client, key any) Snapshot[V] {
 	return typedSnapshot[V](client.bucketFor(key).getSnapshot(key, reflect.TypeFor[V](), client.options))
+}
+
+// getValue reads an atomic result while its client-wide lifetime is stable.
+func (c *clientBucket) getValue(key any, typ reflect.Type) (any, bool) {
+	if c.owner.publishesValues() {
+		phase := c.owner.publicationPhase.Load()
+		if phase&1 == 0 {
+			value, ok, done := c.getPublishedValue(key, typ)
+			if done && c.owner.publicationPhase.Load() == phase {
+				return value, ok
+			}
+		}
+	}
+
+	// Revalidate the current entry before changing its age or retention state.
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	cached, err := c.readEntryLocked(key, typ)
+	if err != nil || cached == nil || !cached.hasData {
+		return nil, false
+	}
+	return cached.value, true
 }
 
 // getSnapshot reads shared state using one consumer's freshness without changing another consumer's policy.
 // A nil result type skips type matching while preserving key validation and cache lifecycle behavior.
-// Get, Client.Get, and QueryHandle.Snapshot call this after selecting the owner. key identifies
+// GetState, Client.GetState, and QueryHandle.Snapshot call this after selecting the owner. key identifies
 // the record and options supplies this consumer's freshness policy; the returned Snapshot
 // contains a copy of state metadata plus the shared immutable data reference.
 // A default-policy hit can share a read lock. Capacity, age cleanup, inactive retention,
@@ -317,27 +355,32 @@ func (c *clientBucket) getSnapshot(key any, typ reflect.Type, options Options) S
 // before maintenance so a rejected type cannot expire or otherwise change another query.
 // The admitted entry pointer avoids a second map lookup only while it still names live storage.
 func (c *clientBucket) getSnapshotLocked(key any, typ reflect.Type, options Options) Snapshot[any] {
-	cached, err := c.checkedEntryLocked(key, typ)
+	cached, err := c.readEntryLocked(key, typ)
 	if err != nil {
 		return Snapshot[any]{Status: Error, Stale: true, Err: err}
-	}
-	if c.expireDataLocked(key) {
-		c.notifyLocked(key)
-	}
-	c.touchCapacityLocked(key)
-	c.touchGCLocked(key)
-	// Expiration or retention work above may remove the record, release its type binding,
-	// or publish changes that perform more maintenance. Never return data through a pointer
-	// to that removed node. With all such policies disabled, admission's pointer is still
-	// protected by this uninterrupted lock scope and the second map lookup can be skipped.
-	if c.owner.options.MaxAge > 0 || c.owner.options.GCTime > 0 || c.owner.options.MaxEntries > 0 {
-		cached = c.entries[key]
 	}
 	if cached == nil {
 		return c.entrySnapshotLocked(key, entry{}, time.Time{}, false)
 	}
 	expiresAt, fresh := c.entryFreshnessLocked(*cached, options.StaleTime)
 	return c.entrySnapshotLocked(key, *cached, expiresAt, fresh)
+}
+
+// readEntryLocked validates a read before applying maintenance. The caller holds
+// exclusive protection when maintenance is enabled and uses the returned node
+// only under the same lock.
+func (c *clientBucket) readEntryLocked(key any, typ reflect.Type) (*entry, error) {
+	cached, err := c.checkedEntryLocked(key, typ)
+	if err != nil || !c.readNeedsMaintenance() {
+		return cached, err
+	}
+	if c.expireDataLocked(key) {
+		c.notifyLocked(key)
+	}
+	c.touchCapacityLocked(key)
+	c.touchGCLocked(key)
+	// Maintenance can remove the admitted record or release its type binding.
+	return c.entries[key], nil
 }
 
 // Set installs a typed local result, cancels older loads, and notifies all compatible handles.
@@ -384,6 +427,7 @@ func (c *clientBucket) setEntryLocked(key, value any, typ reflect.Type, cached *
 	cached.fetchedAt, cached.sharedExpiresAt = time.Time{}, time.Time{}
 	cached.err, cached.staleReason = nil, ReasonNone
 	c.advanceRevisionLocked(cached)
+	c.publishValueLocked(key, cached)
 	c.owner.emitEventLocked(Event{Key: key, Kind: EventLocalWrite, Reason: ReasonSet})
 	c.touchCapacityLocked(key)
 	c.touchGCLocked(key)
@@ -511,8 +555,13 @@ func (c *clientBucket) fetch(
 
 // concurrentReads excludes policies whose cache access mutates capacity, retention, or data age.
 func (c *clientBucket) concurrentReads() bool {
-	return c.owner.concurrentClock && c.owner.options.MaxEntries <= 0 && c.owner.options.GCTime <= 0 &&
-		c.owner.options.MaxAge <= 0
+	return c.owner.concurrentClock && !c.readNeedsMaintenance()
+}
+
+// readNeedsMaintenance identifies reads that can change cached data or retention.
+func (c *clientBucket) readNeedsMaintenance() bool {
+	options := &c.owner.options
+	return options.MaxEntries > 0 || options.GCTime > 0 || options.MaxAge > 0
 }
 
 // fetchReadOnly is the optional fresh-hit path called by fetch before taking a write lock.
