@@ -68,6 +68,8 @@ const locales = Object.entries(configuredLocales).map(([code, locale]) => ({
 		transform: rotate(180deg);
 	}
 	.language-menu {
+		display: grid;
+		gap: 4px;
 		position: absolute;
 		z-index: 10;
 		inset-inline-end: 0;

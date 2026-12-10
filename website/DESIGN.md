@@ -98,7 +98,7 @@ animated backgrounds, or gradients to ordinary UI cards.
 
 1. **Header:** existing soroi logo, default Starlight search, GitHub link, and
    custom language dropdown. Use a borderless, transparent 40px trigger, a white 12px-radius
-   popup, and a pale-blue current-language row with a check mark. Preserve the
+   popup with 4px gaps between items, and a pale-blue current-language row with a check mark. Preserve the
    equivalent page when switching languages. Support outside click, Escape,
    arrow keys, Home/End, and ordinary Tab navigation. Open upward in the mobile
    navigation footer to stay within the viewport.
