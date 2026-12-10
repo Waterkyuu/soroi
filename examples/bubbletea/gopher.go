@@ -102,22 +102,21 @@ func latencyText(micros float64) string {
 	return fmt.Sprintf("%.0fus", micros)
 }
 
-// gopher draws an ordinary blue Go gopher with half-block pixels, using no image or framework dependency.
+// gopher draws a round blue Go gopher with small teeth and soft, readable facial features.
 func gopher(monochrome bool) []string {
 	if monochrome {
 		return []string{
-			"       .------------.       ",
-			"    .-'   ___   ___  '-.    ",
-			"   /     ( O ) ( O )   \\   ",
-			"  |         .--.        |   ",
-			"  |         |__|        |   ",
-			"  |         | ||        |   ",
-			" /|         '--'        |\\  ",
-			"(_|                     |_) ",
-			"  |                     |   ",
-			"   \\                   /   ",
-			"    '.___         ___.'     ",
-			"       (__)-----(__)        ",
+			"        .----------.        ",
+			"     .-'            '-.     ",
+			"    /    (o)  (o)      \\    ",
+			"   |        .--.        |   ",
+			"   |        '--'        |   ",
+			"   |         ||         |   ",
+			"  (|                    |)  ",
+			"   |                    |   ",
+			"    \\                  /    ",
+			"     '._            _.'     ",
+			"        (__)----(__)        ",
 		}
 	}
 	var pixels [36][32]byte
@@ -130,38 +129,44 @@ func gopher(monochrome bool) []string {
 			}
 		}
 	}
-	// Ordered shapes keep the ears behind the body and facial features above it.
-	ellipse(5, 9, 5, 5, 'c')
-	ellipse(27, 9, 4, 5, 'c')
-	ellipse(5, 9, 2, 2, 't')
-	ellipse(27, 9, 2, 2, 't')
-	ellipse(16, 20, 12, 15, 'b')
-	ellipse(16, 20, 11, 14, 'c')
-	ellipse(5, 25, 3, 3, 't')
-	ellipse(27, 25, 3, 3, 't')
-	ellipse(10, 34, 4, 1, 't')
-	ellipse(22, 34, 4, 1, 't')
-	ellipse(10, 12, 5, 6, 'w')
-	ellipse(22, 12, 5, 6, 'w')
-	ellipse(12, 13, 2, 3, 'b')
-	ellipse(20, 13, 2, 3, 'b')
-	ellipse(11, 12, 1, 1, 'w')
-	ellipse(19, 12, 1, 1, 'w')
-	ellipse(16, 20, 5, 3, 't')
-	ellipse(16, 18, 2, 1, 'b')
-	for y := 22; y < 27; y++ {
-		for x := 13; x < 20; x++ {
-			pixels[y][x] = 'w'
-			if x == 16 {
-				pixels[y][x] = 'b'
+	// Small ears sit behind a pear-shaped body, with a pale belly and no cheek markings.
+	ellipse(6, 8, 3, 3, 'c')
+	ellipse(26, 8, 3, 3, 'c')
+	ellipse(6, 8, 1, 1, 't')
+	ellipse(26, 8, 1, 1, 't')
+	ellipse(16, 19, 12, 13, 'd')
+	ellipse(16, 19, 11, 12, 'c')
+	ellipse(16, 24, 7, 6, 'l')
+	ellipse(5, 24, 2, 2, 't')
+	ellipse(27, 24, 2, 2, 't')
+	ellipse(11, 32, 3, 1, 't')
+	ellipse(21, 32, 3, 1, 't')
+	ellipse(11, 12, 4, 4, 'w')
+	ellipse(21, 12, 4, 4, 'w')
+	// Rounded pupil corners avoid the cross shape produced by tiny rasterized circles.
+	for y := 10; y < 14; y++ {
+		for x := 9; x < 13; x++ {
+			corner := (y == 10 || y == 13) && (x == 9 || x == 12)
+			if !corner {
+				pixels[y][x], pixels[y][x+10] = 'b', 'b'
 			}
 		}
 	}
+	pixels[11][10], pixels[11][20] = 'w', 'w'
+	ellipse(16, 18, 4, 2, 't')
+	ellipse(16, 16, 1, 1, 'b')
+	pixels[19][13], pixels[19][19] = 'd', 'd'
+	// Two tiny front teeth replace the oversized white rectangle beneath the muzzle.
+	for y := 20; y < 22; y++ {
+		pixels[y][15], pixels[y][17] = 'w', 'w'
+	}
 	palette := map[byte]string{
-		'c': "75;193;213",
-		'b': "25;31;36",
-		'w': "235;240;236",
-		't': "213;183;139",
+		'c': "110;210;226",
+		'd': "68;149;164",
+		'l': "150;226;235",
+		'b': "49;65;76",
+		'w': "248;246;237",
+		't': "236;209;172",
 		0:   "23;23;23",
 	}
 	lines := make([]string, 0, len(pixels)/2)
