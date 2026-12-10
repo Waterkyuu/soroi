@@ -53,8 +53,10 @@ type model struct {
 	width int
 	// height bounds the number of rendered rows.
 	height int
-	// monochrome selects a readable mascot when the terminal explicitly disables color.
+	// monochrome hides the colored logo when the terminal explicitly disables color.
 	monochrome bool
+	// mascot owns the original logo rendered once before measured traffic starts.
+	mascot []string
 	// details replaces the guided overview with the complete measurement table on demand.
 	details bool
 	// current stores the most recently sampled scenario counters.
@@ -83,7 +85,12 @@ func newModel(ctx context.Context, engine *engine, auto bool) (model, error) {
 	if err != nil {
 		return model{}, err
 	}
+	mascot, err := gopher()
+	if err != nil {
+		return model{}, err
+	}
 	return model{
+		mascot:  mascot,
 		catalog: catalog,
 		locale:  catalog.Locale("zh-CN"),
 		ctx:     ctx,
@@ -506,8 +513,8 @@ func (m model) overviewLines(status string) []string {
 			lines = append(lines[:i], lines[i+1:]...)
 		}
 	}
-	if m.width >= 116 {
-		for i, right := range gopher(m.monochrome) {
+	if m.width >= 116 && !m.monochrome {
+		for i, right := range m.mascot {
 			row := i + 4
 			if row < len(lines) {
 				lines[row] += strings.Repeat(" ", max(2, 80-displayWidth(lines[row]))) + right

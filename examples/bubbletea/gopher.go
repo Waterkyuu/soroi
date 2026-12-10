@@ -1,7 +1,12 @@
 package main
 
 import (
+	"bytes"
+	"embed"
 	"fmt"
+	"image"
+	"image/color"
+	"image/png"
 	"math"
 	"strings"
 
@@ -67,80 +72,67 @@ func sparkline(history []float64, width int, maximum float64) string {
 	return output.String()
 }
 
-// gopher draws a round blue Go gopher with small teeth and soft, readable facial features.
-func gopher(monochrome bool) []string {
-	if monochrome {
-		return []string{
-			"        .----------.        ",
-			"     .-'            '-.     ",
-			"    /    (o)  (o)      \\    ",
-			"   |        .--.        |   ",
-			"   |        '--'        |   ",
-			"   |         ||         |   ",
-			"  (|                    |)  ",
-			"   |                    |   ",
-			"    \\                  /    ",
-			"     '._            _.'     ",
-			"        (__)----(__)        ",
+// gopherAsset retains the supplied square PNG without redrawing or modifying its pixels.
+//
+//go:embed gopher.png
+var gopherAsset embed.FS
+
+// gopher scales the original square canvas to half-block cells before workload measurements start.
+func gopher() ([]string, error) {
+	data, err := gopherAsset.ReadFile("gopher.png")
+	if err != nil {
+		return nil, fmt.Errorf("open mascot: %w", err)
+	}
+	logo, err := png.Decode(bytes.NewReader(data))
+	if err != nil {
+		return nil, fmt.Errorf("decode mascot: %w", err)
+	}
+	var pixels [36][36]color.RGBA
+	bounds := logo.Bounds()
+	for y := range pixels {
+		for x := range pixels[y] {
+			region := image.Rect(bounds.Min.X+x*bounds.Dx()/36, bounds.Min.Y+y*bounds.Dy()/36,
+				bounds.Min.X+(x+1)*bounds.Dx()/36, bounds.Min.Y+(y+1)*bounds.Dy()/36)
+			pixels[y][x] = logoPixel(logo, region)
 		}
-	}
-	var pixels [36][32]byte
-	ellipse := func(cx, cy, rx, ry int, shade byte) {
-		for y := max(0, cy-ry); y <= min(len(pixels)-1, cy+ry); y++ {
-			for x := max(0, cx-rx); x <= min(len(pixels[0])-1, cx+rx); x++ {
-				if (x-cx)*(x-cx)*ry*ry+(y-cy)*(y-cy)*rx*rx <= rx*rx*ry*ry {
-					pixels[y][x] = shade
-				}
-			}
-		}
-	}
-	// Small ears sit behind a pear-shaped body, with a pale belly and no cheek markings.
-	ellipse(6, 8, 3, 3, 'c')
-	ellipse(26, 8, 3, 3, 'c')
-	ellipse(6, 8, 1, 1, 't')
-	ellipse(26, 8, 1, 1, 't')
-	ellipse(16, 19, 12, 13, 'd')
-	ellipse(16, 19, 11, 12, 'c')
-	ellipse(16, 24, 7, 6, 'l')
-	ellipse(5, 24, 2, 2, 't')
-	ellipse(27, 24, 2, 2, 't')
-	ellipse(11, 32, 3, 1, 't')
-	ellipse(21, 32, 3, 1, 't')
-	ellipse(11, 12, 4, 4, 'w')
-	ellipse(21, 12, 4, 4, 'w')
-	// Rounded pupil corners avoid the cross shape produced by tiny rasterized circles.
-	for y := 10; y < 14; y++ {
-		for x := 9; x < 13; x++ {
-			corner := (y == 10 || y == 13) && (x == 9 || x == 12)
-			if !corner {
-				pixels[y][x], pixels[y][x+10] = 'b', 'b'
-			}
-		}
-	}
-	pixels[11][10], pixels[11][20] = 'w', 'w'
-	ellipse(16, 18, 4, 2, 't')
-	ellipse(16, 16, 1, 1, 'b')
-	pixels[19][13], pixels[19][19] = 'd', 'd'
-	// Two tiny front teeth replace the oversized white rectangle beneath the muzzle.
-	for y := 20; y < 22; y++ {
-		pixels[y][15], pixels[y][17] = 'w', 'w'
-	}
-	palette := map[byte]string{
-		'c': "110;210;226",
-		'd': "68;149;164",
-		'l': "150;226;235",
-		'b': "49;65;76",
-		'w': "248;246;237",
-		't': "236;209;172",
-		0:   "23;23;23",
 	}
 	lines := make([]string, 0, len(pixels)/2)
 	for y := 0; y+1 < len(pixels); y += 2 {
 		var line strings.Builder
-		for x := range pixels[y] {
-			fmt.Fprintf(&line, "\x1b[38;2;%sm\x1b[48;2;%sm▀", palette[pixels[y][x]], palette[pixels[y+1][x]])
+		for x, upper := range pixels[y] {
+			lower := pixels[y+1][x]
+			switch {
+			case upper.A == 0 && lower.A == 0:
+				line.WriteByte(' ')
+			case upper.A == 0:
+				fmt.Fprintf(&line, "\x1b[38;2;%d;%d;%dm▄\x1b[0m", lower.R, lower.G, lower.B)
+			case lower.A == 0:
+				fmt.Fprintf(&line, "\x1b[38;2;%d;%d;%dm▀\x1b[0m", upper.R, upper.G, upper.B)
+			default:
+				fmt.Fprintf(&line, "\x1b[38;2;%d;%d;%dm\x1b[48;2;%d;%d;%dm▀\x1b[0m",
+					upper.R, upper.G, upper.B, lower.R, lower.G, lower.B)
+			}
 		}
-		lines = append(lines, line.String()+"\x1b[0m")
+		lines = append(lines, line.String())
 	}
-	return lines
+	return lines, nil
+}
+
+// logoPixel averages premultiplied source pixels and blends antialiased edges onto the console's dark background.
+func logoPixel(logo image.Image, region image.Rectangle) color.RGBA {
+	var red, green, blue, alpha, count uint64
+	for y := region.Min.Y; y < region.Max.Y; y++ {
+		for x := region.Min.X; x < region.Max.X; x++ {
+			count++
+			r, g, b, a := logo.At(x, y).RGBA()
+			red, green, blue, alpha = red+uint64(r), green+uint64(g), blue+uint64(b), alpha+uint64(a)
+		}
+	}
+	// Sub-byte average coverage is invisible at terminal resolution and must not paint the margin.
+	if count == 0 || alpha/count < 257 {
+		return color.RGBA{}
+	}
+	background := (65535*count - alpha) * 23 / 255
+	return color.RGBA{R: uint8(min((red+background)/count/257, 255)),
+		G: uint8(min((green+background)/count/257, 255)), B: uint8(min((blue+background)/count/257, 255)), A: 255}
 }
