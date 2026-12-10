@@ -1,0 +1,91 @@
+{
+  "app": {
+    "title": "性能压测终端",
+    "lab": "性能压测"
+  },
+  "status": {
+    "ready": "就绪",
+    "running": "运行中",
+    "preparing": "准备数据",
+    "complete": "已完成",
+    "stopped": "已停止"
+  },
+  "overview": {
+    "step": "测试 {current} / {total}",
+    "preparing": "准备数据集"
+  },
+  "metric": {
+    "throughput": "吞吐量（最近采样）",
+    "progress": "压测进度",
+    "waiting": "等待采样",
+    "rate": "每秒 {value}次"
+  },
+  "keys": {
+    "run": "a: 运行全部   enter: 运行 / 停止   j/k: 选择测试",
+    "overview": "d: 结果   l: English   q: 退出",
+    "details": "d: 当前项   l: English   a: 运行全部   enter: 运行 / 停止   q: 退出",
+    "compactRun": "a: 运行全部  enter: 运行/停止  q: 退出",
+    "language": "l: English"
+  },
+  "detail": {
+    "title": "压测结果"
+  },
+  "table": {
+    "scenario": "测试项目",
+    "completed": "完成次数",
+    "mean": "平均次数/秒",
+    "errors": "失败"
+  },
+  "number": {
+    "tenThousands": "{value}万",
+    "hundredMillions": "{value}亿"
+  },
+  "phase": {
+    "warm": {
+      "title": "缓存读取",
+      "description": "重复读取直接使用缓存，减少实际加载。"
+    },
+    "sharing": {
+      "title": "同一条数据并发读取",
+      "description": "多个请求共用一次加载结果。"
+    },
+    "batch": {
+      "title": "批量读取",
+      "description": "多条记录合成一次加载，减少加载次数。"
+    },
+    "mixed": {
+      "title": "混合读写",
+      "description": "读取和修改同时进行，查询继续使用缓存。"
+    }
+  },
+  "perf": {
+    "dataset": "数据集 {records} 条 × {payload} B = {mib} MiB",
+    "duration": "每项 {seconds}s",
+    "requests": "每项 {count} 次操作",
+    "configuration": "并发 {workers} / {limit}",
+    "workingSet": "访问范围 {records} 条",
+    "capacity": " / 缓存上限 {count} 条",
+    "volume": "已完成操作 {completed} 次",
+    "speed": "每秒 {rate}次",
+    "rateLabel": "吞吐量（次/秒）",
+    "resources": "已运行 {seconds}s / 本项累计分配 {allocated} MiB",
+    "errors": "失败 {errors} 次 / 数据校验错误 {corrupt} 次",
+    "total": "合计完成 {count} 次操作",
+    "summaryNote": "平均速度和分配按各项已完成操作数计算。",
+    "allocationScope": "分配统计包含界面开销，不含数据准备。",
+    "compactCounts": "缓存命中 {hits} 次 / 实际加载 {loads} 次",
+    "simulatedDelay": "模拟加载延迟 {delay}（影响吞吐量）",
+    "simulatedDelayFor": "模拟加载延迟 {delay}：{workloads}"
+  },
+  "evidence": {
+    "cacheHits": "缓存命中次数",
+    "hitRate": "命中率",
+    "requests": "查询次数",
+    "merged": "合并的请求次数",
+    "records": "加载记录数",
+    "batchSize": "平均每批记录数",
+    "writes": "修改缓存次数",
+    "loads": "实际加载次数",
+    "summary": "特点数据"
+  }
+}

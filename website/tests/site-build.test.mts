@@ -85,7 +85,7 @@ test("content pages publish distinct localized metadata and a usable sharing ima
 			"docs/updates/",
 			"docs/mutations/",
 			"docs/execution/",
-			"docs/bubbletea/",
+			"docs/performance-console/",
 			"docs/mcp/",
 			"docs/versioning/",
 		]) {
@@ -244,17 +244,17 @@ test("feature guides are discoverable in the sidebar and render the maintained A
 			["execution", ["NewExecutor", "MaxConcurrent", "ErrQueueFull"]],
 			["batching", ["NewBatcher", "LoadMany", "MaxBatchSize", "ErrBatchResultMissing"]],
 			["service-integrations", ["OpenTelemetry", "Prometheus", "otelgrpc", "ErrQueueFull"]],
-			["bubbletea", ["Bubble Tea", "examples/bubbletea", "QueryHandle"]],
+			["performance-console", ["B/op", "benchmarks/console", "Fetch"]],
 		] as const) {
 			const route = `/soroi/${prefix}docs/${slug}/`;
 			assert.ok(queries.includes(`href="${route}"`), `Missing ${locale} ${slug} sidebar link`);
 			const guide = await readFile(path.join(build, prefix, `docs/${slug}/index.html`), "utf8");
 			for (const declaration of declarations) assert.ok(guide.includes(declaration));
 			assert.ok(guide.includes(`docs/${slug}.${locale === "en" ? "en-US" : "zh-CN"}.md`));
-			if (slug === "bubbletea") {
+			if (slug === "performance-console") {
 				assert.match(
 					guide,
-					/href="https:\/\/github.com\/Waterkyuu\/soroi\/tree\/[^" ]+\/examples\/bubbletea\/"/,
+					/href="https:\/\/github.com\/Waterkyuu\/soroi\/tree\/[^" ]+\/benchmarks\/console\/"/,
 				);
 			}
 		}

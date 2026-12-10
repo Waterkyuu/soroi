@@ -44,26 +44,26 @@ jobs:
           golangci-lint fmt
           git diff --exit-code
 
-  bubbletea:
-    name: Bubble Tea example
+  performance-console:
+    name: Performance console
     runs-on: ubuntu-latest
     defaults:
       run:
-        working-directory: examples/bubbletea
+        working-directory: benchmarks/console
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-go@v7
         with:
           go-version: '1.26.x'
-          cache-dependency-path: examples/bubbletea/go.sum
+          cache-dependency-path: benchmarks/console/go.sum
       - run: go mod verify
-      - name: Check example module metadata
+      - name: Check console module metadata
         run: |
           go mod tidy
           git diff --exit-code -- go.mod go.sum
       - run: go vet ./...
       - run: go test -race ./... -count=1
-      - run: go build -o "$RUNNER_TEMP/soroi-bubbletea" .
+      - run: go build -o "$RUNNER_TEMP/soroi-console" .
 
   mcp:
     name: MCP example
@@ -78,7 +78,7 @@ jobs:
           go-version: '1.25.x'
           cache-dependency-path: examples/mcp/go.sum
       - run: go mod verify
-      - name: Check example module metadata
+      - name: Check console module metadata
         run: |
           go mod tidy
           git diff --exit-code -- go.mod go.sum

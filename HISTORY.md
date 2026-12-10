@@ -864,3 +864,27 @@ medians. Small changes and overlapping ranges do not establish significance.
 
 [All 48 cases for both candidates, churn data, environment and reproduction](benchmarks/cache_matrix/results/2026-12-07-capacity-single-owner/report.md) ·
 [Raw samples, candidate patches, both harnesses and checksum manifest](benchmarks/cache_matrix/results/2026-12-07-capacity-single-owner/inputs.tar.gz)
+
+
+## 2026-12-09 preview 2 against preview 1 and main
+
+Release comparison of preview 1 `c237312`, main `0147069`, and candidate
+`49e54f0` (identical library code in release merge `5fca8d1`). Apple M3 Pro,
+macOS 14.6/darwin-arm64, Go 1.27.1; four alternating 300 ms samples per build
+and case, midpoint medians. Each build has the full 48-case value matrix plus
+16 full-state cases. Legacy Get returns Snapshot; candidate value Get returns
+(value, ok). The supplemental GetState comparison preserves the old full-state
+operation. One mixed operation is one public API call, not a Set/Get pair.
+
+Eight-worker same-key default value Get: 123.8 / 322.8 / 3.8455 ns/op for
+preview 1 / main / candidate. Hot GCTime: 498.85 / 589.1 / 79.595.
+At 1,024 keys/eight workers, default Set changes 36.82 -> 55.735 ns/op versus
+preview 1 (+51.4%), and eligible overwrites allocate 64 B/op and 1 alloc/op.
+Full-state distributed default and MaxAge reads increase 8.7% and 11.6%
+versus preview 1 in this run; ranges and all allocation values remain visible.
+These are throughput costs, not latency or a claim that every path improves.
+No expiration or eviction occurs, and no new Otter comparison was performed.
+
+[Method, API migration and evidence](benchmarks/cache_matrix/results/2026-12-09-alpha2-release/README.md) ·
+[All 64 preview 1 comparisons](benchmarks/cache_matrix/results/2026-12-09-alpha2-release/vs-preview1.md) ·
+[All 64 main comparisons](benchmarks/cache_matrix/results/2026-12-09-alpha2-release/vs-main.md).

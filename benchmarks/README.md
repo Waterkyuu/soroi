@@ -7,6 +7,7 @@ cross-library comparisons, business workload simulations and recorded results.
 
 | Directory | Purpose |
 | --- | --- |
+| [console/](console/README.md) | Visual stress console displaying per-workload throughput, allocations, cache hits and actual loads. An independent Go 1.26 module runs against a local dataset. |
 | [cache_matrix/](cache_matrix/README.md) | Routine before/after comparison of soroi revisions. Runs 48 Get, Set and mixed cases with four samples per version and reports medians. Uses the root Go module without third-party dependencies. |
 | [cache_matrix/results/](cache_matrix/results/) | One directory per experiment, containing baseline and candidate samples, the comparison report and a source patch. |
 | [cache_comparison/](cache_comparison/README.md) | Optional comparison with Otter: cached state reads, Fetch, writes, mixed traffic and cold bursts, including a Redis-backed source. An independent Go module isolates benchmark dependencies. |

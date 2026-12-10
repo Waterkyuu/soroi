@@ -118,9 +118,9 @@ export default defineConfig({
 					translations: { "zh-CN": "MCP 资源缓存" },
 				},
 				{
-					slug: "docs/bubbletea",
-					label: "Bubble Tea example",
-					translations: { "zh-CN": "Bubble Tea 示例" },
+					slug: "docs/performance-console",
+					label: "Performance console",
+					translations: { "zh-CN": "性能压测终端" },
 				},
 				{
 					slug: "docs/service-integrations",

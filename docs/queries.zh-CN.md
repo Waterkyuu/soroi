@@ -338,11 +338,9 @@ getUsers := func(ctx context.Context) ([]User, error) {
 
 `Close()` 查询对象只释放订阅，不取消共享请求。`client.Cancel` 或 `client.Close` 会取消请求，加载函数需要响应 context。`Options.Timeout` 约束整次加载，包括重试和等待重试的时间。
 
-## Bubble Tea 集成
+## 性能压测
 
-[Bubble Tea 文档](bubbletea.zh-CN.md)说明可运行的任务看板、键盘操作、消息循环接入及资源释放。示例采用 Bubble Tea v2，独立模块需要 Go 1.26；核心库仍支持 Go 1.22。
-
-[模型代码](../examples/bubbletea/model.go)在 `tea.Cmd` 中等待一条 `Updates()` 通知，将快照交给 `Update`，再安排下一次等待。仅消息循环修改显示状态。
+[性能压测终端](performance-console.zh-CN.md)测量缓存读取、请求合并、批量读取和混合读写，按测试展示吞吐量、内存分配、缓存计数与实际加载次数。独立压测工具需要 Go 1.26 或更高版本。
 
 ## 验证
 

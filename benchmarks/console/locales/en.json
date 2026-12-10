@@ -1,0 +1,91 @@
+{
+  "app": {
+    "title": "performance console",
+    "lab": "performance"
+  },
+  "status": {
+    "ready": "READY",
+    "running": "RUNNING",
+    "preparing": "PREPARING DATA",
+    "complete": "COMPLETE",
+    "stopped": "STOPPED"
+  },
+  "overview": {
+    "step": "TEST {current} / {total}",
+    "preparing": "Preparing dataset"
+  },
+  "metric": {
+    "throughput": "Throughput over time",
+    "progress": "PROGRESS",
+    "waiting": "Waiting for a sample",
+    "rate": "{value} operations/s"
+  },
+  "keys": {
+    "run": "a: run all   enter: run / stop   j/k: select test",
+    "overview": "d: results   l: 中文   q: quit",
+    "details": "d: workload   l: 中文   a: run all   enter: run / stop   q: quit",
+    "compactRun": "a: run all  enter: run/stop  q: quit",
+    "language": "l: 中文"
+  },
+  "detail": {
+    "title": "performance results"
+  },
+  "table": {
+    "scenario": "Workload",
+    "completed": "Operations",
+    "mean": "Mean ops/s",
+    "errors": "Errors"
+  },
+  "number": {
+    "tenThousands": "{value} x 10,000",
+    "hundredMillions": "{value} x 100,000,000"
+  },
+  "phase": {
+    "warm": {
+      "title": "Cache reads",
+      "description": "Repeated reads use cached data and avoid loading it again."
+    },
+    "sharing": {
+      "title": "Shared-key reads",
+      "description": "Concurrent requests share one loading result."
+    },
+    "batch": {
+      "title": "Batch reads",
+      "description": "Several records share one bulk load."
+    },
+    "mixed": {
+      "title": "Mixed reads/writes",
+      "description": "Reads continue using the cache while records are updated."
+    }
+  },
+  "perf": {
+    "dataset": "Dataset {records} records × {payload} B = {mib} MiB",
+    "duration": "{seconds}s per test",
+    "requests": "{count} operations per test",
+    "configuration": "Concurrency {workers} / {limit}",
+    "workingSet": "Keys {records}",
+    "capacity": " / Cache cap {count}",
+    "volume": "Completed operations {completed}",
+    "speed": "{rate} operations/s",
+    "rateLabel": "THROUGHPUT (ops/s)",
+    "resources": "Elapsed {seconds}s / Allocated this step {allocated} MiB",
+    "errors": "Failed {errors} / Invalid data {corrupt}",
+    "total": "Total completed operations {count}",
+    "summaryNote": "Mean throughput and allocations use each workload’s completed operations.",
+    "allocationScope": "Process allocations include UI overhead; dataset preparation is excluded.",
+    "compactCounts": "Cache hits {hits} / actual loads {loads}",
+    "simulatedDelay": "SIMULATED LOAD DELAY {delay} (affects throughput)",
+    "simulatedDelayFor": "SIMULATED LOAD DELAY {delay}: {workloads}"
+  },
+  "evidence": {
+    "cacheHits": "Cache hits",
+    "hitRate": "Cache hit rate",
+    "requests": "Read requests",
+    "merged": "Merged requests",
+    "records": "Records loaded",
+    "batchSize": "Mean records/batch",
+    "writes": "Cache writes",
+    "loads": "Actual loads",
+    "summary": "Workload evidence"
+  }
+}

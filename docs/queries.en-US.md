@@ -330,15 +330,9 @@ getUsers := func(ctx context.Context) ([]User, error) {
 
 Automatic `Query` work belongs to the client. Loads started by `Fetch` or manual `Refetch` belong to the starting caller's context. A waiting caller's cancellation ends only its wait. If the owner cancels, remaining callers may start a replacement request. Closing a handle releases its subscription without canceling shared work; `client.Cancel` and `client.Close` cancel requests. Loaders must honor their context. `Options.Timeout` bounds the complete load, including retries and backoff.
 
-## Bubble Tea integration
+## Performance testing
 
-The [Bubble Tea guide](bubbletea.en-US.md) documents the runnable task board,
-keyboard controls, message-loop integration, and cleanup. It uses Bubble Tea v2
-in an independent module requiring Go 1.26; the core library supports Go 1.22.
-
-The [model](../examples/bubbletea/model.go) waits for one `Updates()` notification
-in a `tea.Cmd`, sends the snapshot to `Update`, then schedules the next wait.
-Only the message loop mutates display state.
+The [performance console](performance-console.en-US.md) measures cache reads, shared loads, batch loading, and mixed reads/writes. It displays throughput, allocation costs, cache counters, and actual source loads for each workload. The standalone tool requires Go 1.26 or later.
 
 ## Verification
 

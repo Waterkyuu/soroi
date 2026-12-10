@@ -4,7 +4,7 @@ import { chapters, prepareMarkdown } from "./prepare-docs.mts";
 
 test("both languages retain code and resolve repository links for the website", () => {
 	const source =
-		"# Guide\n\n[English](queries.en-US.md) · [缓存](cache.zh-CN.md)\n\n[Cache](cache.en-US.md#expiry)\n[Test](../e2e/query_lifecycle_test.go)\n[Example](../examples/bubbletea/)\n```go\nsoroi.Get[User](client, key)\n```\n";
+		"# Guide\n\n[English](queries.en-US.md) · [缓存](cache.zh-CN.md)\n\n[Cache](cache.en-US.md#expiry)\n[Test](../e2e/query_lifecycle_test.go)\n[Console](../benchmarks/console/)\n```go\nsoroi.Get[User](client, key)\n```\n";
 	for (const locale of ["zh-CN", "en"]) {
 		const result = prepareMarkdown(source, chapters[1], locale, 2, "main");
 		assert.match(result, /title: "Guide"/);
@@ -20,7 +20,7 @@ test("both languages retain code and resolve repository links for the website", 
 		assert.ok(result.includes("soroi.Get[User](client, key)"));
 		assert.ok(
 			result.includes(
-				"[Example](https://github.com/Waterkyuu/soroi/tree/main/examples/bubbletea/)",
+				"[Console](https://github.com/Waterkyuu/soroi/tree/main/benchmarks/console/)",
 			),
 		);
 	}

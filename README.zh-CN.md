@@ -135,14 +135,14 @@ loader calls: 1
 
 更新操作成功后用 `Invalidate` 使相关查询失效。HTTP 缓存键要包含影响结果的参数、用户或租户范围。各 API 的具体用法见[查询文档](docs/queries.zh-CN.md)与[失效文档](docs/invalidation.zh-CN.md)。
 
-## Bubble Tea 示例
+## 性能压测终端
 
-[运行任务看板](examples/bubbletea/)，查看列表、详情和统计三个视图如何订阅同一个查询。切换任务完成状态会刷新三个视图，也可以注入失败，查看保留旧数据和恢复过程。示例需要 Go 1.26+。
+[运行性能压测终端](benchmarks/console/)，使用百万条记录展示吞吐量、内存分配、缓存命中和实际加载次数。压测工具需要 Go 1.26+。
 
-订阅与修改流程见 [Bubble Tea 实践文档](docs/bubbletea.zh-CN.md)。
+负载控制、指标契约和 JSON 报告见 [性能压测文档](docs/performance-console.zh-CN.md)。
 
 ```sh
-cd examples/bubbletea
+cd benchmarks/console
 go run .
 ```
 

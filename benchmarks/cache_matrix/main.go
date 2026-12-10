@@ -62,7 +62,14 @@ func exportTree(root, tree, destination string) error {
 	if _, err := command(root, "git", "archive", "--format=tar", "--output="+archive, tree); err != nil {
 		return err
 	}
-	_, err := command(root, "tar", "-xf", archive, "-C", destination)
+	// GNU tar treats a Windows drive prefix in an archive path as a remote host.
+	// Resolve both names from their shared parent so extraction stays local on every platform.
+	_, err := command(
+		filepath.Dir(destination),
+		"tar",
+		"-xf", filepath.Base(archive),
+		"-C", filepath.Base(destination),
+	)
 	return err
 }
 
