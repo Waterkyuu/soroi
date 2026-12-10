@@ -2,7 +2,7 @@
   "app": {
     "title": "query stress console",
     "lab": "cache lab",
-    "subtitle": "One scenario at a time. Watch what the cache changes."
+    "subtitle": "Run queries against a local test dataset."
   },
   "status": {
     "ready": "READY",
@@ -13,8 +13,8 @@
   },
   "overview": {
     "step": "STEP {current} / {total}",
-    "activity": "Doing: {text}",
-    "watch": "Watch: {text}",
+    "activity": "{text}",
+    "watch": "{text}",
     "before": "BEFORE THE TEST",
     "preparing": "Preparing the dataset",
     "preparingActivity": "Generating source records; measured traffic has not started.",
@@ -22,28 +22,30 @@
     "finished": "All scenarios finished",
     "finishedActivity": "All nine scenarios have finished.",
     "finishedWatch": "Press d to inspect the complete results for each scenario.",
-    "dataset": "{records} source records / {workers} concurrent callers"
+    "dataset": "{records} test records / up to {workers} simultaneous operations"
   },
   "metric": {
-    "hitRate": "CACHE HIT RATE",
-    "backendCalls": "BACKEND CALLS",
-    "callerRequests": "CALLER REQUESTS",
-    "cachedRecords": "CACHED RECORDS",
-    "evictions": "EVICTIONS",
-    "ageExpirations": "AGE EXPIRATIONS",
-    "idleCollections": "IDLE COLLECTIONS",
-    "failedReads": "FAILED READS",
-    "oldDataKept": "OLD DATA KEPT",
-    "acceptedRequests": "ACCEPTED REQUESTS",
-    "rejectedRequests": "REJECTED REQUESTS",
+    "hitRate": "READS FROM CACHE",
+    "backendCalls": "ACTUAL DATA LOADS",
+    "callerRequests": "READ REQUESTS",
+    "cachedRecords": "RECORDS IN CACHE",
+    "evictions": "REMOVED TO MAKE ROOM",
+    "ageExpirations": "REMOVED AFTER AGE LIMIT",
+    "idleCollections": "REMOVED AFTER DISUSE",
+    "failedReads": "FAILED LOADS",
+    "oldDataKept": "PREVIOUS DATA KEPT",
+    "acceptedRequests": "COMPLETED",
+    "rejectedRequests": "REJECTED",
     "recordsLoaded": "RECORDS LOADED",
-    "localWrites": "LOCAL WRITES",
-    "completedRequests": "COMPLETED REQUESTS",
+    "localWrites": "CACHE WRITES",
+    "completedRequests": "COMPLETED OPERATIONS",
     "dataCheckErrors": "DATA CHECK ERRORS",
-    "throughput": "Throughput history",
-    "progress": "PROGRESS",
+    "throughput": "Processing speed over time",
+    "progress": "RUN PROGRESS",
     "hitRatio": "Hit ratio",
-    "latency": "Latency p99"
+    "latency": "Latency p99",
+    "waiting": "Waiting for a sample",
+    "rate": "{value} operations/s"
   },
   "keys": {
     "run": "a: run all   enter: run / stop   j/k: choose a scenario",
@@ -54,7 +56,7 @@
     "language": "l: 中文"
   },
   "compact": {
-    "counters": "{rate}% cache hits | {calls} backend calls"
+    "counters": "{rate}% from cache | {calls} actual loads"
   },
   "detail": {
     "title": "detailed measurements",
@@ -77,53 +79,57 @@
     "scenario": "Scenario",
     "rate": "ops/s",
     "hit": "hit",
-    "source": "source"
+    "source": "loads"
   },
   "phase": {
     "cold": {
-      "title": "Cold scan",
-      "activity": "Start with an empty cache and read many distinct records.",
-      "watch": "First reads load from the source; a low hit rate is expected."
+      "title": "First reads",
+      "activity": "Read different records, starting with an empty cache.",
+      "watch": "First reads need to load data, so few reads come directly from cache."
     },
     "warm": {
-      "title": "Warm cache",
-      "activity": "Preload the working set, then read the same records repeatedly.",
-      "watch": "Look for a rising hit rate and near-zero backend calls."
+      "title": "Repeated reads",
+      "activity": "Read records that have already been put in the cache.",
+      "watch": "Most reads can return directly, with few actual data loads."
     },
     "sharing": {
-      "title": "Load sharing",
-      "activity": "Many callers request the same record at the same time.",
-      "watch": "Many caller requests should share a few source loads."
+      "title": "Same record at once",
+      "activity": "Several requests read the same record at the same time.",
+      "watch": "Requests share a loading result, so actual loads are fewer than reads."
     },
     "lru": {
-      "title": "LRU churn",
-      "activity": "Read more distinct records than the cache can hold.",
-      "watch": "Look for evictions with the entry count staying within capacity."
+      "title": "Cache size limit",
+      "activity": "Read different records with a limit on the cache size.",
+      "watch": "When full, the cache removes less recently read records to make room."
     },
     "gc": {
-      "title": "Age + idle GC",
-      "activity": "Move to new records so older entries expire or become idle.",
-      "watch": "Expired and idle entries should be removed automatically."
+      "title": "Cache cleanup",
+      "activity": "Read one group of records, then move to another group.",
+      "watch": "Records are removed after the age limit or a period without use."
     },
     "recovery": {
-      "title": "Failure recovery",
-      "activity": "Make some source reads fail temporarily, then recover the backend.",
-      "watch": "Previously cached data should remain available during failures."
+      "title": "Load failures",
+      "activity": "Some data loads fail temporarily, then return to normal.",
+      "watch": "Previously cached data stays available, and loading resumes after recovery."
     },
     "overload": {
-      "title": "Overload guard",
-      "activity": "Send more requests than the backend execution budget allows.",
-      "watch": "Excess work should be rejected to keep the queue bounded."
+      "title": "Request limits",
+      "activity": "Send more requests than can be processed at once.",
+      "watch": "Processing and waiting have limits; extra requests are rejected."
     },
     "batch": {
-      "title": "Batch loading",
-      "activity": "Collect requests for different records and load them together.",
-      "watch": "Many records should load with only a few backend calls."
+      "title": "Reading in batches",
+      "activity": "Load several requested records together.",
+      "watch": "One load can return several records, reducing the number of loads."
     },
     "mixed": {
-      "title": "Mixed writes",
-      "activity": "Mix cache reads, local writes, and invalidation requests.",
-      "watch": "Reads should keep hitting the cache while writes continue."
+      "title": "Reading and writing",
+      "activity": "Read data while changing some records in the cache.",
+      "watch": "Some reads can use the cache; others need to load data again."
     }
+  },
+  "number": {
+    "tenThousands": "{value} x 10,000",
+    "hundredMillions": "{value} x 100,000,000"
   }
 }

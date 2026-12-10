@@ -34,12 +34,12 @@ func TestDashboardUsesActualCounters(t *testing.T) {
 	m.current = phaseResult{Name: "Warm cache", Completed: 1000, SourceCalls: 7,
 		Stats: soroi.Stats{CacheHits: 900, CacheMisses: 100, MergedRequests: 93, Loads: 7}}
 	view := m.View().Content
-	for _, want := range []string{"热缓存", "提前放入缓存", "90.0%", "回源次数", "吞吐量"} {
+	for _, want := range []string{"重复读取", "已经放进缓存", "90.0%", "实际加载次数", "处理速度"} {
 		if !strings.Contains(view, want) {
 			t.Fatalf("missing metric %q", want)
 		}
 	}
-	for _, hidden := range []string{"执行器", "p99", "goroutines", "LRU 淘汰"} {
+	for _, hidden := range []string{"执行器", "p99", "goroutines", "缓存容量限制"} {
 		if strings.Contains(view, hidden) {
 			t.Fatalf("overview exposed detail %q", hidden)
 		}
@@ -65,7 +65,7 @@ func TestDetailsToggleUsesTheSameRun(t *testing.T) {
 // TestReadyViewExplainsHowToStart shows one selected activity before allocating the dataset.
 func TestReadyViewExplainsHowToStart(t *testing.T) {
 	m := testModel(t, context.Background(), newEngine(defaultSettings()), false)
-	for _, want := range []string{"冷扫描", "空缓存", "a: 运行全部", "d: 详情", "l: English"} {
+	for _, want := range []string{"首次读取", "缓存为空", "a: 运行全部", "d: 详情", "l: English"} {
 		if !strings.Contains(m.View().Content, want) {
 			t.Fatalf("ready screen did not explain %q", want)
 		}
@@ -126,7 +126,7 @@ func TestLanguageTogglePreservesRun(t *testing.T) {
 		title string
 		// metric identifies a translated measurement with preserved numeric evidence.
 		metric string
-	}{{"en", "Warm cache", "CACHE HIT RATE"}, {"zh-CN", "热缓存", "缓存命中率"}} {
+	}{{"en", "Repeated reads", "READS FROM CACHE"}, {"zh-CN", "重复读取", "从缓存读取的比例"}} {
 		updated, command := m.Update(tea.KeyPressMsg{Code: 'l'})
 		m = updated.(model)
 		if command != nil || ctx.Err() != nil || !m.running || m.current.Completed != 1000 || len(m.rates) != 2 {
@@ -182,7 +182,7 @@ func TestPhaseChangeResetsHistory(t *testing.T) {
 	engine.finished = []phaseResult{{Name: "Warm cache", Completed: 20, Seconds: 1, P99Micros: 4,
 		Stats: soroi.Stats{CacheHits: 20}}}
 	m.sample(now)
-	if len(m.rates) != 0 || m.rate != 0 || m.throughputText() != "-- op/s" {
+	if len(m.rates) != 0 || m.rate != 0 || m.throughputText() != "等待采样" {
 		t.Fatal("new phase kept old throughput samples or invented a rate")
 	}
 	if len(m.hits) != 1 || m.hits[0] != 100 || len(m.latencies) != 1 || m.latencies[0] != 4 {
@@ -190,12 +190,12 @@ func TestPhaseChangeResetsHistory(t *testing.T) {
 	}
 	engine.finished[0].Completed = 40
 	m.sample(now.Add(200 * time.Millisecond))
-	if len(m.rates) != 1 || m.rates[0] != 100 || m.throughputText() != "100 op/s" {
+	if len(m.rates) != 1 || m.rates[0] != 100 || m.throughputText() != "每秒 100次" {
 		t.Fatalf("new phase used the previous phase's counter baseline: %v", m.rates)
 	}
 	m.running = false
 	m.sample(now.Add(400 * time.Millisecond))
-	if m.throughputText() != "100 op/s" || len(m.rates) != 1 {
+	if m.throughputText() != "每秒 100次" || len(m.rates) != 1 {
 		t.Fatal("idle ticks changed the completed phase's throughput history")
 	}
 }
@@ -233,7 +233,7 @@ func TestScenarioSelectionClearsOnlyChangedIdleCharts(t *testing.T) {
 				// Idle ticks must not refill a newly selected chart from the last engine snapshot.
 				updated, _ = m.Update(tickMsg(time.Unix(100, 0)))
 				m = updated.(model)
-				if len(m.rates)+len(m.hits)+len(m.latencies) != 0 || m.throughputText() != "-- op/s" {
+				if len(m.rates)+len(m.hits)+len(m.latencies) != 0 || m.throughputText() != "等待采样" {
 					t.Fatal("selected phase retained previous charts")
 				}
 			} else if len(m.rates) != 1 || m.rate != 99 || len(m.hits) != 1 || len(m.latencies) != 1 {
@@ -255,5 +255,55 @@ func TestCompletionKeepsChartFocus(t *testing.T) {
 	m = updated.(model)
 	if m.running || m.focusedPhase() != 1 || m.current.Name != "Warm cache" || len(m.rates) != 1 {
 		t.Fatal("completion changed the displayed phase without changing its charts")
+	}
+}
+
+// TestReadableNumbersAndRates renders Chinese magnitudes and units without unexplained metric abbreviations.
+func TestReadableNumbersAndRates(t *testing.T) {
+	m := testModel(t, context.Background(), newEngine(defaultSettings()), false)
+	for _, test := range []struct {
+		// language selects the display conventions under test.
+		language string
+		// value is a measured counter or rate before presentation rounding.
+		value float64
+		// count is the expected localized magnitude.
+		count string
+		// rate is the complete rate label shown beside the history.
+		rate string
+	}{
+		{language: "zh-CN", value: 0, count: "0", rate: "每秒 0次"},
+		{language: "zh-CN", value: 2400, count: "2400", rate: "每秒 2400次"},
+		{language: "zh-CN", value: 16384, count: "1.64万", rate: "每秒 1.64万次"},
+		{language: "zh-CN", value: 152200, count: "15.22万", rate: "每秒 15.22万次"},
+		{language: "zh-CN", value: 4800000, count: "480万", rate: "每秒 480万次"},
+		{language: "zh-CN", value: 120000000, count: "1.2亿", rate: "每秒 1.2亿次"},
+		{language: "en", value: 100, count: "100", rate: "100 operations/s"},
+		{language: "en", value: 4800000, count: "4.8M", rate: "4.8M operations/s"},
+	} {
+		m.locale = m.catalog.Locale(test.language)
+		m.rate, m.rates = test.value, []float64{test.value}
+		if m.countText(test.value) != test.count || m.throughputText() != test.rate {
+			t.Fatalf(
+				"%s %v displayed %q and %q",
+				test.language,
+				test.value,
+				m.countText(test.value),
+				m.throughputText(),
+			)
+		}
+		m.rates = m.rates[:0]
+		if m.throughputText() != m.text("metric.waiting") {
+			t.Fatal("a missing sample was presented as a measured rate")
+		}
+	}
+}
+
+// TestReadableRateFitsDetails preserves the full rate label in the smallest supported details view.
+func TestReadableRateFitsDetails(t *testing.T) {
+	m := testModel(t, context.Background(), newEngine(defaultSettings()), false)
+	m.width, m.height, m.details = 76, 33, true
+	m.rate, m.rates = 4_800_000, []float64{4_800_000}
+	if !strings.Contains(m.View().Content, "每秒 480万次") {
+		t.Fatal("the readable rate was clipped from the details view")
 	}
 }

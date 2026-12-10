@@ -248,9 +248,25 @@ func (m *model) resetHistory() {
 // throughputText distinguishes an unmeasured interval from a measured interval with zero completions.
 func (m model) throughputText() string {
 	if len(m.rates) == 0 {
-		return "-- op/s"
+		return m.text("metric.waiting")
 	}
-	return compact(m.rate) + " op/s"
+	return m.text("metric.rate", intl.Values{"value": m.countText(m.rate)})
+}
+
+// countText uses familiar Chinese magnitudes while retaining compact English diagnostic values.
+func (m model) countText(value float64) string {
+	if m.locale.Tag().String() != "zh-CN" {
+		return compact(value)
+	}
+	if value < 1e4 {
+		return fmt.Sprintf("%.0f", value)
+	}
+	scale, key := 1e4, "number.tenThousands"
+	if value >= 1e8 {
+		scale, key = 1e8, "number.hundredMillions"
+	}
+	amount := strings.TrimRight(strings.TrimRight(fmt.Sprintf("%.2f", value/scale), "0"), ".")
+	return m.text(key, intl.Values{"value": amount})
 }
 
 // appendSample retains a fixed history so a long interactive session has bounded chart memory.
@@ -296,7 +312,7 @@ func (m model) View() tea.View {
 			m.phaseText(index, "watch"),
 			m.text("compact.counters", intl.Values{
 				"rate":  fmt.Sprintf("%.1f", m.current.hitRate()),
-				"calls": compact(float64(m.current.SourceCalls)),
+				"calls": m.countText(float64(m.current.SourceCalls)),
 			}),
 			m.text("keys.compactRun"),
 			m.text("keys.compactMore"),
@@ -356,8 +372,8 @@ func (m model) overviewLines(status string) []string {
 		for _, result := range m.report.Phases {
 			completed, corrupt = completed+result.Completed, corrupt+result.Corrupt
 		}
-		leftLabel, leftValue = m.text("metric.completedRequests"), compact(float64(completed))
-		rightLabel, rightValue = m.text("metric.dataCheckErrors"), compact(float64(corrupt))
+		leftLabel, leftValue = m.text("metric.completedRequests"), m.countText(float64(completed))
+		rightLabel, rightValue = m.text("metric.dataCheckErrors"), m.countText(float64(corrupt))
 	}
 	lines := []string{
 		paint("cyan", "soroi") + paint("dim", " / "+m.text("app.lab")),
@@ -370,7 +386,7 @@ func (m model) overviewLines(status string) []string {
 		paint("dim", m.text("overview.watch", intl.Values{"text": watch})),
 		"",
 		paint("dim", padColumn(leftLabel, 32)+" "+rightLabel),
-		paint("green", fmt.Sprintf("%-32s %s", leftValue, rightValue)),
+		paint("green", padColumn(leftValue, 32)+" "+rightValue),
 		"",
 		paint("dim", m.text("metric.throughput")),
 	}
@@ -384,7 +400,7 @@ func (m model) overviewLines(status string) []string {
 		paint(
 			"dim",
 			m.text("overview.dataset", intl.Values{
-				"records": compact(float64(m.engine.config.records)),
+				"records": m.countText(float64(m.engine.config.records)),
 				"workers": m.engine.config.workers,
 			}),
 		),
@@ -409,26 +425,26 @@ func (m model) overviewLines(status string) []string {
 // primaryMetrics chooses the two counters that explain the scenario instead of displaying every statistic.
 func (m model) primaryMetrics(index int, r phaseResult) (leftLabel, leftValue, rightLabel, rightValue string) {
 	leftLabel, leftValue = m.text("metric.hitRate"), fmt.Sprintf("%.1f%%", r.hitRate())
-	rightLabel, rightValue = m.text("metric.backendCalls"), compact(float64(r.SourceCalls))
+	rightLabel, rightValue = m.text("metric.backendCalls"), m.countText(float64(r.SourceCalls))
 	switch index {
 	case 2:
-		leftLabel, leftValue = m.text("metric.callerRequests"), compact(float64(r.Completed))
+		leftLabel, leftValue = m.text("metric.callerRequests"), m.countText(float64(r.Completed))
 	case 3:
-		leftLabel, leftValue = m.text("metric.cachedRecords"), compact(float64(r.Stats.CacheEntries))
-		rightLabel, rightValue = m.text("metric.evictions"), compact(float64(r.Stats.LRUEvictions))
+		leftLabel, leftValue = m.text("metric.cachedRecords"), m.countText(float64(r.Stats.CacheEntries))
+		rightLabel, rightValue = m.text("metric.evictions"), m.countText(float64(r.Stats.LRUEvictions))
 	case 4:
-		leftLabel, leftValue = m.text("metric.ageExpirations"), compact(float64(r.Stats.AgeExpirations))
-		rightLabel, rightValue = m.text("metric.idleCollections"), compact(float64(r.Stats.GCCollections))
+		leftLabel, leftValue = m.text("metric.ageExpirations"), m.countText(float64(r.Stats.AgeExpirations))
+		rightLabel, rightValue = m.text("metric.idleCollections"), m.countText(float64(r.Stats.GCCollections))
 	case 5:
-		leftLabel, leftValue = m.text("metric.failedReads"), compact(float64(r.Errors))
-		rightLabel, rightValue = m.text("metric.oldDataKept"), compact(float64(r.Retained))
+		leftLabel, leftValue = m.text("metric.failedReads"), m.countText(float64(r.Errors))
+		rightLabel, rightValue = m.text("metric.oldDataKept"), m.countText(float64(r.Retained))
 	case 6:
-		leftLabel, leftValue = m.text("metric.acceptedRequests"), compact(float64(r.Success))
-		rightLabel, rightValue = m.text("metric.rejectedRequests"), compact(float64(r.Rejected))
+		leftLabel, leftValue = m.text("metric.acceptedRequests"), m.countText(float64(r.Success))
+		rightLabel, rightValue = m.text("metric.rejectedRequests"), m.countText(float64(r.Rejected))
 	case 7:
-		leftLabel, leftValue = m.text("metric.recordsLoaded"), compact(float64(r.SourceRecords))
+		leftLabel, leftValue = m.text("metric.recordsLoaded"), m.countText(float64(r.SourceRecords))
 	case 8:
-		leftLabel, leftValue = m.text("metric.localWrites"), compact(float64(r.Writes))
+		leftLabel, leftValue = m.text("metric.localWrites"), m.countText(float64(r.Writes))
 		rightLabel, rightValue = m.text("metric.hitRate"), fmt.Sprintf("%.1f%%", r.hitRate())
 	}
 	if r.Name == "" {
@@ -480,6 +496,9 @@ func (m model) detailLines(status string) []string {
 		lines = append(lines, paint(shade, row))
 	}
 	r := m.current
+	rateLabel := m.text("metric.throughput")
+	rateText := m.throughputText()
+	rateWidth := max(1, min(48, m.width-displayWidth(rateLabel)-displayWidth(rateText)-3))
 	title := "--"
 	for i, scenario := range phases {
 		if scenario.name == r.Name {
@@ -514,7 +533,7 @@ func (m model) detailLines(status string) []string {
 		m.text("detail.writes", intl.Values{"writes": compact(float64(r.Writes)),
 			"invalidations": compact(float64(r.Invalidations)), "records": compact(float64(r.SourceRecords))}),
 		"",
-		paint("cyan", m.text("metric.throughput")+" ")+sparkline(m.rates, 48, 0)+"  "+m.throughputText(),
+		paint("cyan", rateLabel+" ")+sparkline(m.rates, rateWidth, 0)+"  "+rateText,
 		paint("green", m.text("metric.hitRatio")+" ")+sparkline(m.hits, 48, 100)+fmt.Sprintf("  %.1f%%", r.hitRate()),
 		paint("yellow", m.text("metric.latency"))+sparkline(m.latencies, 48, 0)+"  ~"+latencyText(r.P99Micros),
 		m.text("detail.runtime", intl.Values{"p50": latencyText(r.P50Micros), "p95": latencyText(r.P95Micros),
