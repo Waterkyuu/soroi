@@ -4,7 +4,7 @@
 
 The [performance console](../examples/bubbletea/) uses Bubble Tea to run soroi query workloads
 against a local dataset and displays operation volume, throughput, allocation
-cost, and workload-specific cache evidence. It runs five distinct workloads and
+cost, and workload-specific cache evidence. It runs four distinct workloads and
 shows a comparison table when done.
 
 ## Running the console
@@ -36,6 +36,11 @@ retain the same table and measurements.
 The main view needs 116 columns by 24 rows to include the Go gopher. The result
 table needs 76 columns by 24 rows. Smaller windows show compact measurements.
 
+The mascot uses the supplied `gopher.png` unchanged. The terminal renders its
+square canvas as 36 columns by 18 half-block rows, preserving its proportions
+at terminal resolution. It is hidden when color is unavailable. Rendering is
+prepared before workload measurements start.
+
 ## Usage
 
 ### Run or select workloads
@@ -48,7 +53,6 @@ The table appears automatically after a complete suite; `d` returns to the selec
 | Workload | Measured operation |
 | --- | --- |
 | Cache reads | Repeated fresh Fetch calls over up to 4,096 preloaded keys |
-| Distinct reads | Sequential reads across the dataset through a bounded cache |
 | Shared-key reads | Concurrent readers of one key, with zero freshness |
 | Batch reads | Distinct-key reads collected for 1 ms, up to 128 keys per bulk callback |
 | Mixed reads/writes | 85% Fetch, 5% Set, 5% Update, and 5% invalidation over up to 4,096 keys |
@@ -79,7 +83,7 @@ go run . -auto -records 1000000 -payload 256 -workers 128 \
   -capacity 16384 -phase-duration 6s -report /tmp/soroi-performance.json
 ```
 
-`-auto` starts all five workloads and exits two seconds after the final table.
+`-auto` starts all four workloads and exits two seconds after the final table.
 `-report` writes configuration and measurements; its parent directory must
 exist. Measured duration includes draining admitted operations.
 
@@ -94,7 +98,7 @@ python3 -c 'import json; r=json.load(open("/tmp/soroi-smoke.json")); print(r["Co
 Expected final output:
 
 ```text
-True 5 [128, 128, 128, 128, 128]
+True 4 [128, 128, 128, 128]
 ```
 
 The first command also prints the JSON report. A positive `-requests` replaces
@@ -121,7 +125,7 @@ allowance is limited to 1 GiB; cache and runtime allocations are additional.
 | allocs/op | Process allocation count since workload preparation divided by completed operations |
 | Errors | Failed operations, rejected work, or invalid returned data; shown with performance |
 | Allocated bytes | This workload’s `TotalAlloc` delta, excluding dataset preparation and preloading |
-| Cache evidence | Hits/rate for cached reads, entries/eviction for distinct reads, requests/merging for shared reads, records/batch size for batching, hits/writes for mixed traffic |
+| Cache evidence | Hits/rate for cached reads, requests/merging for shared reads, records/batch size for batching, hits/writes for mixed traffic |
 | Actual loads | Physical backend callback entries; a bulk callback can return several records |
 
 Chart histories reset at workload changes. An unmeasured interval is displayed

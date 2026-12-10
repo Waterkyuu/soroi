@@ -2,7 +2,7 @@
 
 A Bubble Tea v2 terminal for running soroi performance workloads. The main view
 shows dataset size, concurrent callers, completed operations, throughput, memory
-allocation, and workload-specific cache evidence. A result table compares all five
+allocation, and workload-specific cache evidence. A result table compares all four
 workloads and their actual load counts after completion.
 
 ## Run
@@ -15,7 +15,7 @@ cd examples/bubbletea
 go run .
 ```
 
-Press `a` to run five workloads over 1,000,000 materialized records with 256-byte
+Press `a` to run four workloads over 1,000,000 materialized records with 256-byte
 payloads, using 64 concurrent callers for six seconds per workload. Payloads
 occupy 244.1 MiB before record headers, cache entries, and runtime overhead.
 Preparation and preloading happen before measurement.
@@ -27,9 +27,14 @@ table and counters.
 Use 116 columns by 24 rows for the main view with its Go gopher. The results
 page needs 76 columns by 24 rows. Narrower terminals show compact measurements.
 
+The mascot uses the supplied `gopher.png` unchanged. The terminal renders its
+square canvas as 36 columns by 18 half-block rows, preserving its proportions
+at terminal resolution. It is hidden when color is unavailable. Rendering is
+prepared before workload measurements start.
+
 | Key | Action |
 | --- | --- |
-| `a` | Run all five workloads |
+| `a` | Run all four workloads |
 | `j` / down, `k` / up | Select a workload |
 | enter / space / `r` | Start the selected workload, or stop and drain active work |
 | `d` | Toggle between the current workload and the result table |
@@ -41,7 +46,6 @@ page needs 76 columns by 24 rows. Narrower terminals show compact measurements.
 | Display | JSON identifier | Operation and working set |
 | --- | --- | --- |
 | Cache reads | `Warm cache` | Preload up to 4,096 records, then repeatedly Fetch fresh values |
-| Distinct reads | `LRU churn` | Traverse the entire source keyspace through a capacity-limited cache |
 | Shared-key reads | `Load sharing` | Concurrently Fetch one key with zero freshness and a simulated source delay |
 | Batch reads | `Batch loading` | Traverse the keyspace; collect requests for 1 ms, up to 128 keys per callback |
 | Mixed reads/writes | `Mixed writes` | Up to 4,096 keys; 85% Fetch, 5% Set, 5% Update, 5% invalidation |
@@ -67,8 +71,7 @@ and additional subscribers are excluded from measured traffic.
   allocations during the run are included. These are integration measurements,
   not library-only allocation counts. Small positive values display a lower-than
   threshold instead of rounding to zero.
-- **Cache evidence:** cache reads show hits and hit rate; distinct reads show
-  retained entries and eviction; shared-key reads show requests and merged
+- **Cache evidence:** cache reads show hits and hit rate; shared-key reads show requests and merged
   requests; batch reads show records and mean batch size; mixed traffic shows
   hits and writes. Every workload shows its own actual source callback count.
   The result table preserves each workload's evidence and loads separately.
@@ -92,7 +95,7 @@ JSON catalogs in `locales/en.json` and `locales/zh-CN.json`.
 | `-records` | `1000000` | Materialized source records |
 | `-payload` | `256` | Immutable payload bytes per record |
 | `-workers` | `64` | Concurrent caller loops, from 1 through 4096 |
-| `-capacity` | `16384` | Cache limit for distinct and batch reads |
+| `-capacity` | `16384` | Cache limit for batch reads |
 | `-phase-duration` | `6s` | Admission duration for each workload, followed by draining |
 | `-backend-delay` | `2ms` | Simulated source delay for shared-key and batch reads; 0..1s |
 | `-requests` | `0` | Positive values set an exact operation count per workload instead of duration |
@@ -120,7 +123,7 @@ go run . -headless -records 128 -payload 32 -workers 4 -capacity 8 \
   -requests 128 -report /tmp/soroi-smoke.json
 ```
 
-The report contains five workloads, each with 128 completed operations, and
+The report contains four workloads, each with 128 completed operations, and
 `Complete: true`. Tests cover actual queries, accounting, cancellation, terminal
 messages, language switching, result tables, and chart resets.
 
