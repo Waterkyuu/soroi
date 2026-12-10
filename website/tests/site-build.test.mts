@@ -291,7 +291,7 @@ test("feature guides are discoverable in the sidebar and render the maintained A
 			["execution", ["NewExecutor", "MaxConcurrent", "ErrQueueFull"]],
 			["batching", ["NewBatcher", "LoadMany", "MaxBatchSize", "ErrBatchResultMissing"]],
 			["service-integrations", ["OpenTelemetry", "Prometheus", "otelgrpc", "ErrQueueFull"]],
-			["bubbletea", ["Bubble Tea", "examples/bubbletea", "QueryHandle"]],
+			["bubbletea", ["Bubble Tea", "examples/bubbletea", "Fetch"]],
 		] as const) {
 			const route = `/soroi/${prefix}docs/${slug}/`;
 			assert.ok(queries.includes(`href="${route}"`), `Missing ${locale} ${slug} sidebar link`);

@@ -1,16 +1,16 @@
-# Query stress visualization with Bubble Tea
+# Performance testing with Bubble Tea
 
 [简体中文](bubbletea.zh-CN.md)
 
-The [terminal stress console](../examples/bubbletea/) runs soroi against a
-materialized dataset and visualizes cache reuse, source work, resource limits,
-and failures. Bubble Tea owns the display loop; soroi owns query state and loads.
+The [performance console](../examples/bubbletea/) uses Bubble Tea to run soroi query workloads
+against a local dataset and displays operation volume, throughput, latency, and
+memory. It runs five distinct workloads and shows a comparison table when done.
 
 ## Running the console
 
-The independent example module requires Go 1.26 or later and uses the repository
-checkout through `replace`. The core library continues to support Go 1.22.
-No database, Redis server, or credentials are required.
+The example is an independent Go 1.26 module using the repository checkout
+through `replace`. The core library continues to support Go 1.22. No external
+service or credentials are required.
 
 ```sh
 git clone https://github.com/Waterkyuu/soroi.git
@@ -18,71 +18,66 @@ cd soroi/examples/bubbletea
 go run .
 ```
 
-The default view describes the current operation and data behavior in two muted
-sentences below the scenario title. It shows two relevant
-measurements, with one throughput chart. Press `d` for the full comparison and
-diagnostics, or press it again to return. The guided view with the Go gopher
-uses at least 116 columns by 24 rows; details need 76 columns by 33 rows.
-Press `a` to generate
-1,000,000 records, each with 256 immutable payload bytes, and run all nine
-scenarios with 64 concurrent callers. The payload occupies about 244 MiB before
-record headers, cache entries, and runtime overhead. Narrow windows show compact
-guidance; resizing restores the guided layout and blue Go gopher.
+Press `a` to generate 1,000,000 records with 256-byte payloads, then run each
+workload for six seconds with 64 concurrent callers. Dataset generation and
+preloading are outside measured time. The configured source payload is
+244.1 MiB; cache entries, record headers, and runtime memory are additional.
+
+The dataset dimensions appear at the top. Completed operations appear separately
+from source size: repeatedly querying one record can finish many operations
+without visiting the entire dataset. Each workload also displays its working
+set, simulated source delay, and applicable cache capacity.
+
+The main view needs 116 columns by 24 rows to include the Go gopher. The result
+table needs 76 columns by 24 rows. Smaller windows show compact measurements.
 
 ## Usage
 
-### Select and run scenarios
+### Run or select workloads
 
-Use `j`/`k` or arrow keys to select a scenario. Enter, space, or `r` starts it.
-The same keys stop an active run and drain admitted operations. `q` or ctrl+c
-cancels active work and exits after the run returns.
-The `d` key changes presentation without starting, stopping, or resetting a run.
+Use `j`/`k` or arrow keys to select a workload, then enter, space, or `r` to run
+it. Press those keys again to stop admission and drain active operations. `q` or
+ctrl+c cancels and exits after work drains. Press `d` for the comparison table.
+The table appears automatically after a complete suite.
 
-Each scenario owns a separate Client. Cold scan and LRU churn traverse the
-source keyspace through a bounded cache; warm cache preloads its working set.
-Other scenarios demonstrate one-key flight sharing, MaxAge and idle GC,
-failure/retry/retention/recovery, Executor overload, Batcher callbacks, and local
-Set/Update/invalidation. The dataset is shared and immutable across scenarios.
+| Workload | Measured operation |
+| --- | --- |
+| Cache reads | Repeated fresh Fetch calls over up to 4,096 preloaded keys |
+| Distinct reads | Sequential reads across the dataset through a bounded cache |
+| Shared-key reads | Concurrent readers of one key, with zero freshness |
+| Batch reads | Distinct-key reads collected for 1 ms, up to 128 keys per bulk callback |
+| Mixed reads/writes | 85% Fetch, 5% Set, 5% Update, and 5% invalidation over up to 4,096 keys |
+
+Each workload uses a separate Client. The console does not inject source
+failures or add subscribers to measured traffic. Shared-key and batch reads use
+**2 ms simulated source latency** by default. Their throughput includes this
+wait; it is not directly comparable to fresh-cache throughput as cache overhead.
+Use `-backend-delay=0` to disable simulated source latency. Batch collection
+retains its 1 ms window.
 
 ### Switch languages
 
-The console starts in Simplified Chinese. Press `l` to switch between Chinese
-and English, including scenario names, guidance, measurements, and controls.
-Switching language preserves the active workload, measurements, and charts.
+Press `l` to switch between Simplified Chinese and English. Workload state,
+measurements, and chart history remain intact. Display copy uses go-intl v0.2.0
+and embedded nested JSON catalogs in `examples/bubbletea/locales/en.json` and
+`zh-CN.json`. `intl.LoadFS` loads them and `intl.New` compiles them once per
+console, with English fallback. Both catalogs must have matching keys.
 
-The example uses `github.com/waterkyuu/go-intl` v0.2.0. Translations are embedded
-from `examples/bubbletea/locales/en.json` and `zh-CN.json`, loaded with
-`intl.LoadFS`, and compiled once per dashboard with `intl.New`. English is the
-fallback language. Each nested scenario object groups its `title`, `activity`,
-and `watch` text. Both JSON catalogs must define the same keys; named message
-arguments are formatted through the selected `intl.Locale`. JSON reports retain
-their stable English scenario names regardless of the display language.
+Chinese magnitude labels use 万 and 亿. JSON report identifiers remain English
+and counters retain their original numeric values.
 
-The Chinese overview uses everyday labels such as actual data loads and records
-in cache. Counts use Chinese ten-thousand and hundred-million units, for example
-`480万`; speed is shown as `每秒 480万次`. The English view uses compact counts
-with `operations/s`. Display magnitudes are rounded; JSON reports preserve the
-original numeric counters.
-
-### Save an automated run
-
-`-auto` starts the suite without keyboard input. `-report` writes configuration
-and per-phase numeric results to JSON after completion. The parent directory
-must exist. This run uses 128 caller loops and eight seconds per scenario:
+### Save a performance run
 
 ```sh
 go run . -auto -records 1000000 -payload 256 -workers 128 \
-  -capacity 16384 -phase-duration 8s -report /tmp/soroi-stress.json
+  -capacity 16384 -phase-duration 6s -report /tmp/soroi-performance.json
 ```
 
-The completed table remains visible for two seconds before exit. Phase duration
-controls admission; elapsed time includes draining admitted work. Preparation
-occurs before phase timing, on a background command, so the UI remains responsive.
+`-auto` starts all five workloads and exits two seconds after the final table.
+`-report` writes configuration and measurements; its parent directory must
+exist. Measured duration includes draining admitted operations.
 
-### Use a finite verification workload
-
-`-headless` runs the same engine without rendering. A positive `-requests`
-replaces duration-based admission with an exact number of operations per phase:
+### Verify a fixed operation count
 
 ```sh
 go run . -headless -records 128 -payload 32 -workers 4 -capacity 8 \
@@ -93,80 +88,53 @@ python3 -c 'import json; r=json.load(open("/tmp/soroi-smoke.json")); print(r["Co
 Expected final output:
 
 ```text
-True 9 [128, 128, 128, 128, 128, 128, 128, 128, 128]
+True 5 [128, 128, 128, 128, 128]
 ```
 
-The first command also prints the complete JSON report. Small finite runs do not
-guarantee timer expiration or overload. Failure injection stays enabled for the
-entire finite recovery scenario to keep its assertions independent of wall time.
+The first command also prints the JSON report. A positive `-requests` replaces
+the duration limit with an exact number of admitted operations per workload.
 
 ## Configuration
 
-The [example README](../examples/bubbletea/) lists every flag and
-scenario. Defaults are 1,000,000 records, 256 payload bytes, 64 workers, six
-seconds per phase, 16,384 bounded-cache entries, and a 2 ms simulated source delay.
-Workers must be 1..4096. Source delay must be 0..1s. Payload plus a conservative
-record-header allowance is limited to 1 GiB; cache/runtime memory is additional.
+The [example README](../examples/bubbletea/) lists every flag. Defaults are
+1,000,000 records, 256 payload bytes, 64 callers, six seconds per workload,
+16,384 bounded-cache entries, and 2 ms simulated source delay. Callers must be
+1..4096 and source delay 0..1s. Payload plus a conservative record-header
+allowance is limited to 1 GiB; cache and runtime allocations are additional.
 
-## Metric contracts
+## Measurement contracts
 
-| Metric | Meaning |
+| Display or report field | Meaning |
 | --- | --- |
-| Hits, misses, hit ratio | Actual fresh Fetch decisions from `Client.Stats()` |
-| Shared loads, merged | Core flights and callers joining existing flights |
-| Source callbacks, records | Independently counted physical backend entries and requested records |
-| Table ops/s | All completed caller operations divided by measured phase time |
-| Processing speed | Current scenario only; completed-operation deltas sampled every 200 ms. The value is the latest interval rate. Histories reset when scenarios change; a waiting label means no interval has been measured yet. |
-| p50/p95/p99 | Approximate upper bounds of power-of-two microsecond buckets; all outcomes |
-| Success p99 | Successful-operation latency only, excluding fast rejection |
-| Entries, LRU, age, idle GC | Actual retained-entry and removal statistics |
-| Active, queued, rejected | Execution occupancy and admission outcomes |
-| Retained | Failed reads with previous data still available |
-| Updates | Notifications consumed by three native subscribers to key zero |
-| Heap, Go GC, goroutines | Whole-process resources, including the source dataset |
+| Dataset | Configured source record count and payload bytes, not actual bytes copied |
+| Working set | Source identities the current workload can address |
+| Completed operations | Finished calls, including writes, invalidation, and errors; repeated access counts again |
+| Live operations/second | Completed-operation deltas sampled every 200 ms |
+| Result-table mean | Workload completed operations divided by its actual elapsed time |
+| p50/p95/p99 | Approximate upper bounds of power-of-two microsecond buckets, including all outcomes |
+| Errors | Failed operations, rejected work, or invalid returned data; shown with performance |
+| Process heap | Live Go heap including source data and other retained allocations |
+| Actual loads | Physical backend callback entries; a bulk callback can return several records |
 
-Set, Update, GetState, and subscriber notifications are not counted as cache hits.
-Bulk callbacks may return many records. Deliberate source failures and overload
-rejections remain separate from corruption. Each successful data-returning call
-checks its ID, length, and first/last payload bytes; it does not hash every byte.
+Chart histories reset at workload changes. An unmeasured interval is displayed
+as waiting. Completed means remain available in the table; unlike the chart,
+they use the entire measured workload. Different workloads are not combined
+into one throughput score.
 
-## Ownership and message-loop integration
+## Behavior and limitations
 
-Workers perform queries in the background. Only Bubble Tea `Update` mutates
-display state. Five telemetry messages per second copy bounded counters and
-charts; individual requests never enqueue UI messages. Histogram memory is fixed,
-and each rolling chart retains at most sixty samples.
+Clients and optional batching resources are drained and closed after each
+workload. The dataset is shared and immutable. Successful data returns are
+validated for identity, payload length, and boundary bytes. Reads do not copy or
+scan the full payload, so record size is not a memory-bandwidth measurement.
 
-Every scenario owns its Client, optional Batcher, and three disabled native
-QueryHandles for key zero. Notification readers drain until their handles close;
-slow readers can skip states. The observed key remains exempt from idle GC.
-After admissions stop, calls drain, subscribers close, final statistics are
-captured, and Client.Close releases cache state. Dataset payloads remain immutable
-and shared across scenarios; local writes replace record values.
+Heap describes the whole Go process, not cache-only memory or per-workload peak
+memory. The console is a closed-loop synthetic integration test with terminal
+and instrumentation overhead. It is separate from soroi's cache microbenchmark
+matrix and does not by itself establish production latency guarantees.
 
-## Errors and limitations
+## Complete examples and related guides
 
-Invalid dimensions are rejected before dataset preparation. Report write errors
-are returned. Cancellation produces a partial report with `Complete: false`.
-Injected failure and rejection are expected scenario outcomes. Invalid returned
-records stop the suite with an error.
-
-This is a closed-loop synthetic integration workload, including terminal and
-telemetry overhead. It is not a cache microbenchmark or a production latency
-claim. Cold scan and LRU churn deliberately repeat the same full-keyspace
-distribution. Without a real external service, source latency and failure are
-simulated, while cache, retry, batching, and budget behavior run in soroi.
-
-## Verification
-
-From `examples/bubbletea`:
-
-```sh
-go vet ./...
-go test -race ./... -count=1
-go build -o /tmp/soroi-bubbletea .
-```
-
-Tests cover bounded configuration, data validation, finite real-query scenarios,
-controlled shared loading, report output, terminal dimensions, cancellation,
-and the actual Bubble Tea event loop.
+- [Performance console source and flags](../examples/bubbletea/)
+- [Observability](observability.en-US.md)
+- [Cache configuration](cache.en-US.md)
