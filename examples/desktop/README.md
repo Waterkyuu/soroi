@@ -40,4 +40,6 @@ The detail query uses `review/project/northstar` and the count query uses `revie
 2. The counters show three view requests, two merged requests, and one source load. All three cards display the result when the source responds.
 3. Click **Run again** to repeat the example with an empty cache.
 
+[Watch the request merging recording (MP4)](../../assets/soroi-mygo-request-merging.mp4) · [README animation (GIF)](../../assets/soroi-mygo-request-merging.gif)
+
 Each run creates a `soroi.Client` shared by three enabled `soroi.Query` handles for `projects/page/1`. The example registers all three handles before allowing its sample source to respond. The first handle starts the load and the other two join that in-flight operation. `Stats().MergedRequests` counts the two joins and `Stats().Loads` counts the single load. A repeat or route exit closes the run's client.
