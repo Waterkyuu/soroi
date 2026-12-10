@@ -16,6 +16,8 @@ go run .
 3. Click **Previous**. Page 1 appears immediately with **soroi cache hit** and the counter stays at `2`.
 4. Click **Back to home**, then **Open projects**. Page 1 appears immediately again and the counter stays at `2`.
 
+[Watch the desktop recording (MP4)](../../assets/soroi-mygo-cache.mp4) · [README animation (GIF)](../../assets/soroi-mygo-cache.gif)
+
 ## Cache behavior
 
 The window owns one `soroi.Client`. Each page subscribes with `soroi.Query` and its own key, such as `projects/page/1`. The view reads `Snapshot()` when it mounts, so cached rows can appear in the first frame. `Updates()` delivers later states to the MyGo UI thread for the skeleton and loaded rows. Changing pages or leaving the route closes the subscription. The client keeps results fresh for ten minutes and lives until the app exits.
