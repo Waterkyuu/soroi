@@ -1,5 +1,6 @@
 import { defineConfig } from "astro/config";
 import starlight from "@astrojs/starlight";
+import { locales } from "./src/locales";
 
 export default defineConfig({
 	site: "https://waterkyuu.github.io",
@@ -33,10 +34,7 @@ export default defineConfig({
 				// The square mascot fits a summary card without a landscape crop.
 				{ tag: "meta", attrs: { name: "twitter:card", content: "summary" } },
 			],
-			locales: {
-				root: { label: "English", lang: "en" },
-				"zh-CN": { label: "简体中文", lang: "zh-CN" },
-			},
+			locales,
 			sidebar: [
 				{ slug: "docs", label: "Getting started", translations: { "zh-CN": "开始使用" } },
 				{
@@ -134,6 +132,7 @@ export default defineConfig({
 			customCss: ["./src/css/custom.css"],
 			expressiveCode: { themes: ["github-dark"], useStarlightDarkModeSwitch: false },
 			components: {
+				LanguageSelect: "./src/components/language-select.astro",
 				ThemeProvider: "./src/components/theme-provider.astro",
 				ThemeSelect: "./src/components/theme-select.astro",
 				PageTitle: "./src/components/page-title.astro",

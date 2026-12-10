@@ -1,0 +1,151 @@
+---
+import { Icon } from "@astrojs/starlight/components";
+import { locales as configuredLocales } from "../locales";
+
+const current = Astro.locals.starlightRoute.locale;
+const base = import.meta.env.BASE_URL.replace(/\/$/, "");
+const pathname = Astro.url.pathname.slice(base.length);
+const page = current ? pathname.slice(current.length + 1) : pathname;
+const label = Astro.locals.t("languageSelect.accessibleLabel");
+const locales = Object.entries(configuredLocales).map(([code, locale]) => ({
+	label: locale.label,
+	lang: locale.lang,
+	current: code === (current ?? "root"),
+	href: `${base}${code === "root" ? "" : `/${code}`}${page}`,
+}));
+---
+
+<soroi-language-select>
+	<details>
+		<summary aria-label={`${label}: ${locales.find((locale) => locale.current)?.label}`}>
+			<Icon name="translate" size="18" />
+			<span>{locales.find((locale) => locale.current)?.label}</span>
+			<Icon name="down-caret" size="16" class="caret" />
+		</summary>
+		<nav class="language-menu" aria-label={label}>
+			{locales.map((locale) => (
+				<a href={locale.href} lang={locale.lang} aria-current={locale.current ? "true" : undefined}>
+					<span>{locale.label}</span>
+					{locale.current && <Icon name="approve-check" size="16" />}
+				</a>
+			))}
+		</nav>
+	</details>
+</soroi-language-select>
+
+<style>
+	soroi-language-select {
+		display: block;
+		position: relative;
+		font-size: 0.875rem;
+	}
+	summary {
+		display: flex;
+		align-items: center;
+		gap: 8px;
+		min-height: 40px;
+		padding: 8px 10px;
+		border: 0;
+		border-radius: 8px;
+		background: transparent;
+		color: var(--color-ink);
+		line-height: 1.4;
+		list-style: none;
+		cursor: pointer;
+		user-select: none;
+	}
+	summary::-webkit-details-marker {
+		display: none;
+	}
+	summary:hover,
+	details[open] summary {
+		color: var(--color-text-link);
+	}
+	summary > :first-child {
+		color: var(--color-body);
+	}
+	details[open] .caret {
+		transform: rotate(180deg);
+	}
+	.language-menu {
+		position: absolute;
+		z-index: 10;
+		inset-inline-end: 0;
+		top: calc(100% + 8px);
+		width: 180px;
+		padding: 6px;
+		border: 1px solid var(--color-hairline-strong);
+		border-radius: 12px;
+		background: var(--color-canvas);
+		box-shadow: 0 8px 24px #17171714;
+	}
+	.language-menu a {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		min-height: 40px;
+		padding: 8px 10px;
+		border-radius: 6px;
+		color: var(--color-ink);
+		text-decoration: none;
+	}
+	.language-menu a:hover {
+		background: var(--color-surface-strong);
+	}
+	.language-menu a[aria-current] {
+		background: #e6f4fe;
+		color: var(--color-text-link);
+		font-weight: 500;
+	}
+	.language-menu a:focus-visible {
+		outline-offset: -3px;
+	}
+	:global(.mobile-preferences) .language-menu {
+		top: auto;
+		bottom: calc(100% + 8px);
+	}
+</style>
+
+<script>
+	class SoroiLanguageSelect extends HTMLElement {
+		private controller?: AbortController;
+
+		connectedCallback() {
+			this.controller = new AbortController();
+			const { signal } = this.controller;
+			const details = this.querySelector("details")!;
+			const summary = this.querySelector("summary")!;
+			const links = [...this.querySelectorAll("a")];
+
+			this.addEventListener("keydown", (event) => {
+				if (event.key === "Escape" && details.open) {
+					event.preventDefault();
+					event.stopPropagation();
+					details.open = false;
+					summary.focus();
+					return;
+				}
+				if (!["ArrowDown", "ArrowUp", "Home", "End"].includes(event.key)) return;
+				event.preventDefault();
+				details.open = true;
+				const index = links.indexOf(document.activeElement as HTMLAnchorElement);
+				const next = event.key === "Home" ? 0
+					: event.key === "End" ? links.length - 1
+					: event.key === "ArrowDown" ? (index + 1) % links.length
+					: (index < 0 ? links.length - 1 : (index - 1 + links.length) % links.length);
+				links[next]?.focus();
+			}, { signal });
+			document.addEventListener("pointerdown", (event) => {
+				if (!this.contains(event.target as Node)) details.open = false;
+			}, { signal });
+			this.addEventListener("focusout", (event) => {
+				if (!this.contains(event.relatedTarget as Node | null)) details.open = false;
+			}, { signal });
+		}
+
+		disconnectedCallback() {
+			this.controller?.abort();
+		}
+	}
+	customElements.define("soroi-language-select", SoroiLanguageSelect);
+</script>

@@ -177,6 +177,32 @@ test("every page uses the single Expo-inspired theme without a theme picker", as
 	}
 });
 
+test("language menus link to the equivalent page in both locales without a native select", async () => {
+	for (const prefix of ["", "zh-CN/"]) {
+		for (const route of [
+			"",
+			...chapters.map((chapter) =>
+				chapter.id === "getting-started" ? "docs/" : `docs/${chapter.id}/`,
+			),
+		]) {
+			const html = await readFile(path.join(build, prefix, route, "index.html"), "utf8");
+			const menus = [
+				...html.matchAll(/<soroi-language-select\b[^>]*>([\s\S]*?)<\/soroi-language-select>/g),
+			];
+			assert.ok(menus.length > 0, `Missing language menu: ${prefix}${route}`);
+			assert.ok(!html.includes("<starlight-lang-select"));
+			for (const [, menu] of menus) {
+				assert.ok(!menu.includes("<select"));
+				assert.ok(menu.includes("<summary"));
+				assert.ok(menu.includes(`href="/soroi/${route}"`));
+				assert.ok(menu.includes(`href="/soroi/zh-CN/${route}"`));
+				assert.equal([...menu.matchAll(/aria-current="true"/g)].length, 1);
+				assert.ok(menu.includes(`lang="${prefix ? "zh-CN" : "en"}" aria-current="true"`));
+			}
+		}
+	}
+});
+
 test("feature guides are discoverable in the sidebar and render the maintained API documentation", async () => {
 	for (const locale of ["en", "zh-CN"]) {
 		const prefix = locale === "en" ? "" : "zh-CN/";
@@ -244,7 +270,11 @@ test("the website hides benchmark guides and places HTTP and gRPC last in both s
 	}
 	for (const prefix of ["", "zh-CN/"]) {
 		const html = await readFile(path.join(build, prefix, "docs/index.html"), "utf8");
-		const sidebar = [...html.matchAll(/<nav\b[^>]*>([\s\S]*?)<\/nav>/g)].find((match) =>
+		const navigation = html.replace(
+			/<soroi-language-select\b[^>]*>[\s\S]*?<\/soroi-language-select>/g,
+			"",
+		);
+		const sidebar = [...navigation.matchAll(/<nav\b[^>]*>([\s\S]*?)<\/nav>/g)].find((match) =>
 			match[1].includes(`/soroi/${prefix}docs/queries/`),
 		);
 		assert.ok(sidebar);

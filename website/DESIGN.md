@@ -97,7 +97,11 @@ animated backgrounds, or gradients to ordinary UI cards.
 ## Homepage composition
 
 1. **Header:** existing soroi logo, default Starlight search, GitHub link, and
-   language selector. Preserve keyboard and mobile navigation.
+   custom language dropdown. Use a borderless, transparent 40px trigger, a white 12px-radius
+   popup, and a pale-blue current-language row with a check mark. Preserve the
+   equivalent page when switching languages. Support outside click, Escape,
+   arrow keys, Home/End, and ordinary Tab navigation. Open upward in the mobile
+   navigation footer to stay within the viewport.
 2. **Hero:** compact open-source badge, localized H1, a short description,
    black documentation action, outlined GitHub action, and copyable install
    command. Keep actions and installation visible before the demonstration.
@@ -159,8 +163,9 @@ search during the production build. Preserve both locale indexes and section
 links; do not restore the Go source parser or a custom React search island.
 Feature/API names remain searchable where they occur in guides.
 
-Starlight owns the search dialog, navigation, table of contents, language picker,
-and copy controls. Test search against the production preview because the
+Starlight owns the search dialog, navigation, table of contents, and copy controls.
+The language component overrides the native picker with styled navigation links.
+Test search against the production preview because the
 development server does not generate its index.
 
 ## Responsive and accessibility requirements
