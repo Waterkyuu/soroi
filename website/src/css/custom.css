@@ -182,7 +182,7 @@ html:not([data-has-sidebar]) .sl-container {
 	background: var(--color-surface-strong);
 }
 .install-snippet {
-	width: min(100%, 410px);
+	width: min(100%, 340px);
 	margin: 20px 0 0;
 }
 .install-snippet .expressive-code {
@@ -193,7 +193,10 @@ html:not([data-has-sidebar]) .sl-container {
 	border: 1px solid var(--color-hairline-strong);
 	border-radius: 8px;
 	font-size: 0.8125rem;
-	padding: 12px 20px !important;
+	padding: 0 !important;
+}
+.install-snippet pre code {
+	font-size: 0.8125rem;
 }
 .install-snippet pre span {
 	color: var(--color-body) !important;
@@ -451,12 +454,19 @@ html:not([data-has-sidebar]) .sl-container {
 	text-underline-offset: 4px;
 }
 .home-cta {
+	--cta-dot-color: var(--color-hairline-strong);
 	padding: 80px 24px;
 	margin-top: 96px;
 	border: 1px solid var(--color-hairline);
 	border-radius: 16px;
-	background: var(--color-canvas-soft);
+	background-color: var(--color-canvas-soft);
+	background-image: radial-gradient(var(--cta-dot-color) 1px, transparent 1px);
+	background-size: 16px 16px;
 	text-align: center;
+}
+.home-cta:hover,
+.home-cta:focus-within {
+	--cta-dot-color: var(--color-text-link);
 }
 .home-cta p {
 	font-size: 1rem;

@@ -115,8 +115,9 @@ animated backgrounds, or gradients to ordinary UI cards.
 5. **Documentation:** six outlined guide cards reuse chapter titles and summaries
    from the existing metadata. Each complete card is a link with a blue reading
    label. Do not maintain a second copy of guide descriptions.
-6. **Closing action:** a restrained near-white CTA panel followed by a minimal
-   MIT/GitHub/documentation footer.
+6. **Closing action:** a near-white CTA panel with a gray dot-grid background.
+   Use 1px dots on a 16px grid; dots turn blue on hover or keyboard focus within
+   the panel. Follow it with a minimal MIT/GitHub/documentation footer.
 
 Use `/soroi/` for English and `/soroi/zh-CN/` for Chinese. Internal calls to
 action retain the current locale. Keep both locales aligned in structure,
