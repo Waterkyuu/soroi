@@ -1,4 +1,4 @@
-// Command bubbletea runs a local, instrumented soroi workload with a terminal dashboard.
+// Command console runs local soroi stress workloads with a terminal performance dashboard.
 package main
 
 import (

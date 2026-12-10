@@ -1,17 +1,17 @@
 # soroi performance console
 
-A Bubble Tea v2 terminal for running soroi performance workloads. The main view
+A visual stress-testing tool for soroi performance workloads. The main view
 shows dataset size, concurrent callers, completed operations, throughput, memory
 allocation, and workload-specific cache evidence. A result table compares all four
 workloads and their actual load counts after completion.
 
 ## Run
 
-The standalone example requires Go 1.26 or later. Its local replacement keeps
+The standalone tool requires Go 1.26 or later. Its local replacement keeps
 UI dependencies separate from the Go 1.22 library.
 
 ```sh
-cd examples/bubbletea
+cd benchmarks/console
 go run .
 ```
 
@@ -114,5 +114,5 @@ The report contains four workloads, each with 128 completed operations, and
 `Complete: true`. Tests cover actual queries, accounting, cancellation, terminal
 messages, language switching, result tables, and chart resets.
 
-See the [English guide](../../docs/bubbletea.en-US.md) and
-[Chinese guide](../../docs/bubbletea.zh-CN.md).
+See the [English guide](../../docs/performance-console.en-US.md) and
+[Chinese guide](../../docs/performance-console.zh-CN.md).

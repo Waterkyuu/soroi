@@ -1,4 +1,4 @@
-module github.com/Waterkyuu/soroi/examples/bubbletea
+module github.com/Waterkyuu/soroi/benchmarks/console
 
 go 1.26.0
 
