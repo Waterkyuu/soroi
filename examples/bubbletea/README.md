@@ -74,6 +74,8 @@ and additional subscribers are excluded from measured traffic.
   The result table preserves each workload's evidence and loads separately.
 
 The shared-key and batch workloads default to **2 ms simulated source latency**.
+A nonzero applied delay has a bold red heading; zero delay is omitted.
+The result table identifies delayed workloads as well.
 Their throughput includes that wait and cannot be compared directly with pure
 cache reads as a measure of cache overhead. Use `-backend-delay=0` when measuring
 without simulated I/O. Batch collection still has its 1 ms window.

@@ -55,7 +55,8 @@ The table appears automatically after a complete suite; `d` returns to the selec
 
 Each workload uses a separate Client. The console does not inject source
 failures or add subscribers to measured traffic. Shared-key and batch reads use
-**2 ms simulated source latency** by default. Their throughput includes this
+**2 ms simulated source latency** by default. A nonzero applied delay has a bold red heading, and zero delay is omitted.
+The result table identifies delayed workloads as well. Their throughput includes this
 wait; it is not directly comparable to fresh-cache throughput as cache overhead.
 Use `-backend-delay=0` to disable simulated source latency. Batch collection
 retains its 1 ms window.
