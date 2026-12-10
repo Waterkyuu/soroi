@@ -110,6 +110,9 @@ animated backgrounds, or gradients to ordinary UI cards.
    for successful reads. Keep real code
    selectable, copyable, and horizontally scrollable within the panel. Window
    controls must reset inherited Markdown spacing to stay on one baseline.
+   Use decorative macOS-style traffic lights: 12px red (`#ff5f57`), yellow
+   (`#ffbd2e`), and green (`#28c840`) circles with 8px gaps. They are window
+   decoration, not functional buttons or additional brand interaction colors.
 4. **Capabilities:** three outlined cards explain shared typed data, freshness
    and background refresh, and invalidation. Each links to its maintained guide.
 5. **Documentation:** six outlined guide cards reuse chapter titles and summaries
