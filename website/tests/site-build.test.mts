@@ -2,13 +2,9 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile, readdir } from "node:fs/promises";
 import path from "node:path";
+import { gunzipSync } from "node:zlib";
+import { chapters } from "../scripts/prepare-docs.mts";
 
-interface SearchRecord {
-	title: string;
-	url: string;
-	language: string;
-	content: string;
-}
 const build = path.resolve("build");
 
 async function htmlFiles(directory: string): Promise<string[]> {
@@ -57,7 +53,7 @@ test("every published page has server-rendered content and working internal link
 	);
 	for (const file of files) {
 		const html = await readFile(file, "utf8");
-		if (!html.includes("<article")) continue;
+		if (!html.includes("data-pagefind-body")) continue;
 		assert.match(html, /<h1\b/);
 		assert.ok(!html.includes("React Query"), "Documentation contains an unrelated comparison");
 		for (const match of html.matchAll(/(?:href|src)="([^"]+)"/g)) {
@@ -125,129 +121,51 @@ test("content pages publish distinct localized metadata and a usable sharing ima
 	assert.ok((await readFile(path.join(build, "soroi.png"))).length > 0);
 });
 
-test("Go search results resolve to published sections and public source declarations", async () => {
-	const index: SearchRecord[] = JSON.parse(
-		await readFile(path.join(build, "search-index.json"), "utf8"),
+test("Pagefind publishes localized documentation search without a Go source index", async () => {
+	const { languages } = JSON.parse(
+		await readFile(path.join(build, "pagefind/pagefind-entry.json"), "utf8"),
 	);
-	const documents = index.filter((record) => record.url.startsWith("/soroi/"));
-	assert.ok(
-		documents.some((record) => record.language === "en" && record.url.startsWith("/soroi/docs/")),
+	assert.equal(languages.en.page_count, 21);
+	assert.equal(languages["zh-cn"].page_count, 21);
+	assert.ok((await readFile(path.join(build, "pagefind/pagefind.js"))).length > 0);
+	const fragments = await Promise.all(
+		(await readdir(path.join(build, "pagefind/fragment"))).map(async (file) => {
+			const data = gunzipSync(await readFile(path.join(build, "pagefind/fragment", file)))
+				.toString()
+				.replace(/^pagefind_dcd/, "");
+			return JSON.parse(data) as {
+				url: string;
+				content: string;
+				anchors: { id: string }[];
+			};
+		}),
 	);
-	assert.ok(
-		documents.some(
-			(record) =>
-				record.language === "zh-CN" &&
-				record.url.startsWith("/soroi/zh-CN/docs/") &&
-				record.url.includes("#"),
-		),
-	);
-	assert.ok(index.some((record) => record.title === "Client.Invalidate"));
-	assert.ok(index.some((record) => record.title === "Client.Stats"));
-	assert.ok(index.some((record) => record.title === "Client.SubscribeEvents"));
-	assert.ok(index.some((record) => record.title === "EventSubscription.Dropped"));
-	assert.ok(index.some((record) => record.title === "NewBatcher"));
-	assert.ok(index.some((record) => record.title === "Query"));
-	for (const declaration of [
-		"Get",
-		"GetState",
-		"Client.Get",
-		"Client.GetState",
-		"InfiniteQuery",
-		"InfiniteData",
-		"PageContext",
-		"InfiniteSnapshot",
-		"InfiniteQueryHandle.FetchNextPage",
-		"ErrQueryBusy",
-		"Update",
-		"ErrUpdateConflict",
-		"Mutation",
-		"MutationHandle.Mutate",
-		"NewExecutor",
-		"Executor.Stats",
-		"Client.InvalidateAndWait",
-		"RefreshResult",
-		"ErrRefreshInvalidated",
-		"ErrRefreshSuperseded",
-		"QueryFilter",
-		"Batcher.LoadMany",
-		"SharedCache",
-		"SharedStore",
-		"NewSharedCache",
-		"ErrTooManyOptions",
-		"QueryDefinition",
-		"Definition",
-		"Definition.Fetch",
-		"Definition.Query",
-		"Definition.InvalidateShared",
-		"Client.WatchShared",
-		"Client.InvalidateSharedTags",
-		"SharedWatcher",
-		"SharedTagStore",
-	]) {
-		assert.ok(
-			index.some((record) => record.title === declaration),
-			`Missing API search entry: ${declaration}`,
-		);
+	assert.equal(fragments.length, 42);
+	for (const fragment of fragments) {
+		assert.ok(fragment.url.startsWith("/") && !fragment.url.includes("business-benchmarks"));
+		assert.ok(fragment.content.length > 0);
+		const url = `/soroi${fragment.url}`;
+		await assertDestination(url, path.join(build, "index.html"));
+		for (const { id } of fragment.anchors) {
+			await assertDestination(`${url}#${encodeURIComponent(id)}`, path.join(build, "index.html"));
+		}
 	}
-	for (const locale of ["en", "zh-CN"]) {
-		const prefix = locale === "en" ? "" : "zh-CN/";
-		for (const [slug, declaration] of [
-			["cache", "GetState"],
-			["infinite-queries", "FetchNextPage"],
-			["queries", "QueriesWithCombine"],
-			["query-filters", "QueryFilter"],
-			["query-options", "RefetchInterval"],
-			["query-tags", "Definition.Tags"],
-			["shared-cache", "InvalidateShared"],
-			["shared-invalidation", "WatchShared"],
-			["service-integrations", "Prometheus"],
-			["updates", "ErrUpdateConflict"],
-			["invalidation", "InvalidateAndWait"],
-			["mutations", "SyncErr"],
-			["execution", "MaxConcurrent"],
-			["batching", "LoadMany"],
-		]) {
+	for (const prefix of ["", "zh-CN/"]) {
+		for (const chapter of chapters) {
+			const slug = chapter.id === "getting-started" ? "" : `${chapter.id}/`;
 			assert.ok(
-				documents.some(
-					(record) =>
-						record.language === locale &&
-						record.url.startsWith(`/soroi/${prefix}docs/${slug}/`) &&
-						record.content.includes(declaration),
-				),
-				`Missing ${locale} ${slug} search coverage`,
+				fragments.some((fragment) => fragment.url === `/${prefix}docs/${slug}`),
+				`Missing ${prefix}${slug} search coverage`,
 			);
 		}
-		const route = `/soroi/${prefix}docs/events/`;
-		assert.ok(
-			documents.some(
-				(record) =>
-					record.language === locale &&
-					record.url.startsWith(route) &&
-					record.content.includes("SubscribeEvents"),
-			),
-			`Diagnostic events are missing from ${locale} search results`,
-		);
-		assert.ok(
-			documents.some(
-				(record) =>
-					record.language === locale &&
-					record.url.startsWith(`/soroi/${prefix}docs/batching/`) &&
-					record.content.includes("NewBatcher"),
-			),
-			`Batch loading is missing from ${locale} search results`,
-		);
-		assert.ok(
-			documents.some(
-				(record) =>
-					record.language === locale &&
-					record.url.startsWith(`/soroi/${prefix}docs/bubbletea/`) &&
-					record.content.includes("Bubble Tea"),
-			),
-			`Bubble Tea is missing from ${locale} search results`,
-		);
 	}
-	for (const record of documents)
-		await assertDestination(record.url, path.join(build, "index.html"));
+	await assert.rejects(readFile(path.join(build, "search-index.json")), { code: "ENOENT" });
+	for (const prefix of ["", "zh-CN/"]) {
+		const html = await readFile(path.join(build, prefix, "docs/queries/index.html"), "utf8");
+		assert.ok(html.includes("<site-search"));
+		assert.ok(html.includes("data-pagefind-body"));
+		assert.ok(!html.includes("search-index.json"));
+	}
 });
 
 test("feature guides are discoverable in the sidebar and render the maintained API documentation", async () => {
@@ -315,8 +233,6 @@ test("the website hides benchmark guides and places HTTP and gRPC last in both s
 		const html = await readFile(file, "utf8");
 		assert.ok(!html.includes("business-benchmarks"), `Benchmark link remains in ${file}`);
 	}
-	const search = await readFile(path.join(build, "search-index.json"), "utf8");
-	assert.ok(!search.includes("business-benchmarks"));
 	for (const prefix of ["", "zh-CN/"]) {
 		const html = await readFile(path.join(build, prefix, "docs/index.html"), "utf8");
 		const sidebar = [...html.matchAll(/<nav\b[^>]*>([\s\S]*?)<\/nav>/g)].find((match) =>

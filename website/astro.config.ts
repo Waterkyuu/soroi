@@ -131,11 +131,8 @@ export default defineConfig({
 			],
 			social: [{ icon: "github", label: "GitHub", href: "https://github.com/Waterkyuu/soroi" }],
 			customCss: ["./src/css/custom.css"],
-			pagefind: false,
 			expressiveCode: { themes: ["github-light", "github-dark"] },
 			components: {
-				Search: "./src/components/search.astro",
-				MarkdownContent: "./src/components/markdown-content.astro",
 				PageTitle: "./src/components/page-title.astro",
 			},
 		}),

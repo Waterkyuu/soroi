@@ -5,9 +5,9 @@
 	"scripts": {
 		"prepare:docs": "node scripts/prepare-docs.mts",
 		"start": "pnpm prepare:docs && astro dev",
-		"build": "pnpm prepare:docs && astro build && go run ./search-index -build build -base-path /soroi",
+		"build": "pnpm prepare:docs && astro build",
 		"serve": "astro preview",
-		"test": "node --test scripts/*.test.mts && go test -race ./search-index",
+		"test": "node --test scripts/*.test.mts",
 		"lint": "oxlint --deny-warnings .",
 		"fmt": "oxfmt .",
 		"fmt:check": "oxfmt --check .",
