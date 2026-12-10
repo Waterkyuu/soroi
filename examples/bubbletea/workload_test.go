@@ -70,7 +70,9 @@ func TestSuiteRunsRealSoroiQueries(t *testing.T) {
 		t.Fatalf("incomplete suite: %+v", result)
 	}
 	for _, phase := range result.Phases {
-		if phase.Completed != 128 || phase.Corrupt != 0 || phase.Active != 0 || phase.Queued != 0 {
+		if phase.Completed != 128 || phase.AllocatedBytes == 0 || phase.Allocations == 0 || phase.Corrupt != 0 ||
+			phase.Active != 0 ||
+			phase.Queued != 0 {
 			t.Fatalf("invalid final accounting: %+v", phase)
 		}
 		if phase.Stats.Loads != phase.Stats.LoadSuccesses+phase.Stats.LoadFailures+phase.Stats.LoadCancellations {
@@ -127,5 +129,19 @@ func TestCancellationStopsPreparationAndWorkers(t *testing.T) {
 	engine := newEngine(config)
 	if result, err := engine.run(ctx, -1); !errors.Is(err, context.Canceled) || result.Complete {
 		t.Fatalf("canceled suite succeeded: %+v %v", result, err)
+	}
+}
+
+// TestAllocationRatesUseTheCurrentWorkload divides measured deltas by this workload's completed operations.
+func TestAllocationRatesUseTheCurrentWorkload(t *testing.T) {
+	for _, count := range []uint64{0, 4, 8} {
+		r := phaseResult{Completed: count, AllocatedBytes: 400, Allocations: 6}
+		wantBytes, wantObjects := 0.0, 0.0
+		if count != 0 {
+			wantBytes, wantObjects = 400/float64(count), 6/float64(count)
+		}
+		if r.bytesPerOp() != wantBytes || r.allocationsPerOp() != wantObjects {
+			t.Fatalf("allocation rates did not use %d completed operations", count)
+		}
 	}
 }

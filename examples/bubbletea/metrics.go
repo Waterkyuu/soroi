@@ -73,6 +73,10 @@ type phaseResult struct {
 	Seconds float64
 	// Completed counts successful and failed operations, including local writes.
 	Completed uint64
+	// AllocatedBytes counts process heap bytes allocated since this workload's preparation finished.
+	AllocatedBytes uint64
+	// Allocations counts process heap allocations during this workload, including terminal instrumentation.
+	Allocations uint64
 	// Success counts operations returning the expected result without an error.
 	Success uint64
 	// Errors counts operations that failed without an execution-budget rejection.
@@ -105,6 +109,22 @@ type phaseResult struct {
 	SuccessP99Micros float64
 	// Stats comes from Client.Stats rather than inferred hit or load counts.
 	Stats soroi.Stats
+}
+
+// bytesPerOp averages this workload's process allocation bytes over its completed operations.
+func (r phaseResult) bytesPerOp() float64 {
+	if r.Completed == 0 {
+		return 0
+	}
+	return float64(r.AllocatedBytes) / float64(r.Completed)
+}
+
+// allocationsPerOp averages this workload's process allocation count over its completed operations.
+func (r phaseResult) allocationsPerOp() float64 {
+	if r.Completed == 0 {
+		return 0
+	}
+	return float64(r.Allocations) / float64(r.Completed)
 }
 
 // hitRate uses soroi's fresh Fetch decisions, excluding inspection reads and writes.

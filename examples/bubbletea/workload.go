@@ -226,6 +226,10 @@ type phaseRun struct {
 	batcher *soroi.Batcher[int, record]
 	// started anchors monotonic phase and key-window measurements.
 	started time.Time
+	// allocationBytesStart excludes dataset generation and cache preloading from allocation deltas.
+	allocationBytesStart uint64
+	// allocationCountStart anchors the process allocation count for this workload alone.
+	allocationCountStart uint64
 	// elapsed freezes the final duration before an inactive phase is sampled.
 	elapsed atomic.Int64
 	// final freezes completed cache statistics before Close releases retained entries.
@@ -288,6 +292,9 @@ func newPhase(ctx context.Context, config settings, data []record, index int) (*
 			}
 		}
 	}
+	var memory runtime.MemStats
+	runtime.ReadMemStats(&memory)
+	p.allocationBytesStart, p.allocationCountStart = memory.TotalAlloc, memory.Mallocs
 	p.started = time.Now()
 	return p, nil
 }
@@ -392,10 +399,14 @@ func (p *phaseRun) snapshot() phaseResult {
 	if elapsed == 0 {
 		elapsed = time.Since(p.started)
 	}
+	var memory runtime.MemStats
+	runtime.ReadMemStats(&memory)
 	result := phaseResult{
 		Name:             phases[p.index].name,
 		Seconds:          elapsed.Seconds(),
 		Completed:        p.completed.Load(),
+		AllocatedBytes:   memory.TotalAlloc - p.allocationBytesStart,
+		Allocations:      memory.Mallocs - p.allocationCountStart,
 		Success:          p.success.Load(),
 		Errors:           p.failures.Load(),
 		Rejected:         p.rejected.Load(),
@@ -414,6 +425,10 @@ func (p *phaseRun) snapshot() phaseResult {
 	if p.budget != nil {
 		stats := p.budget.Stats()
 		result.Active, result.Queued = stats.Active, stats.Queued
+	}
+	// A phase can finish during sampling; its frozen result excludes later steps' allocations.
+	if final := p.final.Load(); final != nil {
+		return *final
 	}
 	return result
 }
