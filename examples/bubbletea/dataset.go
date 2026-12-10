@@ -2,7 +2,6 @@ package main
 
 import (
 	"context"
-	"errors"
 	"sync/atomic"
 	"time"
 
@@ -56,10 +55,6 @@ type backend struct {
 	data []record
 	// delay models cancellable backend service time.
 	delay time.Duration
-	// fail enables a repeatable failure for one in eleven record identities.
-	fail bool
-	// recoverAt ends duration-based fault injection; zero keeps finite tests deterministic.
-	recoverAt time.Time
 	// calls counts individual or bulk source callback entries.
 	calls atomic.Uint64
 	// records counts source records requested, even when their callback fails.
@@ -93,16 +88,12 @@ func (b *backend) enter(ctx context.Context, count uint64) error {
 	}
 }
 
-// load fetches one generated row and deliberately fails selected identities during recovery tests.
+// load fetches one generated row with the configured cancellable service delay.
 func (b *backend) load(ctx context.Context, id int) (record, error) {
 	err := b.enter(ctx, 1)
 	defer b.active.Add(-1)
 	if err != nil {
 		return record{}, err
-	}
-	failureWindow := b.recoverAt.IsZero() || time.Now().Before(b.recoverAt)
-	if b.fail && failureWindow && id%11 == 0 {
-		return record{}, errors.New("injected backend failure")
 	}
 	return b.data[id], nil
 }

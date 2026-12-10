@@ -75,12 +75,10 @@ type phaseResult struct {
 	Completed uint64
 	// Success counts operations returning the expected result without an error.
 	Success uint64
-	// Errors counts non-overload failures, including deliberate backend failures.
+	// Errors counts operations that failed without an execution-budget rejection.
 	Errors uint64
 	// Rejected counts calls rejected by the execution budget.
 	Rejected uint64
-	// Retained counts failed reads whose previous cached data remains available.
-	Retained uint64
 	// Corrupt counts returned data that failed identity or payload validation.
 	Corrupt uint64
 	// Writes counts explicit Set and Update operations.
@@ -105,8 +103,6 @@ type phaseResult struct {
 	P99Micros float64
 	// SuccessP99Micros excludes rejection and failures to prevent misleading overload comparisons.
 	SuccessP99Micros float64
-	// Updates counts actual notifications received by three native query subscribers.
-	Updates uint64
 	// Stats comes from Client.Stats rather than inferred hit or load counts.
 	Stats soroi.Stats
 }
