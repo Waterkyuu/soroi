@@ -67,7 +67,7 @@
     "duration": "{seconds}s per test",
     "requests": "{count} operations per test",
     "configuration": "Concurrency {workers} / {limit}",
-    "workingSet": "Keys {records} / Simulated load delay {delay}",
+    "workingSet": "Keys {records}",
     "capacity": " / Cache cap {count}",
     "volume": "Completed operations {completed}",
     "speed": "{rate} operations/s",
@@ -77,7 +77,9 @@
     "total": "Total completed operations {count}",
     "summaryNote": "Mean throughput and allocations use each workload’s completed operations.",
     "allocationScope": "Process allocations include UI overhead; dataset preparation is excluded.",
-    "compactCounts": "Cache hits {hits} / actual loads {loads}"
+    "compactCounts": "Cache hits {hits} / actual loads {loads}",
+    "simulatedDelay": "SIMULATED LOAD DELAY {delay} (affects throughput)",
+    "simulatedDelayFor": "SIMULATED LOAD DELAY {delay}: {workloads}"
   },
   "evidence": {
     "cacheHits": "Cache hits",

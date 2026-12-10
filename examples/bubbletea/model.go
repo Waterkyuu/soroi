@@ -361,21 +361,26 @@ func (m model) configurationLine() string {
 	return m.text("perf.configuration", intl.Values{"workers": config.workers, "limit": limit})
 }
 
-// workloadLine reports the addressed key count and simulated source cost rather than implying all records are scanned.
+// workloadLine reports the addressed key count and cache limit without displaying an unused delay setting.
 func (m model) workloadLine(index int) string {
 	config := m.engine.config
-	delay := time.Duration(0)
-	if index == phaseSharing || index == phaseBatch {
-		delay = config.delay
-	}
 	line := m.text(
 		"perf.workingSet",
-		intl.Values{"records": m.countText(float64(config.workingSet(index))), "delay": delay.String()},
+		intl.Values{"records": m.countText(float64(config.workingSet(index)))},
 	)
 	if index == phaseChurn || index == phaseBatch {
 		line += m.text("perf.capacity", intl.Values{"count": m.countText(float64(config.capacity))})
 	}
 	return line
+}
+
+// simulatedDelayLine emphasizes an applied source wait because it contributes to observed throughput.
+func (m model) simulatedDelayLine(index int) string {
+	if m.engine.config.delay <= 0 || (index != phaseSharing && index != phaseBatch) {
+		return ""
+	}
+	text := m.text("perf.simulatedDelay", intl.Values{"delay": m.engine.config.delay.String()})
+	return "\x1b[1m" + paint("red", text) + "\x1b[22m"
 }
 
 // rateValue shows interval throughput during a run and the workload's measured mean after it finishes.
@@ -464,7 +469,7 @@ func (m model) overviewLines(status string) []string {
 		),
 		paint("white", title),
 		paint("dim", m.phaseText(index, "description")),
-		"",
+		m.simulatedDelayLine(index),
 	}
 	metrics := metricTable(
 		[3]string{m.text("perf.rateLabel"), "B/op", "allocs/op"},
@@ -541,9 +546,29 @@ func metricTable(headers, values, evidenceHeaders, evidenceValues [3]string) []s
 
 // detailLines reports performance and cache evidence for each workload separately.
 func (m model) detailLines(status string) []string {
+	delayNotice := ""
+	if m.engine.config.delay > 0 {
+		for i, scenario := range phases {
+			if i != phaseSharing && i != phaseBatch {
+				continue
+			}
+			measured := m.running && m.index == i
+			for _, result := range m.results {
+				measured = measured || result.Name == scenario.name
+			}
+			if measured {
+				text := m.text("perf.simulatedDelayFor", intl.Values{
+					"delay":     m.engine.config.delay.String(),
+					"workloads": m.phaseText(phaseSharing, "title") + " / " + m.phaseText(phaseBatch, "title"),
+				})
+				delayNotice = "\x1b[1m" + paint("red", text) + "\x1b[22m"
+				break
+			}
+		}
+	}
 	lines := []string{
 		paint("cyan", "soroi") + " / " + m.text("detail.title") + "    " + status,
-		m.datasetLine(), m.configurationLine(), "",
+		m.datasetLine(), m.configurationLine(), delayNotice,
 		paint("white", padColumn(m.text("table.scenario"), 22)+padColumn(m.text("table.mean"), 14)+
 			padColumn("B/op", 13)+padColumn("allocs/op", 13)+m.text("table.errors")),
 	}

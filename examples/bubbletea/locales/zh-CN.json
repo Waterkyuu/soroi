@@ -67,7 +67,7 @@
     "duration": "每项 {seconds}s",
     "requests": "每项 {count} 次操作",
     "configuration": "并发 {workers} / {limit}",
-    "workingSet": "访问范围 {records} 条 / 模拟加载延迟 {delay}",
+    "workingSet": "访问范围 {records} 条",
     "capacity": " / 缓存上限 {count} 条",
     "volume": "已完成操作 {completed} 次",
     "speed": "每秒 {rate}次",
@@ -77,7 +77,9 @@
     "total": "合计完成 {count} 次操作",
     "summaryNote": "平均速度和分配按各项已完成操作数计算。",
     "allocationScope": "分配统计包含界面开销，不含数据准备。",
-    "compactCounts": "缓存命中 {hits} 次 / 实际加载 {loads} 次"
+    "compactCounts": "缓存命中 {hits} 次 / 实际加载 {loads} 次",
+    "simulatedDelay": "模拟加载延迟 {delay}（影响吞吐量）",
+    "simulatedDelayFor": "模拟加载延迟 {delay}：{workloads}"
   },
   "evidence": {
     "cacheHits": "缓存命中次数",

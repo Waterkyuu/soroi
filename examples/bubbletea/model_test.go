@@ -403,3 +403,41 @@ func TestGroupedMetricTableKeepsCountersAndControlsVisible(t *testing.T) {
 		}
 	}
 }
+
+// TestSimulatedDelayHeadingMatchesTheWorkload hides unused settings and highlights delay that affects throughput.
+func TestSimulatedDelayHeadingMatchesTheWorkload(t *testing.T) {
+	for _, delay := range []time.Duration{0, 2 * time.Millisecond} {
+		config := defaultSettings()
+		config.delay = delay
+		m := testModel(t, context.Background(), newEngine(config), false)
+		for index := range phases {
+			m.selected = index
+			view := m.View().Content
+			wantDelay := delay > 0 && (index == phaseSharing || index == phaseBatch)
+			if strings.Contains(view, "模拟加载延迟") != wantDelay {
+				t.Fatalf("workload %s showed the wrong delay setting for %s", phases[index].name, delay)
+			}
+			if wantDelay && !strings.Contains(view, "\x1b[1m\x1b[38;2;230;126;126m模拟加载延迟 2ms") {
+				t.Fatal("the nonzero delay heading was not bold and red")
+			}
+		}
+	}
+}
+
+// TestResultsIdentifyDelayedWorkloads distinguishes the source wait from soroi processing in the final table.
+func TestResultsIdentifyDelayedWorkloads(t *testing.T) {
+	m := testModel(t, context.Background(), newEngine(defaultSettings()), false)
+	m.details = true
+	m.results = []phaseResult{{Name: phases[phaseWarm].name, Completed: 100}}
+	if strings.Contains(m.View().Content, "模拟加载延迟") {
+		t.Fatal("an unused delay appeared for cached reads")
+	}
+	m.results = append(m.results, phaseResult{Name: phases[phaseSharing].name, Completed: 100})
+	if !strings.Contains(m.View().Content, "模拟加载延迟 2ms") {
+		t.Fatal("results concealed a measured workload's source delay")
+	}
+	m.engine.config.delay = 0
+	if strings.Contains(m.View().Content, "模拟加载延迟") {
+		t.Fatal("disabled delay remained in the results")
+	}
+}
