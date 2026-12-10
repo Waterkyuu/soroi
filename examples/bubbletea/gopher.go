@@ -1,12 +1,7 @@
 package main
 
 import (
-	"bytes"
-	"embed"
 	"fmt"
-	"image"
-	"image/color"
-	"image/png"
 	"math"
 	"strings"
 
@@ -72,67 +67,71 @@ func sparkline(history []float64, width int, maximum float64) string {
 	return output.String()
 }
 
-// gopherAsset retains the supplied square PNG without redrawing or modifying its pixels.
-//
-//go:embed gopher.png
-var gopherAsset embed.FS
-
-// gopher scales the original square canvas to half-block cells before workload measurements start.
-func gopher() ([]string, error) {
-	data, err := gopherAsset.ReadFile("gopher.png")
-	if err != nil {
-		return nil, fmt.Errorf("open mascot: %w", err)
+// gopher draws a hand-authored terminal sprite with flat colors and deliberate, unblended edges.
+func gopher() []string {
+	pixels := [...]string{
+		"....................................",
+		"....................................",
+		".....oooo............oooo...........",
+		".....occcco..........occcco.........",
+		"....occoocco........occoocco........",
+		"....ocooooco........ocooooco........",
+		"....ocooooco........ocooooco........",
+		"....occooocccccccccccocoocco........",
+		".....oocccccccccccccccccocco........",
+		"....occccccccccccccccccccco.........",
+		"...occccccccccccccccccccccco........",
+		"..ocoooccccccccccccccccccoooo.......",
+		"..occooooowoccccccccowoooooco.......",
+		".occcowwwooooccccccoooowwwocco......",
+		".occcowwwowwoccccccowwowwwocco......",
+		".occcowwoooowccccccwoooowwocco......",
+		".occccowwoooocccccccoooowwocco......",
+		".occcccowwwwocoooocccowwwwocco......",
+		".ocwwcccoooocoooooocccoooowwco......",
+		"..ocwwccccccccoooocccccccwwcorro....",
+		"..owwccccccccccccccoccccccwworrrro..",
+		"...ocwcccccccoocccoccccccwcorrrrrro.",
+		"....occccccccccoooocccccccorrrrrrrro",
+		"...oroorrrrrocooocccccorrroorrrrrro.",
+		"..orrorrrrrocoyyyoccccorrrorrrrro...",
+		"..oroccccccccoyyyoccccccccorrrro....",
+		".orroccowwwoccoooccccowwwoodddo.....",
+		".orrocowowwwoccoooooowwowooddro.....",
+		".orroocccowwooccccccowowocodro......",
+		".orrrooccoooccccccccccoccorrro......",
+		".orrrooocccccccccooooccocorro.......",
+		"..orrrocccccccooooccccccorro........",
+		"...orrroooooooccooooooooro..........",
+		"......oowwwwwwocccccowwwwwwoo.......",
+		".....owwowwowwo.....owwowwowwo......",
+		"......oooooooo.......oooooooo.......",
 	}
-	logo, err := png.Decode(bytes.NewReader(data))
-	if err != nil {
-		return nil, fmt.Errorf("decode mascot: %w", err)
-	}
-	var pixels [36][36]color.RGBA
-	bounds := logo.Bounds()
-	for y := range pixels {
-		for x := range pixels[y] {
-			region := image.Rect(bounds.Min.X+x*bounds.Dx()/36, bounds.Min.Y+y*bounds.Dy()/36,
-				bounds.Min.X+(x+1)*bounds.Dx()/36, bounds.Min.Y+(y+1)*bounds.Dy()/36)
-			pixels[y][x] = logoPixel(logo, region)
-		}
+	palette := map[byte]string{
+		'o': "0;50;68",
+		'c': "39;195;213",
+		'w': "255;236;208",
+		'r': "249;28;56",
+		'd': "197;16;46",
+		'y': "255;190;41",
 	}
 	lines := make([]string, 0, len(pixels)/2)
 	for y := 0; y+1 < len(pixels); y += 2 {
 		var line strings.Builder
-		for x, upper := range pixels[y] {
-			lower := pixels[y+1][x]
+		for x := range len(pixels[y]) {
+			upper, lower := pixels[y][x], pixels[y+1][x]
 			switch {
-			case upper.A == 0 && lower.A == 0:
+			case upper == '.' && lower == '.':
 				line.WriteByte(' ')
-			case upper.A == 0:
-				fmt.Fprintf(&line, "\x1b[38;2;%d;%d;%dm▄\x1b[0m", lower.R, lower.G, lower.B)
-			case lower.A == 0:
-				fmt.Fprintf(&line, "\x1b[38;2;%d;%d;%dm▀\x1b[0m", upper.R, upper.G, upper.B)
+			case upper == '.':
+				fmt.Fprintf(&line, "\x1b[38;2;%sm▄\x1b[0m", palette[lower])
+			case lower == '.':
+				fmt.Fprintf(&line, "\x1b[38;2;%sm▀\x1b[0m", palette[upper])
 			default:
-				fmt.Fprintf(&line, "\x1b[38;2;%d;%d;%dm\x1b[48;2;%d;%d;%dm▀\x1b[0m",
-					upper.R, upper.G, upper.B, lower.R, lower.G, lower.B)
+				fmt.Fprintf(&line, "\x1b[38;2;%sm\x1b[48;2;%sm▀\x1b[0m", palette[upper], palette[lower])
 			}
 		}
 		lines = append(lines, line.String())
 	}
-	return lines, nil
-}
-
-// logoPixel averages premultiplied source pixels and blends antialiased edges onto the console's dark background.
-func logoPixel(logo image.Image, region image.Rectangle) color.RGBA {
-	var red, green, blue, alpha, count uint64
-	for y := region.Min.Y; y < region.Max.Y; y++ {
-		for x := region.Min.X; x < region.Max.X; x++ {
-			count++
-			r, g, b, a := logo.At(x, y).RGBA()
-			red, green, blue, alpha = red+uint64(r), green+uint64(g), blue+uint64(b), alpha+uint64(a)
-		}
-	}
-	// Sub-byte average coverage is invisible at terminal resolution and must not paint the margin.
-	if count == 0 || alpha/count < 257 {
-		return color.RGBA{}
-	}
-	background := (65535*count - alpha) * 23 / 255
-	return color.RGBA{R: uint8(min((red+background)/count/257, 255)),
-		G: uint8(min((green+background)/count/257, 255)), B: uint8(min((blue+background)/count/257, 255)), A: 255}
+	return lines
 }

@@ -55,7 +55,7 @@ type model struct {
 	height int
 	// monochrome hides the colored logo when the terminal explicitly disables color.
 	monochrome bool
-	// mascot owns the original logo rendered once before measured traffic starts.
+	// mascot holds a hand-authored terminal sprite prepared before measured traffic.
 	mascot []string
 	// details replaces the guided overview with the complete measurement table on demand.
 	details bool
@@ -85,12 +85,8 @@ func newModel(ctx context.Context, engine *engine, auto bool) (model, error) {
 	if err != nil {
 		return model{}, err
 	}
-	mascot, err := gopher()
-	if err != nil {
-		return model{}, err
-	}
 	return model{
-		mascot:  mascot,
+		mascot:  gopher(),
 		catalog: catalog,
 		locale:  catalog.Locale("zh-CN"),
 		ctx:     ctx,
