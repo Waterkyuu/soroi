@@ -47,8 +47,11 @@ The final screen remains visible for two seconds before exit. JSON contains all
 phase results and runtime/configuration details; deliberate failure and overload
 outcomes are reported separately from successful operations.
 
-Display copy uses go-intl v0.2.0 with embedded YAML catalogs in
-`locales/en.yml` and `locales/zh-CN.yml`. Language switches update the current
+Display copy uses go-intl v0.2.0 with embedded JSON catalogs in
+`locales/en.json` and `locales/zh-CN.json`. Related messages are grouped under
+`app`, `status`, `overview`, `metric`, `keys`, `compact`, `detail`, `table`, and
+`phase`; each scenario groups its `title`, `activity`, and `watch` text.
+Language switches update the current
 view without restarting the workload; JSON report labels remain stable in English.
 
 ## Scenarios

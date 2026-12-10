@@ -51,9 +51,10 @@ and English, including scenario names, guidance, measurements, and controls.
 Switching language preserves the active workload, measurements, and charts.
 
 The example uses `github.com/waterkyuu/go-intl` v0.2.0. Translations are embedded
-from `examples/bubbletea/locales/en.yml` and `zh-CN.yml`, loaded with
+from `examples/bubbletea/locales/en.json` and `zh-CN.json`, loaded with
 `intl.LoadFS`, and compiled once per dashboard with `intl.New`. English is the
-fallback language. Both YAML catalogs must define the same keys; named message
+fallback language. Each nested scenario object groups its `title`, `activity`,
+and `watch` text. Both JSON catalogs must define the same keys; named message
 arguments are formatted through the selected `intl.Locale`. JSON reports retain
 their stable English scenario names regardless of the display language.
 

@@ -29,7 +29,7 @@ go run .
 
 界面默认使用简体中文，按 `l` 在中英文之间切换。阶段名称、说明、指标和操作提示会一起切换，当前压测、测量数据和曲线保持不变。
 
-示例使用 `github.com/waterkyuu/go-intl` v0.2.0。翻译文件为 `examples/bubbletea/locales/en.yml` 和 `zh-CN.yml`，嵌入可执行文件后通过 `intl.LoadFS` 加载，并在每个界面创建时用 `intl.New` 编译一次。英文是回退语言。两个 YAML 文件必须具有相同的词条键；命名参数通过所选的 `intl.Locale` 格式化。JSON 报告中的场景名称始终保留稳定的英文标识。
+示例使用 `github.com/waterkyuu/go-intl` v0.2.0。翻译文件为 `examples/bubbletea/locales/en.json` 和 `zh-CN.json`，嵌入可执行文件后通过 `intl.LoadFS` 加载，并在每个界面创建时用 `intl.New` 编译一次。英文是回退语言。每个嵌套的场景对象集中保存 `title`（名称）、`activity`（正在做什么）和 `watch`（重点看什么）。两个 JSON 文件必须具有相同的词条键；命名参数通过所选的 `intl.Locale` 格式化。JSON 报告中的场景名称始终保留稳定的英文标识。
 
 ### 保存自动运行结果
 
