@@ -12,7 +12,7 @@ import (
 
 // TestDashboardFitsTerminal verifies wide, compact, and small-terminal rendering boundaries.
 func TestDashboardFitsTerminal(t *testing.T) {
-	for _, size := range [][2]int{{128, 44}, {96, 36}, {60, 20}, {30, 8}} {
+	for _, size := range [][2]int{{128, 44}, {116, 27}, {116, 24}, {96, 36}, {60, 20}, {30, 8}} {
 		m := testModel(t, context.Background(), newEngine(defaultSettings()), false)
 		m.width, m.height = size[0], size[1]
 		lines := strings.Split(m.View().Content, "\n")
@@ -375,6 +375,31 @@ func TestWorkloadEvidenceUsesEachStepsCounters(t *testing.T) {
 		m.selected = next
 		if m.focusedResult().SourceCalls != 12345 {
 			t.Fatal("navigation mixed counters from different steps")
+		}
+	}
+}
+
+// TestGroupedMetricTableKeepsCountersAndControlsVisible preserves all metrics while adding row and column boundaries.
+func TestGroupedMetricTableKeepsCountersAndControlsVisible(t *testing.T) {
+	m := testModel(t, context.Background(), newEngine(defaultSettings()), false)
+	m.width, m.height = 116, 27
+	m.selected = phaseMixed
+	m.current = phaseResult{Name: "Mixed writes", Completed: 25_665_501, Seconds: 6,
+		AllocatedBytes: 100_000_000, Allocations: 2_000_000,
+		SourceCalls: 1_283_100, Writes: 2_566_600, Stats: soroi.Stats{CacheHits: 20_514_800}}
+	view := m.View().Content
+	for _, want := range []string{"┌", "┬", "├", "┼", "└", "┴", "│", "吞吐量（次/秒）", "B/op", "allocs/op",
+		"缓存命中次数", "修改缓存次数", "实际加载次数", "2051.48万", "256.66万", "128.31万",
+		"25,665,501", "本项累计分配", "a: 运行全部", "q: 退出"} {
+		if !strings.Contains(view, want) {
+			t.Fatalf("grouped table omitted %q", want)
+		}
+	}
+	m.height = 24
+	view = m.View().Content
+	for _, want := range []string{"┌", "┼", "└", "缓存命中次数", "修改缓存次数", "实际加载次数", "25,665,501", "q: 退出"} {
+		if !strings.Contains(view, want) {
+			t.Fatalf("short view omitted %q", want)
 		}
 	}
 }

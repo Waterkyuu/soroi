@@ -465,10 +465,17 @@ func (m model) overviewLines(status string) []string {
 		paint("white", title),
 		paint("dim", m.phaseText(index, "description")),
 		"",
-		paint("dim", padColumn(m.text("perf.rateLabel"), 24)+padColumn("B/op", 24)+"allocs/op"),
-		paint("green", padColumn(m.rateValue(r), 24)+padColumn(allocated, 24)+allocations),
-		paint("dim", padColumn(leftLabel, 24)+padColumn(rightLabel, 24)+m.text("evidence.loads")),
-		paint("green", padColumn(leftValue, 24)+padColumn(rightValue, 24)+actualLoads),
+	}
+	metrics := metricTable(
+		[3]string{m.text("perf.rateLabel"), "B/op", "allocs/op"},
+		[3]string{m.rateValue(r), allocated, allocations},
+		[3]string{leftLabel, rightLabel, m.text("evidence.loads")},
+		[3]string{leftValue, rightValue, actualLoads},
+	)
+	lines = append(lines, metrics...)
+	errorRow := len(lines) + 2
+	lines = append(
+		lines,
 		m.text("perf.volume", intl.Values{"completed": m.locale.Number(float64(r.Completed))}),
 		m.text(
 			"perf.resources",
@@ -479,14 +486,23 @@ func (m model) overviewLines(status string) []string {
 		),
 		paint("dim", m.text("perf.errors", intl.Values{"errors": r.Errors + r.Rejected, "corrupt": r.Corrupt})),
 		paint("dim", m.text("metric.throughput")),
-		paint("cyan", sparkline(m.rates, 48, 0)) + "  " + m.throughputText(),
+		paint("cyan", sparkline(m.rates, 48, 0))+"  "+m.throughputText(),
 		"",
 		paint("dim", m.text("metric.progress")),
-		paint("green", progressBar(m.progress(), 48)) + fmt.Sprintf("  %.0f%%", 100*m.progress()),
+		paint("green", progressBar(m.progress(), 48))+fmt.Sprintf("  %.0f%%", 100*m.progress()),
 		"",
 		m.text("keys.run"),
 		paint("dim", m.text("keys.overview")),
 		paint("dim", m.text("perf.allocationScope")),
+	)
+	if m.err != nil {
+		lines[errorRow] = paint("red", m.err.Error())
+	}
+	// Remove optional spacing before clipping so shorter windows retain the table and every measurement.
+	for i := len(lines) - 1; i >= 0 && len(lines) > m.height; i-- {
+		if lines[i] == "" {
+			lines = append(lines[:i], lines[i+1:]...)
+		}
 	}
 	if m.width >= 116 {
 		for i, right := range gopher(m.monochrome) {
@@ -496,10 +512,31 @@ func (m model) overviewLines(status string) []string {
 			}
 		}
 	}
-	if m.err != nil {
-		lines[14] = paint("red", m.err.Error())
-	}
 	return lines
+}
+
+// metricTable separates performance and workload evidence into two groups of three 20-column cells.
+func metricTable(headers, values, evidenceHeaders, evidenceValues [3]string) []string {
+	segment := strings.Repeat("─", 22)
+	border := func(left, middle, right string) string {
+		return paint("dim", left+segment+middle+segment+middle+segment+right)
+	}
+	row := func(cells [3]string, shade string) string {
+		line := paint("dim", "│")
+		for _, cell := range cells {
+			line += " " + paint(shade, padColumn(cell, 20)) + " " + paint("dim", "│")
+		}
+		return line
+	}
+	return []string{
+		border("┌", "┬", "┐"),
+		row(headers, "white"),
+		row(values, "green"),
+		border("├", "┼", "┤"),
+		row(evidenceHeaders, "white"),
+		row(evidenceValues, "green"),
+		border("└", "┴", "┘"),
+	}
 }
 
 // detailLines reports performance and cache evidence for each workload separately.

@@ -29,6 +29,10 @@ from source size: repeatedly querying one record can finish many operations
 without visiting the entire dataset. Each workload also displays its working
 set, simulated source delay, and applicable cache capacity.
 
+A bordered three-column table separates throughput and allocation measurements
+from the current workload’s counters. Shorter windows reduce blank spacing and
+retain the same table and measurements.
+
 The main view needs 116 columns by 24 rows to include the Go gopher. The result
 table needs 76 columns by 24 rows. Smaller windows show compact measurements.
 
