@@ -161,13 +161,13 @@ export const chapters: Chapter[] = [
 		},
 	},
 	{
-		id: "bubbletea",
-		zh: "Bubble Tea 示例",
-		en: "Bubble Tea example",
+		id: "performance-console",
+		zh: "性能压测终端",
+		en: "Performance console",
 		description: {
-			en: "Run the soroi Bubble Tea stress console over a million-record dataset. Visualize cache hits, shared loads, latency, eviction, failures, batching, and execution queues.",
+			en: "Run soroi stress workloads over a million-record dataset. Compare throughput, allocations, cache hits, and actual loads for cache reads, shared loads, batching, and mixed traffic.",
 			"zh-CN":
-				"使用百万条记录运行 soroi Bubble Tea 压测控制台，可视化缓存命中、共享加载、延迟、淘汰、失败、批处理和执行队列。",
+				"使用百万条记录运行 soroi 性能压测终端，按缓存读取、请求合并、批量读取和混合读写比较吞吐量、内存分配、缓存命中及实际加载次数。",
 		},
 	},
 	{
@@ -245,7 +245,7 @@ export function prepareMarkdown(
 			`](https://github.com/Waterkyuu/soroi/blob/${branch}/$1)`,
 		)
 		.replace(
-			/\]\(\.\.\/(examples\/[^)]*\/)\)/g,
+			/\]\(\.\.\/((?:examples|benchmarks)\/[^)]*\/)\)/g,
 			`](https://github.com/Waterkyuu/soroi/tree/${branch}/$1)`,
 		);
 	return header.join("\n") + body;
