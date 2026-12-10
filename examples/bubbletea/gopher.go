@@ -67,48 +67,60 @@ func sparkline(history []float64, width int, maximum float64) string {
 	return output.String()
 }
 
-// gopher draws a hand-authored terminal sprite with flat colors and deliberate, unblended edges.
+// gopher draws the reference mascot as a detailed, hand-authored grid of terminal quadrants.
 func gopher() []string {
 	pixels := [...]string{
-		"....................................",
-		"....................................",
-		".....oooo............oooo...........",
-		".....occcco..........occcco.........",
-		"....occoocco........occoocco........",
-		"....ocooooco........ocooooco........",
-		"....ocooooco........ocooooco........",
-		"....occooocccccccccccocoocco........",
-		".....oocccccccccccccccccocco........",
-		"....occccccccccccccccccccco.........",
-		"...occccccccccccccccccccccco........",
-		"..ocoooccccccccccccccccccoooo.......",
-		"..occooooowoccccccccowoooooco.......",
-		".occcowwwooooccccccoooowwwocco......",
-		".occcowwwowwoccccccowwowwwocco......",
-		".occcowwoooowccccccwoooowwocco......",
-		".occccowwoooocccccccoooowwocco......",
-		".occcccowwwwocoooocccowwwwocco......",
-		".ocwwcccoooocoooooocccoooowwco......",
-		"..ocwwccccccccoooocccccccwwcorro....",
-		"..owwccccccccccccccoccccccwworrrro..",
-		"...ocwcccccccoocccoccccccwcorrrrrro.",
-		"....occccccccccoooocccccccorrrrrrrro",
-		"...oroorrrrrocooocccccorrroorrrrrro.",
-		"..orrorrrrrocoyyyoccccorrrorrrrro...",
-		"..oroccccccccoyyyoccccccccorrrro....",
-		".orroccowwwoccoooccccowwwoodddo.....",
-		".orrocowowwwoccoooooowwowooddro.....",
-		".orroocccowwooccccccowowocodro......",
-		".orrrooccoooccccccccccoccorrro......",
-		".orrrooocccccccccooooccocorro.......",
-		"..orrrocccccccooooccccccorro........",
-		"...orrroooooooccooooooooro..........",
-		"......oowwwwwwocccccowwwwwwoo.......",
-		".....owwowwowwo.....owwowwowwo......",
-		"......oooooooo.......oooooooo.......",
+		"................................................................................................",
+		"................................................................................................",
+		"..........ooooooooooo............................ooooooooooo....................................",
+		".......ooooocccccccooooo......................ooooocccccccooooo.................................",
+		".....oooocccccccccccccoooo...................ooocccccccccccccoooo...............................",
+		"....oooccccccoooooccccccooo................oooccccccoooooccccccooo..............................",
+		"....oocccccooooooooocccccoo................oocccccooooooooocccccoo..............................",
+		"...oooccccoooooooooooccccooooooooooooooooooooccccoooooooooooccccooo.............................",
+		"...oooccccoooooooooooooooocccccccccccccccccoooooooooooooooooccccooo.............................",
+		"...oooccccoooooooooooccccccccccccccccccccccccccccoooooooooooccccooo.............................",
+		"....oooccccoooooooccccccccccccccccccccccccccccccccccooooooocccccoo..............................",
+		".....ooocccooooccccccccccccccccccccccccccccccccccccccccoooccccooo...............................",
+		"......oooooooccccccccccccccccccccccccccccccccccccccccccccooocooo................................",
+		"........ooocccccccccccccccccccccccccccccccccccccccccccccccoooo..................................",
+		".......ooccccccooooccccccccccccccccccccccccccccccccoooocccccooo.................................",
+		".....ooocccccccowwwooooooooccccccccccccccccooooooowwwwoccccccooo................................",
+		".....oocccccccoowwwwwwoooooooooccccccccooooowooowwwwwwooccccccooo...............................",
+		"....ooccccccccowwwwwwwooowwooocccccccccoooowwooowwwwwwoocccccccoo...............................",
+		"...oooccccccccowwwwwwwooooooooccccccccccoooooooowwwwwwoccccccccooo..............................",
+		"...ooccccccccccowwwwwwwooooooccooooooocccoooooowwwwwwoocccccccccoo..............................",
+		"...oocccwwwwwwccoowwwwwwwoocccccooooocccccoowwwwwwwoocccwwwwwcccoo..............................",
+		"...oocccccccccwwcccooooocccccccccccccccccccccooooocccwwcccccccccoo..............................",
+		"...ooccccwwwwwwwcccccccccccccccccccccccccoocccccccccccwwwwwwccccoo..............................",
+		"....oocccccccccccccccccccccccccooooooooocccccccccccccccccccccccooo......ooooooooooo.............",
+		".....oooccccccccccccccccccccccccccccccccccccccccccccccccccccccooo....oooorrrrrrrrroooooo........",
+		"......ooooccccccccccccccccccccccccccccccccccccccccccccccccccooo....ooorrrrrrrrrrrrrrrrroooo.....",
+		"........oooooocccccccccccccccccccccccccccccccccccccccccccoooo....ooorrrrrrrrrrrrrrrrrrroooooo...",
+		"............ooorrrroooooccccccccooooocccccccccoooooooooooo....oooorrrrrrrrrrrrrrrrroooooo...o...",
+		"..........oorrrrrrrrrrrrroooooooyyyyyoocooooorrrrrrrrrrrroooooorrrrrrrrrrrrrrrrrrooo............",
+		".........oooooooooooorrrrrrrrroyyyyyyyorrrrrrrrrrrooooooooorrrrrrrrrrrrrrrrrrrrrooo.............",
+		"........oddoooooccooooooooooooooyyyyyoooooooooooooooooooorrrrrrrrrrrrrrrrrrrrrrooo..............",
+		".......oddroooocooooowwwwwoocccccooocccccoowwwwwooooccoooorrrrrrrrrrrrrrrrrrrrdoo...............",
+		"......oddrooocooowwooowwwwwwwooooooooocoooowwwwooowooccooodrrrrrrrrrrrrrrrdddddoo...............",
+		".....oodrrooocoooowwwwwwwooooooccccccccccoooowwwwwwooocooodddddddrrdddddddddddoo................",
+		"....oodrrroooccooooooooooooccccccccccoooocccccooooocoocoooordddddddddddddddrrroo................",
+		"....oodrrrooooccccooooocccccccccccoooccooooccccccccooccoooorrrrrrrrrrrrrrrrrrooo................",
+		"...oodrrrrroooocccccccccccccccoooooocccccccoooooooooccoocoorrrrrrrrrrrrrrrrrroo.................",
+		"...oodrrrrrooccoocccccccooooocccccccooooccccccccccccooocoorrrrrrrrrrrrrrrrrroo..................",
+		"...oodrrrrrrooccccooooocccccccccccccccccooooooooooooccccoorrrrrrrrrrrrrrrrooo...................",
+		"....oodrrrrrrooccccccccccccccccccccccccccccccccccccccccoorrrrrrrrrrrrrooooo.....................",
+		".....ooooddoooooooccccccccccccccccccccccccccccccccccoooorrrrrrooooooooo.........................",
+		"...........ooooooooooooocccccccccccccccccccccccooooooooooooooooo................................",
+		".........ooowowwwowwwwwoooooooooooooooooooooooowwwwwowwwwowoo...................................",
+		"........ooowowwwowwwwwwwwoo................oowwwwwwwwwowwwowoo..................................",
+		".........ooooooooooooooooo..................ooooooooooooooooo...................................",
+		"................................................................................................",
+		"................................................................................................",
+		"................................................................................................",
 	}
 	palette := map[byte]string{
-		'o': "0;50;68",
+		'o': "0;42;60",
 		'c': "39;195;213",
 		'w': "255;236;208",
 		'r': "249;28;56",
@@ -118,20 +130,53 @@ func gopher() []string {
 	lines := make([]string, 0, len(pixels)/2)
 	for y := 0; y+1 < len(pixels); y += 2 {
 		var line strings.Builder
-		for x := range len(pixels[y]) {
-			upper, lower := pixels[y][x], pixels[y+1][x]
-			switch {
-			case upper == '.' && lower == '.':
-				line.WriteByte(' ')
-			case upper == '.':
-				fmt.Fprintf(&line, "\x1b[38;2;%sm▄\x1b[0m", palette[lower])
-			case lower == '.':
-				fmt.Fprintf(&line, "\x1b[38;2;%sm▀\x1b[0m", palette[upper])
-			default:
-				fmt.Fprintf(&line, "\x1b[38;2;%sm\x1b[48;2;%sm▀\x1b[0m", palette[upper], palette[lower])
-			}
+		for x := 0; x+1 < len(pixels[y]); x += 2 {
+			line.WriteString(
+				gopherCell([4]byte{pixels[y][x], pixels[y][x+1], pixels[y+1][x], pixels[y+1][x+1]}, palette),
+			)
 		}
 		lines = append(lines, line.String())
 	}
 	return lines
+}
+
+// gopherCell preserves four contour samples with one quadrant glyph and the two most frequent flat colors.
+func gopherCell(samples [4]byte, palette map[byte]string) string {
+	counts := make(map[byte]int, 4)
+	for _, shade := range samples {
+		counts[shade]++
+	}
+	foreground := byte('.')
+	for _, shade := range samples {
+		if shade != '.' && (foreground == '.' || counts[shade] > counts[foreground]) {
+			foreground = shade
+		}
+	}
+	if foreground == '.' {
+		return " "
+	}
+	// Solid cells use the background so font metrics cannot leave seams between blocks.
+	if counts[foreground] == len(samples) {
+		return fmt.Sprintf("\x1b[48;2;%sm \x1b[0m", palette[foreground])
+	}
+	background := byte('.')
+	if counts['.'] == 0 {
+		for _, shade := range samples {
+			if shade != foreground && counts[shade] > counts[background] {
+				background = shade
+			}
+		}
+	}
+	mask := 0
+	for index, shade := range samples {
+		if shade == foreground {
+			mask |= 1 << index
+		}
+	}
+	quadrants := []rune(" ▘▝▀▖▌▞▛▗▚▐▜▄▙▟█")
+	cell := fmt.Sprintf("\x1b[38;2;%sm", palette[foreground])
+	if background != '.' {
+		cell += fmt.Sprintf("\x1b[48;2;%sm", palette[background])
+	}
+	return cell + string(quadrants[mask]) + "\x1b[0m"
 }

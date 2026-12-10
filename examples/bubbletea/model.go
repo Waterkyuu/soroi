@@ -509,9 +509,9 @@ func (m model) overviewLines(status string) []string {
 			lines = append(lines[:i], lines[i+1:]...)
 		}
 	}
-	if m.width >= 116 && !m.monochrome {
+	if m.width >= 128 && m.height >= 27 && !m.monochrome {
 		for i, right := range m.mascot {
-			row := i + 4
+			row := i + 3
 			if row < len(lines) {
 				lines[row] += strings.Repeat(" ", max(2, 80-displayWidth(lines[row]))) + right
 			}

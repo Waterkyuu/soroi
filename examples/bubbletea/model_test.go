@@ -12,7 +12,7 @@ import (
 
 // TestDashboardFitsTerminal verifies wide, compact, and small-terminal rendering boundaries.
 func TestDashboardFitsTerminal(t *testing.T) {
-	for _, size := range [][2]int{{128, 44}, {116, 27}, {116, 24}, {96, 36}, {60, 20}, {30, 8}} {
+	for _, size := range [][2]int{{128, 44}, {128, 27}, {128, 26}, {127, 36}, {116, 27}, {116, 24}, {96, 36}, {60, 20}, {30, 8}} {
 		m := testModel(t, context.Background(), newEngine(defaultSettings()), false)
 		m.width, m.height = size[0], size[1]
 		lines := strings.Split(m.View().Content, "\n")
