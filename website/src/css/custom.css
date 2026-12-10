@@ -454,19 +454,15 @@ html:not([data-has-sidebar]) .sl-container {
 	text-underline-offset: 4px;
 }
 .home-cta {
-	--cta-dot-color: var(--color-hairline-strong);
+	position: relative;
+	isolation: isolate;
+	overflow: hidden;
 	padding: 80px 24px;
 	margin-top: 96px;
 	border: 1px solid var(--color-hairline);
 	border-radius: 16px;
 	background-color: var(--color-canvas-soft);
-	background-image: radial-gradient(var(--cta-dot-color) 1px, transparent 1px);
-	background-size: 16px 16px;
 	text-align: center;
-}
-.home-cta:hover,
-.home-cta:focus-within {
-	--cta-dot-color: var(--color-text-link);
 }
 .home-cta p {
 	font-size: 1rem;

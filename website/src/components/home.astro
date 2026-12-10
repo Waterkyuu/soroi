@@ -1,6 +1,7 @@
 ---
 import { Code } from "@astrojs/starlight/components";
 import { chapters } from "../../scripts/prepare-docs.mts";
+import DotField from "./dot-field.astro";
 
 const queryCode = `client := soroi.NewClient(soroi.Options{StaleTime: time.Minute})
 defer client.Close()
@@ -149,6 +150,7 @@ const features = [
 	</section>
 
 	<section class="home-cta" aria-labelledby="cta-title">
+		<DotField />
 		<h2 id="cta-title">{chinese ? "从你的第一个查询开始。" : "Your next query starts here."}</h2>
 		<p>{chinese ? "几行 Go 代码，把数据查询交给 soroi。" : "A few lines of Go. A better home for your data queries."}</p>
 		<a class="home-button" href={docs}>{chinese ? "开始使用 soroi" : "Get started with soroi"}</a>
