@@ -113,12 +113,19 @@ animated backgrounds, or gradients to ordinary UI cards.
    Use decorative macOS-style traffic lights: 12px red (`#ff5f57`), yellow
    (`#ffbd2e`), and green (`#28c840`) circles with 8px gaps. They are window
    decoration, not functional buttons or additional brand interaction colors.
-4. **Capabilities:** three outlined cards explain shared typed data, freshness
+4. **Benchmarks:** use “High throughput” as the section title and go-intl's
+   thin-rule table treatment. Show six rows: Get, Set, and Mixed at one key and
+   1,024 keys, all with eight workers and the default policy. Keep only throughput
+   and allocation count columns. Put hardware and concurrency in the caption.
+   Do not show preview labels, methodology paragraphs, or source links in the UI.
+   Retain the pinned source report, checksum, complete matrix validation, and
+   aggregate-throughput conversion in the implementation and tests.
+5. **Capabilities:** three outlined cards explain shared typed data, freshness
    and background refresh, and invalidation. Each links to its maintained guide.
-5. **Documentation:** six outlined guide cards reuse chapter titles and summaries
+6. **Documentation:** six outlined guide cards reuse chapter titles and summaries
    from the existing metadata. Each complete card is a link with a blue reading
    label. Do not maintain a second copy of guide descriptions.
-6. **Closing action:** a near-white CTA panel with an organic gray dot field.
+7. **Closing action:** a near-white CTA panel with an organic gray dot field.
    Adapt go-intl's globe technique: repeatable seeded sampling, varying density,
    and round SVG strokes in two sizes. Keep the background rectangular; the
    reference informs the dot texture rather than adding a globe illustration.

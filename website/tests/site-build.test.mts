@@ -258,3 +258,21 @@ test("the website hides benchmark guides and places HTTP and gRPC last in both s
 		);
 	}
 });
+
+test("both homepages publish a concise throughput table without release labels or report links", async () => {
+	for (const prefix of ["", "zh-CN/"]) {
+		const html = await readFile(path.join(build, prefix, "index.html"), "utf8");
+		assert.ok(html.includes('id="benchmarks-title"'));
+		assert.ok(html.includes(prefix ? "高吞吐量" : "High throughput"));
+		assert.ok(html.includes("185.4"));
+		assert.ok(html.includes("278.9"));
+		assert.ok(html.includes("M ops/s"));
+		assert.ok(html.includes("allocs/op"));
+		assert.equal([...html.matchAll(/data-benchmark-case=/g)].length, 6);
+		assert.ok(!html.includes("v0.4.0-alpha.0.3"));
+		assert.ok(!html.includes("b5c96bca83fb04477ed88bc868b66b8ddd575483"));
+		assert.ok(!html.includes("2026-12-09-reusable-value-slot/report.md"));
+		assert.ok(!html.includes(prefix ? "预览版 3" : "Preview 3"));
+		assert.ok(html.includes("Apple M3 Pro"));
+	}
+});

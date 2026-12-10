@@ -1,0 +1,87 @@
+---
+import report from "../../../benchmarks/cache_matrix/results/2026-12-09-reusable-value-slot/report.md?raw";
+import { homepageCacheBenchmarks, millionOpsPerSecond, parseCacheBenchmarks } from "../../scripts/cache-benchmarks.mts";
+
+const { chinese = false } = Astro.props;
+const rows = homepageCacheBenchmarks(parseCacheBenchmarks(report));
+const labels: Record<string, string> = chinese
+	? { Get: "缓存读取", Set: "覆盖写入", Mixed: "读写交替" }
+	: { Get: "Cached reads", Set: "Overwrites", Mixed: "Alternating reads / writes" };
+const maxThroughput = Math.max(...rows.map((row) => millionOpsPerSecond(row.ns)));
+---
+
+<section class="home-benchmarks" aria-labelledby="benchmarks-title">
+	<div class="home-section-heading">
+		<h2 id="benchmarks-title">{chinese ? "高吞吐量" : "High throughput"}</h2>
+	</div>
+	<div class="benchmark-scroll" role="region" aria-label={chinese ? "缓存吞吐测试结果" : "Cache throughput results"} tabindex="0">
+		<table>
+			<caption>Apple M3 Pro · Go 1.27.1 · {chinese ? "8 个 worker · 默认策略" : "8 workers · default policy"}</caption>
+			<colgroup><col class="benchmark-case" /><col class="benchmark-throughput" /><col /></colgroup>
+			<thead><tr><th scope="col">{chinese ? "操作" : "Operation"}</th><th scope="col">{chinese ? "吞吐量" : "Throughput"}<span>M ops/s</span></th><th scope="col">{chinese ? "分配次数" : "Allocs"}<span>allocs/op</span></th></tr></thead>
+			<tbody>
+				{rows.map((row) => (
+					<tr data-benchmark-case={row.name}>
+						<th scope="row"><span>{labels[row.operation]}</span><small>{row.operation} · {row.keys === 1024 ? "1,024" : "1"} {chinese ? "个 key" : (row.keys === 1 ? "key" : "keys")}</small></th>
+						<td><strong>{millionOpsPerSecond(row.ns).toFixed(1)}</strong><span class="benchmark-bar" aria-hidden="true"><span style={`width: ${millionOpsPerSecond(row.ns) / maxThroughput * 100}%`}></span></span></td>
+						<td>{row.allocations}</td>
+					</tr>
+				))}
+			</tbody>
+		</table>
+	</div>
+</section>
+
+<style>
+	.home-benchmarks {
+		padding-top: 96px;
+	}
+	.home-section-heading h2 {
+		font-size: clamp(2rem, 4vw, 3.5rem);
+	}
+	.benchmark-scroll {
+		max-width: 100%;
+		overflow-x: auto;
+		margin-top: 32px;
+	}
+	table {
+		display: table;
+		width: 100%;
+		margin: 0;
+		border-collapse: collapse;
+		table-layout: fixed;
+		font-variant-numeric: tabular-nums;
+		font-size: 1rem;
+	}
+	.benchmark-case { width: 40%; }
+	.benchmark-throughput { width: 35%; }
+	caption {
+		text-align: left;
+		padding: 0 0 20px;
+		color: var(--color-body);
+		font-size: 0.8125rem;
+	}
+	th, td {
+		padding: 20px 24px;
+		border: 0;
+		border-bottom: 1px solid var(--color-hairline);
+		text-align: right;
+		vertical-align: middle;
+	}
+	th:first-child { padding-left: 0; text-align: left; }
+	th:last-child, td:last-child { padding-right: 0; }
+	thead th { font-size: 0.875rem; font-weight: 500; }
+	thead th > span { display: block; margin-top: 4px; font-size: 0.8125rem; font-weight: 400; color: var(--color-body); }
+	tbody th { font-weight: 400; }
+	small { display: block; color: var(--color-body); font: 0.8125rem/1.5 var(--sl-font-mono); margin-top: 4px; }
+	strong { color: var(--color-text-link); font-size: 1.25rem; font-weight: 600; }
+	thead th:nth-child(2), tbody td:nth-child(2) { background: color-mix(in srgb, var(--color-text-link) 4%, transparent); }
+	.benchmark-bar { display: block; width: min(100%, 8rem); margin: 8px 0 0 auto; background: var(--color-surface-strong); }
+	.benchmark-bar > span { display: block; height: 4px; background: var(--color-text-link); border-radius: 2px; }
+	@media (max-width: 600px) {
+		.home-benchmarks { padding-top: 64px; }
+		th, td { padding: 16px 8px; }
+		table { font-size: 0.875rem; }
+		small, thead th > span { font-size: 0.75rem; }
+	}
+</style>

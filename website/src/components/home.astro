@@ -2,6 +2,7 @@
 import { Code } from "@astrojs/starlight/components";
 import { chapters } from "../../scripts/prepare-docs.mts";
 import DotField from "./dot-field.astro";
+import Benchmarks from "./benchmarks.astro";
 
 const queryCode = `client := soroi.NewClient(soroi.Options{StaleTime: time.Minute})
 defer client.Close()
@@ -111,6 +112,8 @@ const features = [
 			<a href={docs + "queries/"}>{chinese ? "查看完整示例" : "Explore the complete example"}</a>
 		</p>
 	</section>
+
+	<Benchmarks chinese={chinese} />
 
 	<section class="home-features" aria-labelledby="features-title">
 		<div class="home-section-heading">
