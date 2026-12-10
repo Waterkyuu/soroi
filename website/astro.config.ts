@@ -1,6 +1,6 @@
 import { defineConfig } from "astro/config";
 import starlight from "@astrojs/starlight";
-import react from "@astrojs/react";
+import { locales } from "./src/locales";
 
 export default defineConfig({
 	site: "https://waterkyuu.github.io",
@@ -9,33 +9,32 @@ export default defineConfig({
 	outDir: "./build",
 	publicDir: "../assets",
 	integrations: [
-		react(),
 		starlight({
 			title: "soroi",
 			description: "One client, many types. Shared cache and background refresh for Go.",
-			logo: { src: "../assets/soroi.png", alt: "soroi" },
-			favicon: "/soroi.png",
+			logo: { src: "../assets/soroi-logo.png", alt: "soroi" },
+			favicon: "/soroi-logo.png",
 			head: [
 				{
 					tag: "meta",
-					attrs: { property: "og:image", content: "https://waterkyuu.github.io/soroi/soroi.png" },
+					attrs: {
+						property: "og:image",
+						content: "https://waterkyuu.github.io/soroi/soroi-logo.png",
+					},
 				},
 				{ tag: "meta", attrs: { property: "og:image:alt", content: "soroi logo" } },
 				{
 					tag: "meta",
 					attrs: {
 						name: "twitter:image",
-						content: "https://waterkyuu.github.io/soroi/soroi.png",
+						content: "https://waterkyuu.github.io/soroi/soroi-logo.png",
 					},
 				},
 				{ tag: "meta", attrs: { name: "twitter:image:alt", content: "soroi logo" } },
-				// The existing square logo fits a summary card without a landscape crop.
+				// The square mascot fits a summary card without a landscape crop.
 				{ tag: "meta", attrs: { name: "twitter:card", content: "summary" } },
 			],
-			locales: {
-				root: { label: "English", lang: "en" },
-				"zh-CN": { label: "简体中文", lang: "zh-CN" },
-			},
+			locales,
 			sidebar: [
 				{ slug: "docs", label: "Getting started", translations: { "zh-CN": "开始使用" } },
 				{
@@ -131,11 +130,11 @@ export default defineConfig({
 			],
 			social: [{ icon: "github", label: "GitHub", href: "https://github.com/Waterkyuu/soroi" }],
 			customCss: ["./src/css/custom.css"],
-			pagefind: false,
-			expressiveCode: { themes: ["github-light", "github-dark"] },
+			expressiveCode: { themes: ["github-dark"], useStarlightDarkModeSwitch: false },
 			components: {
-				Search: "./src/components/search.astro",
-				MarkdownContent: "./src/components/markdown-content.astro",
+				LanguageSelect: "./src/components/language-select.astro",
+				ThemeProvider: "./src/components/theme-provider.astro",
+				ThemeSelect: "./src/components/theme-select.astro",
 				PageTitle: "./src/components/page-title.astro",
 			},
 		}),

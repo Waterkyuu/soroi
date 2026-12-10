@@ -5,9 +5,9 @@
 	"scripts": {
 		"prepare:docs": "node scripts/prepare-docs.mts",
 		"start": "pnpm prepare:docs && astro dev",
-		"build": "pnpm prepare:docs && astro build && go run ./search-index -build build -base-path /soroi",
+		"build": "pnpm prepare:docs && astro build",
 		"serve": "astro preview",
-		"test": "node --test scripts/*.test.mts && go test -race ./search-index",
+		"test": "node --test scripts/*.test.mts",
 		"lint": "oxlint --deny-warnings .",
 		"fmt": "oxfmt .",
 		"fmt:check": "oxfmt --check .",
@@ -15,16 +15,12 @@
 		"test:build": "node --test tests/*.test.mts"
 	},
 	"dependencies": {
-		"@astrojs/react": "7.1.1",
 		"@astrojs/starlight": "0.42.6",
-		"astro": "7.4.2",
-		"react": "19.3.1",
-		"react-dom": "19.3.1"
+		"astro": "7.4.2"
 	},
 	"devDependencies": {
 		"@astrojs/check": "0.9.12",
 		"@types/node": "26.6.5",
-		"@types/react": "19.3.0",
 		"oxfmt": "0.74.0",
 		"oxlint": "1.89.0",
 		"typescript": "6.0.3"

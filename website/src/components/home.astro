@@ -1,73 +1,162 @@
 ---
 import { Code } from "@astrojs/starlight/components";
-const queryCode = `type User struct {
-    Name string
-}
+import { chapters } from "../../scripts/prepare-docs.mts";
+import DotField from "./dot-field.astro";
+import Benchmarks from "./benchmarks.astro";
 
-loadUser := func(context.Context) (User, error) {
-    return User{Name: "Alice"}, nil
-}
-loadUsers := func(context.Context) ([]User, error) {
-    return []User{{Name: "Alice"}}, nil
-}
-
-client := soroi.NewClient(soroi.Options{
-    StaleTime: time.Minute,
-})
+const queryCode = `client := soroi.NewClient(soroi.Options{StaleTime: time.Minute})
 defer client.Close()
 
-profile := soroi.Query(client, "user:42", loadUser)
-users := soroi.Query(client, "users", loadUsers)
-defer profile.Close()
-defer users.Close()`;
+user, err := soroi.Fetch[User](ctx, client, "user:42", loadUser)
+if err != nil {
+    return err
+}
+orders, err := soroi.Fetch[[]Order](
+    ctx, client, "orders:42", loadOrders,
+)
+if err != nil {
+    return err
+}
+
+// Fresh cache: loadUser is not called again.
+cached, err := soroi.Fetch[User](ctx, client, "user:42", loadUser)
+if err != nil {
+    return err
+}`;
 
 const { chinese = false } = Astro.props;
 const base = import.meta.env.BASE_URL;
 const docs = `${base}${chinese ? "zh-CN/" : ""}docs/`;
-const logo = `${base}soroi.png`;
+const guides = chapters.filter((chapter) =>
+	["queries", "cache", "shared-cache", "invalidation", "mutations", "service-integrations"].includes(chapter.id),
+);
+const features = [
+	{
+		api: "Client",
+		title: chinese ? "让数据共享，让类型独立。" : "Shared data. Distinct types.",
+		body: chinese
+			? "一个客户端管理不同类型的查询。跨组件复用缓存，合并同一查询的并发请求。"
+			: "Keep different result types in one client. Reuse cached data across components and deduplicate concurrent requests.",
+		href: "cache/",
+		icon: "M4 7 12 3l8 4-8 4-8-4Zm0 5 8 4 8-4M4 17l8 4 8-4",
+	},
+	{
+		api: "StaleTime",
+		title: chinese ? "保留数据，后台刷新。" : "Fresh data. Less waiting.",
+		body: chinese
+			? "明确数据的新鲜期。查询过期后，已启用的订阅可以在后台刷新，已有数据仍可读取。"
+			: "Define how long data stays fresh. Enabled subscriptions can refresh stale queries in the background while cached data remains available.",
+		href: "query-options/",
+		icon: "M20 7v5h-5M4 17v-5h5M6 7a7 7 0 0 1 11-2l3 3M4 16l3 3a7 7 0 0 0 11-2",
+	},
+	{
+		api: "Invalidate",
+		title: chinese ? "更新之后，精准失效。" : "Changes happen. Stay in sync.",
+		body: chinese
+			? "写入成功后，按键、标签或条件使关联查询失效。需要时等待相关查询完成刷新。"
+			: "After a successful write, invalidate related queries by key, tag, or predicate. Await associated refreshes when your workflow needs them.",
+		href: "invalidation/",
+		icon: "m5 12 4 4L19 6M4 4h6M4 4v6M20 20h-6M20 20v-6",
+	},
+];
 ---
 
 <div class="home">
-	<section class="home-intro">
-		<img class="home-logo" src={logo} width="88" height="88" alt="soroi" />
+	<section class="home-intro" aria-labelledby="_top">
+		<div class="home-eyebrow">{chinese ? "开源 · Go 1.22+ · 核心库零依赖" : "Open source · Go 1.22+ · Zero core dependencies"}</div>
 		<h1 id="_top">{chinese ? "Go 查询，简单一点。" : "Go queries, made simple."}</h1>
 		<p>
-			{chinese ? (
-				<Fragment>
-					一个客户端，多种数据类型。
-					<br />
-					共享缓存、后台刷新与按需失效。
-				</Fragment>
-			) : (
-				<Fragment>
-					One client. Many data types.
-					<br />
-					Shared cache, background refresh, and focused invalidation.
-				</Fragment>
-			)}
+			{chinese
+				? "一个客户端，多种数据类型。共享缓存、合并请求、批量请求、后台刷新与可观测性，让你构建雄心勃勃的应用。"
+				: "One client. Many data types. Shared cache, request deduplication, batching, background refresh, and observability, so you can build ambitious applications."}
 		</p>
-		<a class="home-button" href={docs}>
-			{chinese ? "开始使用" : "Get started"}
-		</a>
+		<div class="home-actions">
+			<a class="home-button" href={docs}>{chinese ? "开始使用" : "Get started"}</a>
+			<a class="home-secondary" href="https://github.com/Waterkyuu/soroi">{chinese ? "查看 GitHub" : "View on GitHub"}</a>
+		</div>
 		<div class="install-snippet">
 			<Code code="go get github.com/Waterkyuu/soroi" lang="bash" frame="none" />
 		</div>
-		<span class="home-requirements">
-			Go 1.22+ <span>·</span> {chinese ? "核心库零依赖" : "Zero core dependencies"}
-			<span>·</span> MIT
-		</span>
 	</section>
-	<section class="home-code">
-		<h2>{chinese ? "一个客户端，多种类型。" : "One client. Different result types."}</h2>
-		<p>
-			{chinese
-				? "User 用户详情与 []User 用户列表使用同一客户端，各自保留类型。"
-				: "A User profile and a []User list share the same client, while keeping their types."}
+
+	<section class="home-showcase" id="query-example" aria-label={chinese ? "查询示例" : "Query example"}>
+		<div class="home-workspace">
+			<div class="home-editor">
+				<div class="home-editor-bar">
+					<div class="home-window-controls" aria-hidden="true"><i></i><i></i><i></i></div>
+					<span>queries.go</span>
+					<span class="home-editor-language">Go</span>
+				</div>
+				<Code code={queryCode} lang="go" frame="none" />
+			</div>
+			<aside class="home-query-preview" aria-labelledby="snapshot-title">
+				<div class="home-snapshot-label" id="snapshot-title">{chinese ? "成功读取后的结果示意" : "Example after successful reads"}</div>
+				<div class="home-query-key"><strong>{chinese ? "同一个 Client" : "One Client"}</strong></div>
+				<div class="home-typed-result"><code>user</code><span>User</span></div>
+				<div class="home-typed-result"><code>orders</code><span>[]Order</span></div>
+				<div class="home-cache-hit">
+					<span>{chinese ? "再次读取 user:42" : "Read user:42 again"}</span>
+					<strong>{chinese ? "缓存命中" : "Cache hit"}</strong>
+					<p>{chinese ? "新鲜期内复用已有 User，不再调用 loadUser。" : "Reuse the fresh User without another loadUser call."}</p>
+				</div>
+				<dl class="home-query-state">
+					<div><dt>{chinese ? "读取次数" : "Reads"}</dt><dd>3</dd></div>
+					<div><dt>Stats().Loads</dt><dd>2</dd></div>
+					<div><dt>Stats().CacheHits</dt><dd>1</dd></div>
+				</dl>
+			</aside>
+		</div>
+		<p class="home-showcase-note">
+			{chinese ? "片段使用调用方的 ctx，以及应用的加载函数：" : "This fragment uses your caller context ctx and application loaders:"}
+			<code>loadUser → (User, error)</code> · <code>loadOrders → ([]Order, error)</code>
+			<a href={docs + "queries/"}>{chinese ? "查看完整示例" : "Explore the complete example"}</a>
 		</p>
-		<Code code={queryCode} lang="go" />
-		<a class="home-inline-link" href={docs + "queries/"}>
-			{chinese ? "查看完整用法" : "Read the complete guide"}
-			<span aria-hidden="true">→</span>
-		</a>
 	</section>
+
+	<Benchmarks chinese={chinese} />
+
+	<section class="home-features" aria-labelledby="features-title">
+		<div class="home-section-heading">
+			<span class="home-eyebrow">{chinese ? "围绕数据，构建应用" : "Built around your data"}</span>
+			<h2 id="features-title">{chinese ? "数据的生命周期，\n一个客户端就够。" : "The data lifecycle.\nOne client."}</h2>
+			<p>{chinese ? "从首次读取到更新后的刷新，让查询逻辑保持清晰。" : "From the first read to the next refresh, keep your query logic together."}</p>
+		</div>
+		<div class="home-feature-grid">
+			{features.map((feature) => (
+				<a class="home-feature" href={docs + feature.href}>
+					<div class="home-feature-icon" aria-hidden="true"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d={feature.icon} /></svg></div>
+					<code>{feature.api}</code>
+					<h3>{feature.title}</h3>
+					<p>{feature.body}</p>
+				</a>
+			))}
+		</div>
+	</section>
+
+	<section class="home-guides" aria-labelledby="guides-title">
+		<div class="home-guide-heading">
+			<div class="home-section-heading">
+				<span class="home-eyebrow">{chinese ? "文档与指南" : "Documentation & guides"}</span>
+				<h2 id="guides-title">{chinese ? "下一步，由你定义。" : "Build what comes next."}</h2>
+			</div>
+			<a class="home-secondary" href={docs}>{chinese ? "浏览文档" : "Browse documentation"}</a>
+		</div>
+		<div class="home-guide-grid">
+			{guides.map((chapter) => (
+				<a class="home-guide" href={`${docs}${chapter.id}/`}>
+					<h3>{chapter[chinese ? "zh" : "en"]}</h3>
+					<p>{chapter.description[chinese ? "zh-CN" : "en"]}</p>
+					<span class="home-guide-link">{chinese ? "阅读指南" : "Read guide"}</span>
+				</a>
+			))}
+		</div>
+	</section>
+
+	<section class="home-cta" aria-labelledby="cta-title">
+		<DotField />
+		<h2 id="cta-title">{chinese ? "从你的第一个查询开始。" : "Your next query starts here."}</h2>
+		<p>{chinese ? "几行 Go 代码，把数据查询交给 soroi。" : "A few lines of Go. A better home for your data queries."}</p>
+		<a class="home-button" href={docs}>{chinese ? "开始使用 soroi" : "Get started with soroi"}</a>
+	</section>
+	<footer class="home-footer"><span>soroi · MIT</span><a href="https://github.com/Waterkyuu/soroi">GitHub</a><a href={docs}>{chinese ? "文档" : "Documentation"}</a></footer>
 </div>
