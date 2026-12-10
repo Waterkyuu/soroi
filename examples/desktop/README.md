@@ -1,6 +1,6 @@
 # Desktop examples with soroi and MyGo
 
-This native desktop app uses MyGo `v1.0.0-beta.10` and the soroi library from this checkout. It demonstrates cached project pages and background refresh after a project review changes. Both examples use local sample data with simulated request latency.
+This native desktop app uses MyGo `v1.0.0-beta.10` and the soroi library from this checkout. It demonstrates cached pagination, automatic refresh after a project review changes, and merging concurrent requests for the same key. The examples use local sample data with simulated request latency.
 
 ## Run
 
@@ -22,7 +22,7 @@ Run the desktop example tests with `go test -race ./...` from this directory.
 
 [Watch the desktop recording (MP4)](../../assets/soroi-mygo-cache.mp4) · [README animation (GIF)](../../assets/soroi-mygo-cache.gif)
 
-The window owns one `soroi.Client`. Each page subscribes with `soroi.Query` and its own key, such as `projects/page/1`. The view reads `Snapshot()` when it mounts, so cached rows can appear in the first frame. `Updates()` delivers later states to the MyGo UI thread for the skeleton and loaded rows. Changing pages or leaving the route closes the subscription. The client keeps results fresh for ten minutes and lives until the app exits.
+Pagination uses the window's shared `soroi.Client`. Each page subscribes with `soroi.Query` and its own key, such as `projects/page/1`. The view reads `Snapshot()` when it mounts, so cached rows can appear in the first frame. `Updates()` delivers later states to the MyGo UI thread for the skeleton and loaded rows. Changing pages or leaving the route closes the subscription. This client keeps results fresh for ten minutes and lives until the app exits.
 
 ## Automatic refresh by tag
 
@@ -33,3 +33,11 @@ The window owns one `soroi.Client`. Each page subscribes with `soroi.Query` and 
 [Watch the automatic refresh recording (MP4)](../../assets/soroi-mygo-auto-refresh.mp4) · [README animation (GIF)](../../assets/soroi-mygo-auto-refresh.gif)
 
 The detail query uses `review/project/northstar` and the count query uses `review/pending-count`. Both register the tag `project:northstar` and keep an enabled subscription while the route is visible. After saving the approval, the app calls `client.Invalidate(soroi.QueryFilter{Tags: []string{"project:northstar"}})` once. soroi retains each cached result during its background refresh and publishes the new value to the corresponding card.
+
+## Request merging
+
+1. Click **Open request merging**. The overview, project picker, and quick preview request the same page. Each card shows a loading skeleton.
+2. The counters show three view requests, two merged requests, and one source load. All three cards display the result when the source responds.
+3. Click **Run again** to repeat the example with an empty cache.
+
+Each run creates a `soroi.Client` shared by three enabled `soroi.Query` handles for `projects/page/1`. The example registers all three handles before allowing its sample source to respond. The first handle starts the load and the other two join that in-flight operation. `Stats().MergedRequests` counts the two joins and `Stats().Loads` counts the single load. A repeat or route exit closes the run's client.

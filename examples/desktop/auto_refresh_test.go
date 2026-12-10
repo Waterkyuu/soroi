@@ -69,27 +69,27 @@ func TestAutoRefreshNavigation(t *testing.T) {
 	assertText(t, tt, "Project details", "Review summary", "Loading")
 	detail <- struct{}{}
 	summary <- struct{}{}
-	waitForReviewText(t, tt, "In review", "1")
+	waitForText(t, tt, "In review", "1")
 
 	click(t, tt, "Approve project")
-	waitForReviewText(t, tt, "Refreshing", "Refreshing", "In review", "1")
+	waitForText(t, tt, "Refreshing", "Refreshing", "In review", "1")
 	detail <- struct{}{}
-	waitForReviewText(t, tt, "Approved", "Refreshing", "1")
+	waitForText(t, tt, "Approved", "Refreshing", "1")
 	summary <- struct{}{}
-	waitForReviewText(t, tt, "Approved", "0", "Up to date", "Up to date")
+	waitForText(t, tt, "Approved", "0", "Up to date", "Up to date")
 	if loads := a.client.Stats().Loads; loads != 4 {
 		t.Fatalf("started %d loads, want 2 initial loads and 2 automatic refreshes", loads)
 	}
 
 	click(t, tt, "Reopen review")
-	waitForReviewText(t, tt, "Refreshing", "Refreshing", "Approved", "0")
+	waitForText(t, tt, "Refreshing", "Refreshing", "Approved", "0")
 	detail <- struct{}{}
 	summary <- struct{}{}
-	waitForReviewText(t, tt, "In review", "1", "Up to date", "Up to date")
+	waitForText(t, tt, "In review", "1", "Up to date", "Up to date")
 }
 
-// waitForReviewText pumps the UI until all expected text instances are rendered.
-func waitForReviewText(t *testing.T, tt *ui.Tester, want ...string) {
+// waitForText pumps the UI until all expected text instances are rendered.
+func waitForText(t *testing.T, tt *ui.Tester, want ...string) {
 	t.Helper()
 	deadline := time.After(5 * time.Second)
 	for {

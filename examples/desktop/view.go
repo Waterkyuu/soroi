@@ -45,6 +45,9 @@ func (a *app) view() {
 			case route.Match("/auto-refresh"):
 				route.Title("Automatic refresh")
 				ui.Show(func() bool { return a.router.Path() == "/auto-refresh" }, a.autoRefresh)
+			case route.Match("/request-merging"):
+				route.Title("Request merging")
+				ui.Show(func() bool { return a.router.Path() == "/request-merging" }, a.requestMerging)
 			default:
 				route.Title("Home")
 				a.home()
@@ -58,13 +61,16 @@ func (a *app) home() {
 	ui.Column().Style(panel, style.Width(style.Fill), style.MarginTop(36), style.Padding(44), style.Gap(18),
 		style.Align(style.Start)).Children(func() {
 		ui.Text("Project directory").Style(title, style.FontSize(44))
-		ui.Text("Browse cached pages or see related queries refresh after a save.").Style(small, style.FontSize(17))
+		ui.Text("Explore pagination caching, automatic refresh, and request merging.").Style(small, style.FontSize(17))
 		ui.Row().Style(style.MarginTop(10), style.Align(style.Center), style.Gap(10)).Children(func() {
 			ui.Button("Open projects").Style(style.Height(42), style.PaddingX(18),
 				style.Background(style.Hex("#AFC7FF")), style.BorderWidth(0), style.TextColor(navy),
 				style.Hover(style.Background(style.Hex("#CBDAFF")))).OnClick(func() { a.router.Push("/projects") })
 			ui.Button("Open auto-refresh").Style(style.Height(42), style.PaddingX(18)).OnClick(func() {
 				a.router.Push("/auto-refresh")
+			})
+			ui.Button("Open request merging").Style(style.Height(42), style.PaddingX(18)).OnClick(func() {
+				a.router.Push("/request-merging")
 			})
 		})
 	})
