@@ -18,7 +18,7 @@ cd soroi/examples/bubbletea
 go run .
 ```
 
-The default view uses two muted Chinese lines below the scenario title to explain
+The default view uses two muted guidance lines below the scenario title to explain
 the current activity and what to observe. It shows two relevant
 measurements, with one throughput chart. Press `d` for the full comparison and
 diagnostics, or press it again to return. The guided view with the Go gopher
@@ -43,6 +43,19 @@ source keyspace through a bounded cache; warm cache preloads its working set.
 Other scenarios demonstrate one-key flight sharing, MaxAge and idle GC,
 failure/retry/retention/recovery, Executor overload, Batcher callbacks, and local
 Set/Update/invalidation. The dataset is shared and immutable across scenarios.
+
+### Switch languages
+
+The console starts in Simplified Chinese. Press `l` to switch between Chinese
+and English, including scenario names, guidance, measurements, and controls.
+Switching language preserves the active workload, measurements, and charts.
+
+The example uses `github.com/waterkyuu/go-intl` v0.2.0. Translations are embedded
+from `examples/bubbletea/locales/en.yml` and `zh-CN.yml`, loaded with
+`intl.LoadFS`, and compiled once per dashboard with `intl.New`. English is the
+fallback language. Both YAML catalogs must define the same keys; named message
+arguments are formatted through the selected `intl.Locale`. JSON reports retain
+their stable English scenario names regardless of the display language.
 
 ### Save an automated run
 

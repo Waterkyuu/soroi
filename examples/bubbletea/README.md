@@ -17,7 +17,7 @@ cd examples/bubbletea
 go run .
 ```
 
-The default view explains one selected or running scenario in two muted Chinese
+The default view explains one selected or running scenario in two muted
 guidance lines (the activity and what to observe), highlights its two
 relevant outcomes, and shows one throughput chart. Press `d` to switch to the
 complete scenario table and secondary statistics; press `d` again to return.
@@ -32,6 +32,7 @@ Dataset preparation happens off the UI loop and is excluded from phase timing.
 | `a` | Run all nine scenarios |
 | `j` / down, `k` / up | Select a scenario |
 | `d` | Switch between the guided overview and detailed measurements |
+| `l` | Switch between Simplified Chinese (default) and English |
 | enter / space / `r` | Run the selected scenario, or stop and drain active work |
 | `q` / ctrl+c | Cancel active work, drain the run, and quit |
 
@@ -45,6 +46,10 @@ go run . -auto -records 1000000 -payload 256 -workers 128 \
 The final screen remains visible for two seconds before exit. JSON contains all
 phase results and runtime/configuration details; deliberate failure and overload
 outcomes are reported separately from successful operations.
+
+Display copy uses go-intl v0.2.0 with embedded YAML catalogs in
+`locales/en.yml` and `locales/zh-CN.yml`. Language switches update the current
+view without restarting the workload; JSON report labels remain stable in English.
 
 ## Scenarios
 
