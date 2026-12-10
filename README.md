@@ -166,14 +166,14 @@ loader calls: 1
 
 After a successful mutation, use `Invalidate` for related queries. HTTP cache keys must include result-affecting parameters and user or tenant scope. See the [query guide](docs/queries.en-US.md) and [invalidation guide](docs/invalidation.en-US.md) for API usage.
 
-## Bubble Tea example
+## Performance console
 
-[Run the query stress console](examples/bubbletea/) to visualize cache hits, shared loads, source calls, latency, eviction, failures, batching, and execution queues over a million-record dataset. The example requires Go 1.26+.
+[Run the performance console](benchmarks/console/) to visualize throughput, memory allocations, cache hits, and actual loads over a million-record dataset. The tool requires Go 1.26+.
 
-See the [walkthrough](docs/bubbletea.en-US.md) for workload controls, metric contracts, and JSON reports.
+See the [walkthrough](docs/performance-console.en-US.md) for workload controls, metric contracts, and JSON reports.
 
 ```sh
-cd examples/bubbletea
+cd benchmarks/console
 go run .
 ```
 

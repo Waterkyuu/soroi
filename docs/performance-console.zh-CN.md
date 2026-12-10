@@ -1,16 +1,16 @@
-# 使用 Bubble Tea 进行性能压测
+# 性能压测终端
 
-[English](bubbletea.en-US.md)
+[English](performance-console.en-US.md)
 
-[性能终端](../examples/bubbletea/) 基于 Bubble Tea，使用本地数据集运行 soroi 查询，展示实际操作次数、处理速度、内存分配，以及各项测试对应的缓存和实际加载数据。共四项测试，全部完成后直接显示结果对比表。
+[性能终端](../benchmarks/console/) 使用本地数据集运行 soroi 查询，展示实际操作次数、处理速度、内存分配，以及各项测试对应的缓存和实际加载数据。共四项测试，全部完成后直接显示结果对比表。
 
 ## 运行终端
 
-示例是独立的 Go 1.26 模块，通过 `replace` 使用仓库中的实现。核心库继续支持 Go 1.22。不需要外部服务或凭据。
+压测工具是独立的 Go 1.26 模块，通过 `replace` 使用仓库中的实现。核心库继续支持 Go 1.22。不需要外部服务或凭据。
 
 ```sh
 git clone https://github.com/Waterkyuu/soroi.git
-cd soroi/examples/bubbletea
+cd soroi/benchmarks/console
 go run .
 ```
 
@@ -66,7 +66,7 @@ True 4 [128, 128, 128, 128]
 
 ## 配置说明
 
-[示例 README](../examples/bubbletea/) 列出了全部参数。默认值为 1,000,000 条记录、每条 256 字节、64 个调用者、每项六秒、有容量限制的缓存最多 16,384 条，以及 2 ms 模拟加载延迟。调用者数量为 1..4096，加载延迟为 0..1s。数据内容加保守估算的记录头不能超过 1 GiB；缓存和运行时内存另计。
+[压测终端 README](../benchmarks/console/) 列出了全部参数。默认值为 1,000,000 条记录、每条 256 字节、64 个调用者、每项六秒、有容量限制的缓存最多 16,384 条，以及 2 ms 模拟加载延迟。调用者数量为 1..4096，加载延迟为 0..1s。数据内容加保守估算的记录头不能超过 1 GiB；缓存和运行时内存另计。
 
 ## 测量口径
 
@@ -94,6 +94,6 @@ True 4 [128, 128, 128, 128]
 
 ## 完整示例与相关文档
 
-- [性能终端源码与参数](../examples/bubbletea/)
+- [性能终端源码与参数](../benchmarks/console/)
 - [可观测性](observability.zh-CN.md)
 - [缓存配置](cache.zh-CN.md)

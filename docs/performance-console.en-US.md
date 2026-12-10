@@ -1,21 +1,21 @@
-# Performance testing with Bubble Tea
+# Performance stress console
 
-[简体中文](bubbletea.zh-CN.md)
+[简体中文](performance-console.zh-CN.md)
 
-The [performance console](../examples/bubbletea/) uses Bubble Tea to run soroi query workloads
+The [performance console](../benchmarks/console/) runs soroi query workloads
 against a local dataset and displays operation volume, throughput, allocation
 cost, and workload-specific cache evidence. It runs four distinct workloads and
 shows a comparison table when done.
 
 ## Running the console
 
-The example is an independent Go 1.26 module using the repository checkout
+The tool is an independent Go 1.26 module using the repository checkout
 through `replace`. The core library continues to support Go 1.22. No external
 service or credentials are required.
 
 ```sh
 git clone https://github.com/Waterkyuu/soroi.git
-cd soroi/examples/bubbletea
+cd soroi/benchmarks/console
 go run .
 ```
 
@@ -91,7 +91,7 @@ the duration limit with an exact number of admitted operations per workload.
 
 ## Configuration
 
-The [example README](../examples/bubbletea/) lists every flag. Defaults are
+The [console README](../benchmarks/console/) lists every flag. Defaults are
 1,000,000 records, 256 payload bytes, 64 callers, six seconds per workload,
 16,384 bounded-cache entries, and 2 ms simulated source delay. Callers must be
 1..4096 and source delay 0..1s. Payload plus a conservative record-header
@@ -136,6 +136,6 @@ microbenchmark matrix.
 
 ## Complete examples and related guides
 
-- [Performance console source and flags](../examples/bubbletea/)
+- [Performance console source and flags](../benchmarks/console/)
 - [Observability](observability.en-US.md)
 - [Cache configuration](cache.en-US.md)
