@@ -18,11 +18,16 @@ cd soroi/examples/bubbletea
 go run .
 ```
 
-Use at least 116 columns by 34 rows for the full layout. Press `a` to generate
+The default view uses two muted Chinese lines below the scenario title to explain
+the current activity and what to observe. It shows two relevant
+measurements, with one throughput chart. Press `d` for the full comparison and
+diagnostics, or press it again to return. The guided view with the Go gopher
+uses at least 116 columns by 24 rows; details need 76 columns by 33 rows.
+Press `a` to generate
 1,000,000 records, each with 256 immutable payload bytes, and run all nine
 scenarios with 64 concurrent callers. The payload occupies about 244 MiB before
 record headers, cache entries, and runtime overhead. Narrow windows show compact
-telemetry; resizing restores the full charts and blue Go gopher.
+guidance; resizing restores the guided layout and blue Go gopher.
 
 ## Usage
 
@@ -31,6 +36,7 @@ telemetry; resizing restores the full charts and blue Go gopher.
 Use `j`/`k` or arrow keys to select a scenario. Enter, space, or `r` starts it.
 The same keys stop an active run and drain admitted operations. `q` or ctrl+c
 cancels active work and exits after the run returns.
+The `d` key changes presentation without starting, stopping, or resetting a run.
 
 Each scenario owns a separate Client. Cold scan and LRU churn traverse the
 source keyspace through a bounded cache; warm cache preloads its working set.

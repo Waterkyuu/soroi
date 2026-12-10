@@ -17,8 +17,12 @@ cd examples/bubbletea
 go run .
 ```
 
-Use a terminal of at least 116 columns by 34 rows for the full layout, including
-the blue Go gopher. Narrow terminals display compact telemetry. The default
+The default view explains one selected or running scenario in two muted Chinese
+guidance lines (the activity and what to observe), highlights its two
+relevant outcomes, and shows one throughput chart. Press `d` to switch to the
+complete scenario table and secondary statistics; press `d` again to return.
+Use at least 116 columns by 24 rows for the guided view with its blue Go gopher,
+or 76 columns by 33 rows for details. Smaller terminals show compact guidance. The default
 dataset contains 1,000,000 actual records with 256 payload bytes each. Payloads
 alone occupy about 244 MiB, plus record headers and runtime/cache overhead.
 Dataset preparation happens off the UI loop and is excluded from phase timing.
@@ -27,6 +31,7 @@ Dataset preparation happens off the UI loop and is excluded from phase timing.
 | --- | --- |
 | `a` | Run all nine scenarios |
 | `j` / down, `k` / up | Select a scenario |
+| `d` | Switch between the guided overview and detailed measurements |
 | enter / space / `r` | Run the selected scenario, or stop and drain active work |
 | `q` / ctrl+c | Cancel active work, drain the run, and quit |
 
