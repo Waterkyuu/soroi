@@ -18,7 +18,7 @@ go run .
 ```
 
 The default view explains one selected or running scenario in two muted
-guidance lines (the activity and what to observe), highlights its two
+sentences describing the operation and data behavior, highlights its two
 relevant outcomes, and shows one throughput chart. Press `d` to switch to the
 complete scenario table and secondary statistics; press `d` again to return.
 Use at least 116 columns by 24 rows for the guided view with its blue Go gopher,
@@ -28,10 +28,13 @@ alone occupy about 244 MiB, plus record headers and runtime/cache overhead.
 Dataset preparation happens off the UI loop and is excluded from phase timing.
 
 Charts show only the current scenario. Automatic phase transitions and idle
-scenario selection clear their histories. Throughput displays `-- op/s` until
+scenario selection clear their histories. Processing speed shows a localized
+waiting label until
 a complete sampling interval exists, then shows the latest interval rate.
 Completed charts retain their final samples; the separate progress bar shows
-run completion.
+run completion. Chinese overview counts use 万 and 亿, with rates such as
+`每秒 480万次`; English rates use `operations/s`. Display counts are rounded,
+while JSON reports retain the original numeric counters.
 
 | Key | Action |
 | --- | --- |

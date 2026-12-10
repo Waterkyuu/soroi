@@ -18,8 +18,8 @@ cd soroi/examples/bubbletea
 go run .
 ```
 
-The default view uses two muted guidance lines below the scenario title to explain
-the current activity and what to observe. It shows two relevant
+The default view describes the current operation and data behavior in two muted
+sentences below the scenario title. It shows two relevant
 measurements, with one throughput chart. Press `d` for the full comparison and
 diagnostics, or press it again to return. The guided view with the Go gopher
 uses at least 116 columns by 24 rows; details need 76 columns by 33 rows.
@@ -57,6 +57,12 @@ fallback language. Each nested scenario object groups its `title`, `activity`,
 and `watch` text. Both JSON catalogs must define the same keys; named message
 arguments are formatted through the selected `intl.Locale`. JSON reports retain
 their stable English scenario names regardless of the display language.
+
+The Chinese overview uses everyday labels such as actual data loads and records
+in cache. Counts use Chinese ten-thousand and hundred-million units, for example
+`480万`; speed is shown as `每秒 480万次`. The English view uses compact counts
+with `operations/s`. Display magnitudes are rounded; JSON reports preserve the
+original numeric counters.
 
 ### Save an automated run
 
@@ -110,7 +116,7 @@ record-header allowance is limited to 1 GiB; cache/runtime memory is additional.
 | Shared loads, merged | Core flights and callers joining existing flights |
 | Source callbacks, records | Independently counted physical backend entries and requested records |
 | Table ops/s | All completed caller operations divided by measured phase time |
-| Throughput history | Current scenario only; completed-operation deltas sampled every 200 ms. The value is the latest interval rate. Histories reset when scenarios change; `-- op/s` means no interval has been measured yet. |
+| Processing speed | Current scenario only; completed-operation deltas sampled every 200 ms. The value is the latest interval rate. Histories reset when scenarios change; a waiting label means no interval has been measured yet. |
 | p50/p95/p99 | Approximate upper bounds of power-of-two microsecond buckets; all outcomes |
 | Success p99 | Successful-operation latency only, excluding fast rejection |
 | Entries, LRU, age, idle GC | Actual retained-entry and removal statistics |
