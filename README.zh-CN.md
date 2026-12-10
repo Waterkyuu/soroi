@@ -137,9 +137,9 @@ loader calls: 1
 
 ## Bubble Tea 示例
 
-[运行任务看板](examples/bubbletea/)，查看列表、详情和统计三个视图如何订阅同一个查询。切换任务完成状态会刷新三个视图，也可以注入失败，查看保留旧数据和恢复过程。示例需要 Go 1.26+。
+[运行查询压测控制台](examples/bubbletea/)，使用百万条记录可视化缓存命中、共享加载、物理回源、延迟、淘汰、失败、批处理和执行队列。示例需要 Go 1.26+。
 
-订阅与修改流程见 [Bubble Tea 实践文档](docs/bubbletea.zh-CN.md)。
+负载控制、指标契约和 JSON 报告见 [Bubble Tea 实践文档](docs/bubbletea.zh-CN.md)。
 
 ```sh
 cd examples/bubbletea

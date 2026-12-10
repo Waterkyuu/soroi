@@ -168,9 +168,9 @@ After a successful mutation, use `Invalidate` for related queries. HTTP cache ke
 
 ## Bubble Tea example
 
-[Run the task board](examples/bubbletea/) to see list, detail, and summary views subscribe to one query. Toggle a task to refresh all three views, or inject a failure to see retained data and recovery. The example requires Go 1.26+.
+[Run the query stress console](examples/bubbletea/) to visualize cache hits, shared loads, source calls, latency, eviction, failures, batching, and execution queues over a million-record dataset. The example requires Go 1.26+.
 
-See the [walkthrough](docs/bubbletea.en-US.md) for the subscription and mutation flow.
+See the [walkthrough](docs/bubbletea.en-US.md) for workload controls, metric contracts, and JSON reports.
 
 ```sh
 cd examples/bubbletea

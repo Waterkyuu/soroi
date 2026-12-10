@@ -165,9 +165,9 @@ export const chapters: Chapter[] = [
 		zh: "Bubble Tea 示例",
 		en: "Bubble Tea example",
 		description: {
-			en: "Run the soroi Bubble Tea task board in Go. Share query data across views, connect updates to the UI loop, refresh after mutations, and retain data when loads fail.",
+			en: "Run the soroi Bubble Tea stress console over a million-record dataset. Visualize cache hits, shared loads, latency, eviction, failures, batching, and execution queues.",
 			"zh-CN":
-				"运行 soroi 的 Go Bubble Tea 任务看板示例，跨视图共享查询，将更新接入界面消息循环，并处理修改后刷新、加载失败和资源清理。",
+				"使用百万条记录运行 soroi Bubble Tea 压测控制台，可视化缓存命中、共享加载、延迟、淘汰、失败、批处理和执行队列。",
 		},
 	},
 	{
