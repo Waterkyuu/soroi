@@ -2,30 +2,25 @@
 import { Code } from "@astrojs/starlight/components";
 import { chapters } from "../../scripts/prepare-docs.mts";
 
-const queryCode = `// User contains the profile data shared by these queries.
-type User struct {
-    // Name is the profile's display name.
-    Name string
-}
-
-client := soroi.NewClient(soroi.Options{
-    StaleTime: time.Minute,
-})
+const queryCode = `client := soroi.NewClient(soroi.Options{StaleTime: time.Minute})
 defer client.Close()
 
-profile := soroi.Query(client, "user:42",
-    func(context.Context) (User, error) {
-        return User{Name: "Alice"}, nil
-    },
+user, err := soroi.Fetch[User](ctx, client, "user:42", loadUser)
+if err != nil {
+    return err
+}
+orders, err := soroi.Fetch[[]Order](
+    ctx, client, "orders:42", loadOrders,
 )
-defer profile.Close()
+if err != nil {
+    return err
+}
 
-users := soroi.Query(client, "users",
-    func(context.Context) ([]User, error) {
-        return []User{{Name: "Alice"}}, nil
-    },
-)
-defer users.Close()`;
+// Fresh cache: loadUser is not called again.
+cached, err := soroi.Fetch[User](ctx, client, "user:42", loadUser)
+if err != nil {
+    return err
+}`;
 
 const { chinese = false } = Astro.props;
 const base = import.meta.env.BASE_URL;
@@ -70,8 +65,8 @@ const features = [
 		<h1 id="_top">{chinese ? "Go 查询，简单一点。" : "Go queries, made simple."}</h1>
 		<p>
 			{chinese
-				? "一个客户端，多种数据类型。共享缓存、合并请求与后台刷新，让你专注于应用本身。"
-				: "One client. Many data types. Shared cache, request deduplication, and background refresh. More room for your application."}
+				? "一个客户端，多种数据类型。共享缓存、合并请求与后台刷新，让你构建雄心勃勃的应用。"
+				: "One client. Many data types. Shared cache, request deduplication, and background refresh, so you can build ambitious applications."}
 		</p>
 		<div class="home-actions">
 			<a class="home-button" href={docs}>{chinese ? "开始使用" : "Get started"}</a>
@@ -82,7 +77,7 @@ const features = [
 		</div>
 	</section>
 
-	<section class="home-showcase" aria-labelledby="example-title">
+	<section class="home-showcase" id="query-example" aria-label={chinese ? "查询示例" : "Query example"}>
 		<div class="home-workspace">
 			<div class="home-editor">
 				<div class="home-editor-bar">
@@ -90,25 +85,28 @@ const features = [
 					<span>queries.go</span>
 					<span class="home-editor-language">Go</span>
 				</div>
-				<div class="home-editor-caption">
-					<h2 id="example-title">{chinese ? "一个客户端，多种类型。" : "One client. Different result types."}</h2>
-				</div>
 				<Code code={queryCode} lang="go" frame="none" />
 			</div>
 			<aside class="home-query-preview" aria-labelledby="snapshot-title">
-				<div class="home-snapshot-label" id="snapshot-title">{chinese ? "查询状态示意" : "Example query snapshot"}</div>
-				<div class="home-query-key"><code>user:42</code><span>User</span></div>
-				<div class="home-query-data"><span>Name</span><strong>"Alice"</strong></div>
+				<div class="home-snapshot-label" id="snapshot-title">{chinese ? "成功读取后的结果示意" : "Example after successful reads"}</div>
+				<div class="home-query-key"><strong>{chinese ? "同一个 Client" : "One Client"}</strong></div>
+				<div class="home-typed-result"><code>user</code><span>User</span></div>
+				<div class="home-typed-result"><code>orders</code><span>[]Order</span></div>
+				<div class="home-cache-hit">
+					<span>{chinese ? "再次读取 user:42" : "Read user:42 again"}</span>
+					<strong>{chinese ? "缓存命中" : "Cache hit"}</strong>
+					<p>{chinese ? "新鲜期内复用已有 User，不再调用 loadUser。" : "Reuse the fresh User without another loadUser call."}</p>
+				</div>
 				<dl class="home-query-state">
-					<div><dt>HasData</dt><dd>true</dd></div>
-					<div><dt>Fetching</dt><dd>false</dd></div>
-					<div><dt>Stale</dt><dd>false</dd></div>
+					<div><dt>{chinese ? "读取次数" : "Reads"}</dt><dd>3</dd></div>
+					<div><dt>Stats().Loads</dt><dd>2</dd></div>
+					<div><dt>Stats().CacheHits</dt><dd>1</dd></div>
 				</dl>
-				<p>{chinese ? "共享客户端，保留各自的结果类型。" : "A shared client. Your types, preserved."}</p>
 			</aside>
 		</div>
 		<p class="home-showcase-note">
-			{chinese ? "从类型安全的查询开始。" : "Start with a typed query."}
+			{chinese ? "片段使用调用方的 ctx，以及应用的加载函数：" : "This fragment uses your caller context ctx and application loaders:"}
+			<code>loadUser → (User, error)</code> · <code>loadOrders → ([]Order, error)</code>
 			<a href={docs + "queries/"}>{chinese ? "查看完整示例" : "Explore the complete example"}</a>
 		</p>
 	</section>

@@ -28,7 +28,7 @@ independently of the theme attribute.
 
 Dark code panels are fixed product surfaces within this light theme. Syntax
 highlighting uses `github-dark` with Starlight theme switching disabled. The
-installation command receives a neutral treatment on the white hero.
+installation command uses a bordered pale-gray panel on the white hero.
 
 ## Color tokens
 
@@ -102,10 +102,14 @@ animated backgrounds, or gradients to ordinary UI cards.
    black documentation action, outlined GitHub action, and copyable install
    command. Keep actions and installation visible before the demonstration.
 3. **Product showcase:** a dark code editor with a filename bar over a soft
-   sky-blue gradient. A white query snapshot card overlaps the editor on wide
-   screens. Label the snapshot as an example; it is static illustrative content,
-   not live telemetry. Keep real code selectable, copyable, and horizontally
-   scrollable within the panel.
+   sky-blue gradient. A white query snapshot card sits beside the editor on wide
+   screens with a 24px gap. Label the snapshot as an example; it is static
+   illustrative content rather than live telemetry. Demonstrate two result types
+   on the same client and a repeated read of a fresh key that hits the cache.
+   Explain application-provided loaders outside the code. Show expected counts
+   for successful reads. Keep real code
+   selectable, copyable, and horizontally scrollable within the panel. Window
+   controls must reset inherited Markdown spacing to stay on one baseline.
 4. **Capabilities:** three outlined cards explain shared typed data, freshness
    and background refresh, and invalidation. Each links to its maintained guide.
 5. **Documentation:** six outlined guide cards reuse chapter titles and summaries
@@ -120,17 +124,17 @@ capabilities, code, and guide destinations.
 
 ## Component behavior
 
-| Component        | Contract                                                                 |
-| ---------------- | ------------------------------------------------------------------------ |
-| Primary button   | Black with white text; `#1a1a1a` on hover/press; 8px radius              |
-| Secondary button | White, strong hairline border, ink text; pale hover fill                 |
-| Prose/guide link | Blue; underline on hover with visible focus                              |
-| Feature card     | 24px padding, 12px radius, outlined; neutral icon tile; full-card link   |
-| Guide card       | Same geometry; description above a bottom-aligned reading label          |
-| Editor           | Dark shell, filename bar, code as real text; copy control remains native |
-| Snapshot         | White 16px card with query key, result type, data, and state fields      |
-| Sidebar item     | 6px radius, neutral selected fill, strong current-page text              |
-| Search           | Default Starlight/Pagefind behavior and localized documentation indexes  |
+| Component        | Contract                                                                      |
+| ---------------- | ----------------------------------------------------------------------------- |
+| Primary button   | Black with white text; `#1a1a1a` on hover/press; 8px radius                   |
+| Secondary button | White, strong hairline border, ink text; pale hover fill                      |
+| Prose/guide link | Blue; underline on hover with visible focus                                   |
+| Feature card     | 24px padding, 12px radius, outlined; neutral icon tile; full-card link        |
+| Guide card       | Same geometry; description above a bottom-aligned reading label               |
+| Editor           | Dark shell, filename bar, code as real text; copy control remains native      |
+| Snapshot         | White 16px card with result types, cache reuse, and expected read/load counts |
+| Sidebar item     | 6px radius, neutral selected fill, strong current-page text                   |
+| Search           | Default Starlight/Pagefind behavior and localized documentation indexes       |
 
 ## Search and content ownership
 
