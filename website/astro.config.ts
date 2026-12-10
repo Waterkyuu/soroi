@@ -13,23 +13,26 @@ export default defineConfig({
 		starlight({
 			title: "soroi",
 			description: "One client, many types. Shared cache and background refresh for Go.",
-			logo: { src: "../assets/soroi.png", alt: "soroi" },
-			favicon: "/soroi.png",
+			logo: { src: "../assets/soroi-logo.png", alt: "soroi" },
+			favicon: "/soroi-logo.png",
 			head: [
 				{
 					tag: "meta",
-					attrs: { property: "og:image", content: "https://waterkyuu.github.io/soroi/soroi.png" },
+					attrs: {
+						property: "og:image",
+						content: "https://waterkyuu.github.io/soroi/soroi-logo.png",
+					},
 				},
 				{ tag: "meta", attrs: { property: "og:image:alt", content: "soroi logo" } },
 				{
 					tag: "meta",
 					attrs: {
 						name: "twitter:image",
-						content: "https://waterkyuu.github.io/soroi/soroi.png",
+						content: "https://waterkyuu.github.io/soroi/soroi-logo.png",
 					},
 				},
 				{ tag: "meta", attrs: { name: "twitter:image:alt", content: "soroi logo" } },
-				// The existing square logo fits a summary card without a landscape crop.
+				// The square mascot fits a summary card without a landscape crop.
 				{ tag: "meta", attrs: { name: "twitter:card", content: "summary" } },
 			],
 			locales: {

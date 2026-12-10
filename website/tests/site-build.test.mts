@@ -108,7 +108,7 @@ test("content pages publish distinct localized metadata and a usable sharing ima
 			for (const attribute of ['property="og:image"', 'name="twitter:image"']) {
 				const images = metadata.filter((tag) => tag.includes(attribute));
 				assert.equal(images.length, 1);
-				assert.ok(images[0].includes('content="https://waterkyuu.github.io/soroi/soroi.png"'));
+				assert.ok(images[0].includes('content="https://waterkyuu.github.io/soroi/soroi-logo.png"'));
 			}
 			const cards = metadata.filter((tag) => tag.includes('name="twitter:card"'));
 			assert.equal(cards.length, 1);
@@ -122,7 +122,7 @@ test("content pages publish distinct localized metadata and a usable sharing ima
 		}
 	}
 	assert.equal(descriptions.size, 42);
-	assert.ok((await readFile(path.join(build, "soroi.png"))).length > 0);
+	assert.ok((await readFile(path.join(build, "soroi-logo.png"))).length > 0);
 });
 
 test("Go search results resolve to published sections and public source declarations", async () => {
