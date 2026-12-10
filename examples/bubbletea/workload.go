@@ -20,11 +20,11 @@ type settings struct {
 	payload int
 	// workers controls simultaneous caller loops, not backend concurrency.
 	workers int
-	// capacity limits entries in cold, eviction, overload, and batch scenarios.
+	// capacity limits entries in distinct-read and batch workloads.
 	capacity int
 	// duration controls each phase when requests is zero.
 	duration time.Duration
-	// delay models source latency in sharing, failure, overload, and batching.
+	// delay models source latency in shared and batched loads.
 	delay time.Duration
 	// requests optionally fixes the number of operations in each phase.
 	requests uint64
@@ -51,25 +51,46 @@ func (s settings) validate() error {
 	return nil
 }
 
-// phase describes the fixed workload and the soroi behavior it demonstrates.
+const (
+	// phaseWarm measures repeated reads of a preloaded working set.
+	phaseWarm = iota
+	// phaseChurn measures distinct reads through a bounded cache.
+	phaseChurn
+	// phaseSharing measures concurrent readers joining loads of one key.
+	phaseSharing
+	// phaseBatch measures distinct records loaded through bulk callbacks.
+	phaseBatch
+	// phaseMixed measures reads interleaved with local writes and invalidation.
+	phaseMixed
+)
+
+// phase identifies one measured workload independently of its translated display label.
 type phase struct {
-	// name is the stable English scenario label in numeric reports.
+	// name preserves the English workload identifier in JSON reports.
 	name string
-	// id binds presentation translations while name stays stable in numeric reports.
+	// id selects the workload's presentation messages.
 	id string
 }
 
-// phases keeps the same scenario order in interactive, automated, and headless runs.
+// phases runs distinct performance workloads without fault injection or duplicate cold scans.
 var phases = [...]phase{
-	{name: "Cold scan", id: "cold"},
 	{name: "Warm cache", id: "warm"},
-	{name: "Load sharing", id: "sharing"},
 	{name: "LRU churn", id: "lru"},
-	{name: "Age + idle GC", id: "gc"},
-	{name: "Failure recovery", id: "recovery"},
-	{name: "Overload guard", id: "overload"},
+	{name: "Load sharing", id: "sharing"},
 	{name: "Batch loading", id: "batch"},
 	{name: "Mixed writes", id: "mixed"},
+}
+
+// workingSet reports the number of source identities a workload may address, rather than operation count.
+func (s settings) workingSet(index int) int {
+	switch index {
+	case phaseWarm, phaseMixed:
+		return min(s.records, 4096)
+	case phaseSharing:
+		return 1
+	default:
+		return s.records
+	}
 }
 
 // engine owns the source dataset and publishes only snapshots to the terminal.
@@ -203,10 +224,6 @@ type phaseRun struct {
 	budget *soroi.Executor
 	// batcher coalesces distinct keys only in the batching scenario.
 	batcher *soroi.Batcher[int, record]
-	// observers own three subscriptions to key zero.
-	observers [3]*soroi.QueryHandle[record]
-	// notifications drains subscriptions before cleanup finishes.
-	notifications sync.WaitGroup
 	// started anchors monotonic phase and key-window measurements.
 	started time.Time
 	// elapsed freezes the final duration before an inactive phase is sampled.
@@ -223,16 +240,12 @@ type phaseRun struct {
 	failures atomic.Uint64
 	// rejected counts overload outcomes.
 	rejected atomic.Uint64
-	// retained counts failed reads with usable previous data.
-	retained atomic.Uint64
 	// corrupt counts mismatched row identities or payload boundaries.
 	corrupt atomic.Uint64
 	// writes counts explicit local write operations.
 	writes atomic.Uint64
 	// invalidations counts explicit stale transitions.
 	invalidations atomic.Uint64
-	// updates counts notifications actually consumed by subscribers.
-	updates atomic.Uint64
 	// latency stores bounded request-latency buckets.
 	latency latencyHistogram
 	// successLatency separates successful caller latency from fast overload rejection.
@@ -244,69 +257,36 @@ func newPhase(ctx context.Context, config settings, data []record, index int) (*
 	p := &phaseRun{config: config, index: index, source: &backend{data: data}}
 	options := soroi.Options{StaleTime: time.Hour}
 	switch index {
-	case 0, 3, 6, 7:
+	case phaseChurn, phaseBatch:
 		options.MaxEntries = config.capacity
 	}
-	switch index {
-	case 2, 5:
+	if index == phaseSharing {
 		options.StaleTime = 0
 		p.source.delay = config.delay
-	case 4:
-		options.MaxAge, options.GCTime = 100*time.Millisecond, 150*time.Millisecond
-	case 6, 7:
+	}
+	if index == phaseBatch {
 		p.source.delay = config.delay
-	}
-	if index == 5 {
-		p.source.fail = true
-		if config.requests == 0 {
-			p.source.recoverAt = time.Now().Add(config.duration * 2 / 3)
-		}
-		options.Retry = 1
-		options.RetryDelay = func(int) time.Duration { return time.Millisecond }
-	}
-	if index == 6 || index == 7 {
 		limit := max(1, config.workers/8)
 		var err error
 		p.budget, err = soroi.NewExecutor(soroi.ExecutionOptions{MaxConcurrent: limit, MaxQueued: limit})
 		if err != nil {
 			return nil, err
 		}
-		if index == 6 {
-			options.Executor = p.budget
-		} else {
-			p.batcher, err = soroi.NewBatcher(ctx, p.source.bulk, soroi.BatchOptions{
-				Wait: time.Millisecond, MaxBatchSize: 128, Executor: p.budget,
-			})
-			if err != nil {
-				return nil, err
-			}
+		p.batcher, err = soroi.NewBatcher(ctx, p.source.bulk, soroi.BatchOptions{
+			Wait: time.Millisecond, MaxBatchSize: 128, Executor: p.budget,
+		})
+		if err != nil {
+			return nil, err
 		}
 	}
 	p.client = soroi.NewClient(options)
-	if index == 1 || index == 5 || index == 8 {
-		count := min(len(data), 4096)
-		if index == 5 {
-			count = min(len(data), 64)
-		}
-		for id := range count {
+	if index == phaseWarm || index == phaseMixed {
+		for id := range config.workingSet(index) {
 			if err := soroi.Set(p.client, id, data[id]); err != nil {
 				p.client.Close()
 				return nil, err
 			}
 		}
-	}
-	for i := range p.observers {
-		observer := soroi.Query(p.client, 0, func(ctx context.Context) (record, error) {
-			return p.source.load(ctx, 0)
-		}, soroi.QueryOptions{Disable: true})
-		p.observers[i] = observer
-		p.notifications.Add(1)
-		go func() {
-			defer p.notifications.Done()
-			for range observer.Updates() {
-				p.updates.Add(1)
-			}
-		}()
 	}
 	p.started = time.Now()
 	return p, nil
@@ -336,10 +316,6 @@ func (p *phaseRun) run(ctx context.Context) {
 	if p.batcher != nil {
 		p.batcher.Close()
 	}
-	for _, observer := range p.observers {
-		observer.Close()
-	}
-	p.notifications.Wait()
 	// Normal workers wait for their flight to publish before returning. Canceled runs
 	// are reported as incomplete and do not claim a fully settled load-count invariant.
 	p.elapsed.Store(int64(time.Since(p.started)))
@@ -350,18 +326,7 @@ func (p *phaseRun) run(ctx context.Context) {
 
 // key distributes traffic deterministically while keeping cache-friendly scenarios within a working set.
 func (p *phaseRun) key(ticket uint64) int {
-	count := p.config.records
-	switch p.index {
-	case 1, 8:
-		count = min(count, 4096)
-	case 2:
-		return 0
-	case 4:
-		window := int(time.Since(p.started) / (200 * time.Millisecond))
-		return (window*256 + int(ticket%256)) % count
-	case 5:
-		count = min(count, 64)
-	}
+	count := p.config.workingSet(p.index)
 	if count <= 0 {
 		return 0
 	}
@@ -376,16 +341,16 @@ func (p *phaseRun) perform(ctx context.Context, ticket uint64) {
 	var err error
 	returnsValue := true
 	switch {
-	case p.index == 8 && ticket%20 == 0:
+	case p.index == phaseMixed && ticket%20 == 0:
 		value = p.source.data[id]
 		value.Revision = ticket + 1
 		err = soroi.Set(p.client, id, value)
 		p.writes.Add(1)
-	case p.index == 8 && ticket%20 == 1:
+	case p.index == phaseMixed && ticket%20 == 1:
 		returnsValue = false
 		err = p.client.Invalidate(id, soroi.InvalidateOptions{Refetch: soroi.RefetchNone})
 		p.invalidations.Add(1)
-	case p.index == 8 && ticket%20 == 2:
+	case p.index == phaseMixed && ticket%20 == 2:
 		returnsValue = false
 		err = soroi.Update(p.client, id, func(previous record) (record, error) {
 			previous.Revision++
@@ -408,9 +373,6 @@ func (p *phaseRun) perform(ctx context.Context, ticket uint64) {
 			p.rejected.Add(1)
 		} else {
 			p.failures.Add(1)
-			if p.index == 5 && soroi.GetState[record](p.client, id).HasData {
-				p.retained.Add(1)
-			}
 		}
 	case returnsValue && !value.valid(id, p.config.payload):
 		p.corrupt.Add(1)
@@ -430,14 +392,25 @@ func (p *phaseRun) snapshot() phaseResult {
 	if elapsed == 0 {
 		elapsed = time.Since(p.started)
 	}
-	result := phaseResult{Name: phases[p.index].name, Seconds: elapsed.Seconds(), Completed: p.completed.Load(),
-		Success: p.success.Load(), Errors: p.failures.Load(), Rejected: p.rejected.Load(), Retained: p.retained.Load(),
-		Corrupt: p.corrupt.Load(), Writes: p.writes.Load(), Invalidations: p.invalidations.Load(),
-		SourceCalls: p.source.calls.Load(), SourceRecords: p.source.records.Load(), PeakSource: p.source.peak.Load(),
-		P50Micros: float64(p.latency.percentile(50)) / float64(time.Microsecond),
-		P95Micros: float64(p.latency.percentile(95)) / float64(time.Microsecond),
-		P99Micros: float64(p.latency.percentile(99)) / float64(time.Microsecond), Updates: p.updates.Load(),
-		Stats: p.client.Stats(), SuccessP99Micros: float64(p.successLatency.percentile(99)) / float64(time.Microsecond)}
+	result := phaseResult{
+		Name:             phases[p.index].name,
+		Seconds:          elapsed.Seconds(),
+		Completed:        p.completed.Load(),
+		Success:          p.success.Load(),
+		Errors:           p.failures.Load(),
+		Rejected:         p.rejected.Load(),
+		Corrupt:          p.corrupt.Load(),
+		Writes:           p.writes.Load(),
+		Invalidations:    p.invalidations.Load(),
+		SourceCalls:      p.source.calls.Load(),
+		SourceRecords:    p.source.records.Load(),
+		PeakSource:       p.source.peak.Load(),
+		P50Micros:        float64(p.latency.percentile(50)) / float64(time.Microsecond),
+		P95Micros:        float64(p.latency.percentile(95)) / float64(time.Microsecond),
+		P99Micros:        float64(p.latency.percentile(99)) / float64(time.Microsecond),
+		Stats:            p.client.Stats(),
+		SuccessP99Micros: float64(p.successLatency.percentile(99)) / float64(time.Microsecond),
+	}
 	if p.budget != nil {
 		stats := p.budget.Stats()
 		result.Active, result.Queued = stats.Active, stats.Queued

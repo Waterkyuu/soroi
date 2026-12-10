@@ -76,10 +76,6 @@ type model struct {
 	rate float64
 	// rates retains at most sixty throughput samples.
 	rates []float64
-	// hits retains at most sixty cache-hit percentages.
-	hits []float64
-	// latencies retains at most sixty p99 bucket ceilings.
-	latencies []float64
 	// memory is sampled with the same bounded cadence as the charts.
 	memory runtime.MemStats
 }
@@ -91,18 +87,16 @@ func newModel(ctx context.Context, engine *engine, auto bool) (model, error) {
 		return model{}, err
 	}
 	return model{
-		catalog:   catalog,
-		locale:    catalog.Locale("zh-CN"),
-		ctx:       ctx,
-		engine:    engine,
-		auto:      auto,
-		index:     -1,
-		width:     128,
-		height:    44,
-		results:   make([]phaseResult, 0),
-		rates:     make([]float64, 0, 60),
-		hits:      make([]float64, 0, 60),
-		latencies: make([]float64, 0, 60),
+		catalog: catalog,
+		locale:  catalog.Locale("zh-CN"),
+		ctx:     ctx,
+		engine:  engine,
+		auto:    auto,
+		index:   -1,
+		width:   128,
+		height:  44,
+		results: make([]phaseResult, 0),
+		rates:   make([]float64, 0, 60),
 	}, nil
 }
 
@@ -234,14 +228,12 @@ func (m *model) sample(now time.Time) {
 		m.rates = appendSample(m.rates, m.rate)
 	}
 	m.index, m.current, m.previous, m.sampledAt = index, current, current.Completed, now
-	m.hits = appendSample(m.hits, current.hitRate())
-	m.latencies = appendSample(m.latencies, current.P99Micros)
 	runtime.ReadMemStats(&m.memory)
 }
 
 // resetHistory discards phase-owned chart samples and waits for a new rate interval.
 func (m *model) resetHistory() {
-	m.rates, m.hits, m.latencies = m.rates[:0], m.hits[:0], m.latencies[:0]
+	m.rates = m.rates[:0]
 	m.rate, m.previous, m.sampledAt = 0, 0, time.Time{}
 }
 
@@ -300,23 +292,18 @@ func (m model) displayStatus() string {
 func (m model) View() tea.View {
 	status := m.displayStatus()
 	lines := m.overviewLines(status)
-	if m.details && m.width >= 76 && m.height >= 33 {
+	if (m.details || (m.report.Complete && m.suite)) && m.width >= 76 && m.height >= 24 {
 		lines = m.detailLines(status)
 	}
 	if m.width < 76 || m.height < 24 {
-		index := m.focusedPhase()
+		r := m.focusedResult()
 		lines = []string{
 			"soroi / " + status,
-			m.phaseText(index, "title"),
-			m.phaseText(index, "activity"),
-			m.phaseText(index, "watch"),
-			m.text("compact.counters", intl.Values{
-				"rate":  fmt.Sprintf("%.1f", m.current.hitRate()),
-				"calls": m.countText(float64(m.current.SourceCalls)),
-			}),
-			m.text("keys.compactRun"),
-			m.text("keys.compactMore"),
-			m.text("keys.language"),
+			m.datasetLine(), m.configurationLine(), m.phaseText(m.focusedPhase(), "title"),
+			m.text("perf.volume", intl.Values{"completed": m.locale.Number(float64(r.Completed))}),
+			m.text("perf.speed", intl.Values{"rate": m.rateValue(r)}),
+			m.text("perf.compactLatency", intl.Values{"p99": latencyText(r.P99Micros)}),
+			m.text("keys.compactRun") + "  " + m.text("keys.language"),
 		}
 	}
 	lines = lines[:min(len(lines), m.height)]
@@ -338,79 +325,124 @@ func (m model) focusedPhase() int {
 	return m.selected
 }
 
-// overviewLines explains the current experiment and emphasizes only its two relevant outcomes.
-func (m model) overviewLines(status string) []string {
-	index := m.focusedPhase()
-	scenario := phases[index]
-	r := m.current
-	if r.Name != scenario.name {
-		r = phaseResult{}
-		for _, result := range m.results {
-			if result.Name == scenario.name {
-				r = result
-			}
+// focusedResult reads only the displayed workload's counters, including completed manual selections.
+func (m model) focusedResult() phaseResult {
+	name := phases[m.focusedPhase()].name
+	if m.current.Name == name {
+		return m.current
+	}
+	for _, result := range m.results {
+		if result.Name == name {
+			return result
 		}
 	}
-	title := m.phaseText(index, "title")
-	step := m.text(
-		"overview.step",
-		intl.Values{"current": fmt.Sprintf("%02d", index+1), "total": fmt.Sprintf("%02d", len(phases))},
+	return phaseResult{}
+}
+
+// datasetLine makes configured source volume visible independently of how many operations have completed.
+func (m model) datasetLine() string {
+	config := m.engine.config
+	return m.text("perf.dataset", intl.Values{"records": m.countText(float64(config.records)),
+		"payload": config.payload, "mib": fmt.Sprintf("%.1f", float64(config.records)*float64(config.payload)/(1<<20))})
+}
+
+// configurationLine separates concurrent callers from the per-workload admission budget.
+func (m model) configurationLine() string {
+	config := m.engine.config
+	limit := m.text("perf.duration", intl.Values{"seconds": fmt.Sprintf("%.1f", config.duration.Seconds())})
+	if config.requests > 0 {
+		limit = m.text("perf.requests", intl.Values{"count": m.countText(float64(config.requests))})
+	}
+	return m.text("perf.configuration", intl.Values{"workers": config.workers, "limit": limit})
+}
+
+// workloadLine reports the addressed key count and simulated source cost rather than implying all records are scanned.
+func (m model) workloadLine(index int) string {
+	config := m.engine.config
+	delay := time.Duration(0)
+	if index == phaseSharing || index == phaseBatch {
+		delay = config.delay
+	}
+	line := m.text(
+		"perf.workingSet",
+		intl.Values{"records": m.countText(float64(config.workingSet(index))), "delay": delay.String()},
 	)
-	activity, watch := m.phaseText(index, "activity"), m.phaseText(index, "watch")
-	leftLabel, leftValue, rightLabel, rightValue := m.primaryMetrics(index, r)
-	if m.preparing {
-		title, step = m.text("overview.preparing"), m.text("overview.before")
-		activity = m.text("overview.preparingActivity")
-		watch = m.text("overview.preparingWatch")
-		leftValue, rightValue = "--", "--"
+	if index == phaseChurn || index == phaseBatch {
+		line += m.text("perf.capacity", intl.Values{"count": m.countText(float64(config.capacity))})
 	}
-	if m.report.Complete && m.suite {
-		title, step = m.text("overview.finished"), m.text("status.complete")
-		activity = m.text("overview.finishedActivity")
-		watch = m.text("overview.finishedWatch")
-		var completed, corrupt uint64
-		for _, result := range m.report.Phases {
-			completed, corrupt = completed+result.Completed, corrupt+result.Corrupt
+	return line
+}
+
+// rateValue shows interval throughput during a run and the workload's measured mean after it finishes.
+func (m model) rateValue(r phaseResult) string {
+	if r.Name == "" {
+		return "--"
+	}
+	if m.running {
+		if len(m.rates) == 0 {
+			return "--"
 		}
-		leftLabel, leftValue = m.text("metric.completedRequests"), m.countText(float64(completed))
-		rightLabel, rightValue = m.text("metric.dataCheckErrors"), m.countText(float64(corrupt))
+		return m.countText(m.rate)
+	}
+	return m.countText(r.rate())
+}
+
+// heapText labels the whole process's live heap, including source data and query state.
+func (m model) heapText() string {
+	if m.memory.HeapAlloc == 0 {
+		return "--"
+	}
+	return fmt.Sprintf("%.1f MiB", float64(m.memory.HeapAlloc)/(1<<20))
+}
+
+// overviewLines emphasizes operation volume, throughput, latency, and process memory for one workload.
+func (m model) overviewLines(status string) []string {
+	index, r := m.focusedPhase(), m.focusedResult()
+	title := m.phaseText(index, "title")
+	if m.preparing {
+		title = m.text("overview.preparing")
+	}
+	p99 := "--"
+	if r.Completed > 0 {
+		p99 = "~" + latencyText(r.P99Micros)
 	}
 	lines := []string{
 		paint("cyan", "soroi") + paint("dim", " / "+m.text("app.lab")),
-		paint("dim", m.text("app.subtitle")),
-		"",
-		paint("dim", step) + "    " + paint("green", status),
-		paint("white", title),
-		"",
-		paint("dim", m.text("overview.activity", intl.Values{"text": activity})),
-		paint("dim", m.text("overview.watch", intl.Values{"text": watch})),
-		"",
-		paint("dim", padColumn(leftLabel, 32)+" "+rightLabel),
-		paint("green", padColumn(leftValue, 32)+" "+rightValue),
-		"",
-		paint("dim", m.text("metric.throughput")),
-	}
-	lines = append(
-		lines,
-		paint("cyan", sparkline(m.rates, 34, 0))+"  "+m.throughputText(),
-		"",
-		paint("dim", m.text("metric.progress")),
-		paint("green", progressBar(m.progress(), 34))+fmt.Sprintf("  %.0f%%", 100*m.progress()),
+		m.datasetLine(),
+		paint("dim", m.configurationLine()),
 		"",
 		paint(
 			"dim",
-			m.text("overview.dataset", intl.Values{
-				"records": m.countText(float64(m.engine.config.records)),
-				"workers": m.engine.config.workers,
-			}),
+			m.text(
+				"overview.step",
+				intl.Values{"current": fmt.Sprintf("%02d", index+1), "total": fmt.Sprintf("%02d", len(phases))},
+			),
+		) + "    " + paint(
+			"green",
+			status,
 		),
+		paint("white", title),
+		paint("dim", m.workloadLine(index)),
+		"",
+		paint("dim", padColumn(m.text("perf.rateLabel"), 32)+" "+m.text("perf.latencyLabel")),
+		paint("green", padColumn(m.rateValue(r), 32)+" "+p99),
+		"",
+		m.text("perf.volume", intl.Values{"completed": m.locale.Number(float64(r.Completed))}),
+		m.text("perf.resources", intl.Values{"seconds": fmt.Sprintf("%.1f", r.Seconds), "heap": m.heapText()}),
+		paint("dim", m.text("perf.errors", intl.Values{"errors": r.Errors + r.Rejected, "corrupt": r.Corrupt})),
+		"",
+		paint("dim", m.text("metric.throughput")),
+		paint("cyan", sparkline(m.rates, 48, 0)) + "  " + m.throughputText(),
+		"",
+		paint("dim", m.text("metric.progress")),
+		paint("green", progressBar(m.progress(), 48)) + fmt.Sprintf("  %.0f%%", 100*m.progress()),
 		"",
 		m.text("keys.run"),
 		paint("dim", m.text("keys.overview")),
-	)
+	}
 	if m.width >= 116 {
 		for i, right := range gopher(m.monochrome) {
-			row := i + 3
+			row := i + 4
 			if row < len(lines) {
 				lines[row] += strings.Repeat(" ", max(2, 80-displayWidth(lines[row]))) + right
 			}
@@ -422,136 +454,42 @@ func (m model) overviewLines(status string) []string {
 	return lines
 }
 
-// primaryMetrics chooses the two counters that explain the scenario instead of displaying every statistic.
-func (m model) primaryMetrics(index int, r phaseResult) (leftLabel, leftValue, rightLabel, rightValue string) {
-	leftLabel, leftValue = m.text("metric.hitRate"), fmt.Sprintf("%.1f%%", r.hitRate())
-	rightLabel, rightValue = m.text("metric.backendCalls"), m.countText(float64(r.SourceCalls))
-	switch index {
-	case 2:
-		leftLabel, leftValue = m.text("metric.callerRequests"), m.countText(float64(r.Completed))
-	case 3:
-		leftLabel, leftValue = m.text("metric.cachedRecords"), m.countText(float64(r.Stats.CacheEntries))
-		rightLabel, rightValue = m.text("metric.evictions"), m.countText(float64(r.Stats.LRUEvictions))
-	case 4:
-		leftLabel, leftValue = m.text("metric.ageExpirations"), m.countText(float64(r.Stats.AgeExpirations))
-		rightLabel, rightValue = m.text("metric.idleCollections"), m.countText(float64(r.Stats.GCCollections))
-	case 5:
-		leftLabel, leftValue = m.text("metric.failedReads"), m.countText(float64(r.Errors))
-		rightLabel, rightValue = m.text("metric.oldDataKept"), m.countText(float64(r.Retained))
-	case 6:
-		leftLabel, leftValue = m.text("metric.acceptedRequests"), m.countText(float64(r.Success))
-		rightLabel, rightValue = m.text("metric.rejectedRequests"), m.countText(float64(r.Rejected))
-	case 7:
-		leftLabel, leftValue = m.text("metric.recordsLoaded"), m.countText(float64(r.SourceRecords))
-	case 8:
-		leftLabel, leftValue = m.text("metric.localWrites"), m.countText(float64(r.Writes))
-		rightLabel, rightValue = m.text("metric.hitRate"), fmt.Sprintf("%.1f%%", r.hitRate())
-	}
-	if r.Name == "" {
-		leftValue, rightValue = "--", "--"
-	}
-	return leftLabel, leftValue, rightLabel, rightValue
-}
-
-// detailLines exposes the full comparison and diagnostics only when explicitly requested.
+// detailLines compares workload means without combining different operations into one throughput score.
 func (m model) detailLines(status string) []string {
-	config := m.engine.config
 	lines := []string{
-		paint("cyan", "soroi") + paint("dim", " / "+m.text("detail.title")) + "    " + paint("green", status),
-		paint("dim", m.text("detail.subtitle")),
-		m.text("detail.configuration", intl.Values{
-			"records": compact(float64(config.records)), "payload": config.payload,
-			"workers": config.workers, "capacity": compact(float64(config.capacity)),
-		}),
-		paint("dim", strings.Repeat("─", 76)),
-		paint("white", fmt.Sprintf("%s %s %s %s %s", padColumn(m.text("table.scenario"), 24),
-			padColumn(m.text("table.rate"), 9), padColumn(m.text("table.hit"), 8),
-			padColumn(m.text("table.source"), 9), "p99~")),
+		paint("cyan", "soroi") + " / " + m.text("detail.title") + "    " + status,
+		m.datasetLine(), m.configurationLine(), "",
+		paint("white", padColumn(m.text("table.scenario"), 22)+
+			padColumn(m.text("table.completed"), 13)+padColumn(m.text("table.mean"), 14)+
+			padColumn("p99~", 10)+m.text("table.errors")),
 	}
+	var completed uint64
 	for i, scenario := range phases {
-		marker, shade := "·", "dim"
-		var result phaseResult
-		for _, finished := range m.results {
-			if finished.Name == scenario.name {
-				marker, shade, result = "✓", "green", finished
+		var r phaseResult
+		for _, result := range m.results {
+			if result.Name == scenario.name {
+				r = result
 			}
 		}
 		if m.running && m.index == i {
-			marker, shade, result = "●", "yellow", m.current
+			r = m.current
 		}
-		if !m.running && m.selected == i {
-			marker = ">"
+		count, rate, p99, failures := "--", "--", "--", "--"
+		if r.Name != "" {
+			completed += r.Completed
+			count, rate = m.countText(float64(r.Completed)), m.countText(r.rate())
+			p99, failures = latencyText(r.P99Micros), fmt.Sprintf("%d", r.Errors+r.Rejected+r.Corrupt)
 		}
-		row := fmt.Sprintf(
-			"%s %s %9s %7.1f%% %9s %7s",
-			marker,
-			padColumn(m.phaseText(i, "title"), 21),
-			compact(
-				result.rate(),
-			),
-			result.hitRate(),
-			compact(float64(result.SourceCalls)),
-			latencyText(result.P99Micros),
-		)
-		lines = append(lines, paint(shade, row))
+		lines = append(lines, padColumn(m.phaseText(i, "title"), 22)+padColumn(count, 13)+
+			padColumn(rate, 14)+padColumn(p99, 10)+failures)
 	}
-	r := m.current
-	rateLabel := m.text("metric.throughput")
-	rateText := m.throughputText()
-	rateWidth := max(1, min(48, m.width-displayWidth(rateLabel)-displayWidth(rateText)-3))
-	title := "--"
-	for i, scenario := range phases {
-		if scenario.name == r.Name {
-			title = m.phaseText(i, "title")
-		}
-	}
-	lines = append(lines, "", paint("dim", strings.Repeat("─", 76)))
-	lines = append(lines, m.text("detail.cache")+" / "+paint("white", title)+"    "+fmt.Sprintf("%.1fs", r.Seconds))
-	lines = append(lines, paint("green", progressBar(r.hitRate()/100, 38))+paint("white", "  "+
-		m.text("detail.freshHits", intl.Values{"rate": fmt.Sprintf("%5.1f", r.hitRate())})))
-	lines = append(
-		lines,
-		paint("green", m.text("detail.hits", intl.Values{"count": compact(float64(r.Stats.CacheHits))}))+"  "+
-			paint("yellow", m.text("detail.misses", intl.Values{"count": compact(float64(r.Stats.CacheMisses))}))+"  "+
-			m.text(
-				"detail.merged",
-				intl.Values{
-					"merged": compact(float64(r.Stats.MergedRequests)),
-					"loads":  compact(float64(r.Stats.Loads)),
-				},
-			),
-		m.text("detail.entries", intl.Values{"entries": compact(float64(r.Stats.CacheEntries)),
-			"lru": compact(float64(r.Stats.LRUEvictions)), "age": compact(float64(r.Stats.AgeExpirations)),
-			"idle": compact(float64(r.Stats.GCCollections))}),
-		m.text("detail.executor", intl.Values{"active": r.Active, "queued": r.Queued,
-			"rejected": compact(float64(r.Rejected)), "updates": compact(float64(r.Updates))}),
-		m.text(
-			"detail.outcomes",
-			intl.Values{"success": compact(float64(r.Success)), "errors": compact(float64(r.Errors)),
-				"retained": compact(float64(r.Retained)), "corrupt": r.Corrupt},
-		),
-		m.text("detail.writes", intl.Values{"writes": compact(float64(r.Writes)),
-			"invalidations": compact(float64(r.Invalidations)), "records": compact(float64(r.SourceRecords))}),
-		"",
-		paint("cyan", rateLabel+" ")+sparkline(m.rates, rateWidth, 0)+"  "+rateText,
-		paint("green", m.text("metric.hitRatio")+" ")+sparkline(m.hits, 48, 100)+fmt.Sprintf("  %.1f%%", r.hitRate()),
-		paint("yellow", m.text("metric.latency"))+sparkline(m.latencies, 48, 0)+"  ~"+latencyText(r.P99Micros),
-		m.text("detail.runtime", intl.Values{"p50": latencyText(r.P50Micros), "p95": latencyText(r.P95Micros),
-			"heap": fmt.Sprintf("%.1f", float64(m.memory.HeapAlloc)/(1<<20)), "gc": m.memory.NumGC,
-			"goroutines": runtime.NumGoroutine()}),
-		"",
-		m.text(
-			"detail.suite",
-		)+" / "+paint(
-			"green",
-			progressBar(m.progress(), 40),
-		)+fmt.Sprintf(
-			"  %.0f%%",
-			m.progress()*100,
-		),
-		paint("dim", m.text("detail.note", intl.Values{"p99": latencyText(r.SuccessP99Micros)})),
-		paint("dim", m.text("keys.details")),
-	)
+	r := m.focusedResult()
+	lines = append(lines, "", m.text("perf.total", intl.Values{"count": m.locale.Number(float64(completed))}),
+		m.text("perf.heap", intl.Values{"heap": m.heapText()}), "",
+		m.text("perf.summaryNote"), "", m.workloadLine(m.focusedPhase()),
+		m.text("perf.diagnostics", intl.Values{"hit": fmt.Sprintf("%.1f", r.hitRate()),
+			"loads": m.countText(float64(r.SourceCalls)), "writes": m.countText(float64(r.Writes))}),
+		"", m.text("keys.details"))
 	if m.err != nil {
 		lines = append(lines, paint("red", m.err.Error()))
 	}

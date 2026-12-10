@@ -1,8 +1,7 @@
 {
   "app": {
-    "title": "query stress console",
-    "lab": "cache lab",
-    "subtitle": "Run queries against a local test dataset."
+    "title": "performance console",
+    "lab": "performance"
   },
   "status": {
     "ready": "READY",
@@ -12,124 +11,69 @@
     "stopped": "STOPPED"
   },
   "overview": {
-    "step": "STEP {current} / {total}",
-    "activity": "{text}",
-    "watch": "{text}",
-    "before": "BEFORE THE TEST",
-    "preparing": "Preparing the dataset",
-    "preparingActivity": "Generating source records; measured traffic has not started.",
-    "preparingWatch": "The selected workload starts when the dataset is ready.",
-    "finished": "All scenarios finished",
-    "finishedActivity": "All nine scenarios have finished.",
-    "finishedWatch": "Press d to inspect the complete results for each scenario.",
-    "dataset": "{records} test records / up to {workers} simultaneous operations"
+    "step": "TEST {current} / {total}",
+    "preparing": "Preparing dataset"
   },
   "metric": {
-    "hitRate": "READS FROM CACHE",
-    "backendCalls": "ACTUAL DATA LOADS",
-    "callerRequests": "READ REQUESTS",
-    "cachedRecords": "RECORDS IN CACHE",
-    "evictions": "REMOVED TO MAKE ROOM",
-    "ageExpirations": "REMOVED AFTER AGE LIMIT",
-    "idleCollections": "REMOVED AFTER DISUSE",
-    "failedReads": "FAILED LOADS",
-    "oldDataKept": "PREVIOUS DATA KEPT",
-    "acceptedRequests": "COMPLETED",
-    "rejectedRequests": "REJECTED",
-    "recordsLoaded": "RECORDS LOADED",
-    "localWrites": "CACHE WRITES",
-    "completedRequests": "COMPLETED OPERATIONS",
-    "dataCheckErrors": "DATA CHECK ERRORS",
-    "throughput": "Processing speed over time",
-    "progress": "RUN PROGRESS",
-    "hitRatio": "Hit ratio",
-    "latency": "Latency p99",
+    "throughput": "Operations per second over time",
+    "progress": "PROGRESS",
     "waiting": "Waiting for a sample",
     "rate": "{value} operations/s"
   },
   "keys": {
-    "run": "a: run all   enter: run / stop   j/k: choose a scenario",
-    "overview": "d: details   l: 中文   q: quit",
-    "details": "d: overview   l: 中文   a: run all   enter: run / stop   q: quit",
-    "compactRun": "a: run all  enter: run/stop",
-    "compactMore": "d: details  j/k: choose  q: quit",
+    "run": "a: run all   enter: run / stop   j/k: select test",
+    "overview": "d: results   l: 中文   q: quit",
+    "details": "d: workload   l: 中文   a: run all   enter: run / stop   q: quit",
+    "compactRun": "a: run all  enter: run/stop  q: quit",
     "language": "l: 中文"
   },
-  "compact": {
-    "counters": "{rate}% from cache | {calls} actual loads"
-  },
   "detail": {
-    "title": "detailed measurements",
-    "subtitle": "Actual scenario counters / press d to return to the guided view",
-    "configuration": "{records} records x {payload} B | {workers} workers | LRU cap {capacity}",
-    "cache": "Cache",
-    "freshHits": "{rate}% fresh hits",
-    "hits": "{count} hits",
-    "misses": "{count} misses",
-    "merged": "{merged} merged  {loads} shared loads",
-    "entries": "Entries {entries}  LRU {lru}  age {age}  idle GC {idle}",
-    "executor": "Executor active {active} queued {queued}  rejected {rejected}  updates {updates}",
-    "outcomes": "Success {success} errors {errors} retained {retained} corrupt {corrupt}",
-    "writes": "Writes {writes} invalidations {invalidations} source records {records}",
-    "runtime": "p50~ {p50} p95~ {p95}  heap {heap} MiB  Go GCs {gc}  goroutines {goroutines}",
-    "suite": "Suite",
-    "note": "All-call p99~ | success p99~ {p99} | closed-loop synthetic traffic"
+    "title": "performance results"
   },
   "table": {
-    "scenario": "Scenario",
-    "rate": "ops/s",
-    "hit": "hit",
-    "source": "loads"
-  },
-  "phase": {
-    "cold": {
-      "title": "First reads",
-      "activity": "Read different records, starting with an empty cache.",
-      "watch": "First reads need to load data, so few reads come directly from cache."
-    },
-    "warm": {
-      "title": "Repeated reads",
-      "activity": "Read records that have already been put in the cache.",
-      "watch": "Most reads can return directly, with few actual data loads."
-    },
-    "sharing": {
-      "title": "Same record at once",
-      "activity": "Several requests read the same record at the same time.",
-      "watch": "Requests share a loading result, so actual loads are fewer than reads."
-    },
-    "lru": {
-      "title": "Cache size limit",
-      "activity": "Read different records with a limit on the cache size.",
-      "watch": "When full, the cache removes less recently read records to make room."
-    },
-    "gc": {
-      "title": "Cache cleanup",
-      "activity": "Read one group of records, then move to another group.",
-      "watch": "Records are removed after the age limit or a period without use."
-    },
-    "recovery": {
-      "title": "Load failures",
-      "activity": "Some data loads fail temporarily, then return to normal.",
-      "watch": "Previously cached data stays available, and loading resumes after recovery."
-    },
-    "overload": {
-      "title": "Request limits",
-      "activity": "Send more requests than can be processed at once.",
-      "watch": "Processing and waiting have limits; extra requests are rejected."
-    },
-    "batch": {
-      "title": "Reading in batches",
-      "activity": "Load several requested records together.",
-      "watch": "One load can return several records, reducing the number of loads."
-    },
-    "mixed": {
-      "title": "Reading and writing",
-      "activity": "Read data while changing some records in the cache.",
-      "watch": "Some reads can use the cache; others need to load data again."
-    }
+    "scenario": "Workload",
+    "completed": "Operations",
+    "mean": "Mean ops/s",
+    "errors": "Errors"
   },
   "number": {
     "tenThousands": "{value} x 10,000",
     "hundredMillions": "{value} x 100,000,000"
+  },
+  "phase": {
+    "warm": {
+      "title": "Cache reads"
+    },
+    "lru": {
+      "title": "Distinct reads"
+    },
+    "sharing": {
+      "title": "Shared-key reads"
+    },
+    "batch": {
+      "title": "Batch reads"
+    },
+    "mixed": {
+      "title": "Mixed reads/writes"
+    }
+  },
+  "perf": {
+    "dataset": "Dataset {records} records × {payload} B = {mib} MiB",
+    "duration": "{seconds}s per test",
+    "requests": "{count} operations per test",
+    "configuration": "Concurrency {workers} / {limit}",
+    "workingSet": "Keys {records} / Simulated load delay {delay}",
+    "capacity": " / Cache cap {count}",
+    "volume": "Completed operations {completed}",
+    "speed": "{rate} operations/s",
+    "compactLatency": "p99 latency (~) {p99}",
+    "rateLabel": "OPS/SECOND",
+    "latencyLabel": "99th percentile latency (~)",
+    "resources": "Elapsed {seconds}s / Process heap {heap} (includes dataset)",
+    "errors": "Failed {errors} / Invalid data {corrupt}",
+    "total": "Total completed operations {count}",
+    "heap": "Current process heap {heap} (includes dataset and cache)",
+    "summaryNote": "Mean = operations / elapsed time; p99 is an approximate upper bound.",
+    "diagnostics": "Selected: cache reads {hit}% / actual loads {loads} / writes {writes}"
   }
 }
