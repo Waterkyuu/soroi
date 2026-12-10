@@ -1,0 +1,23 @@
+# Desktop pagination with soroi and MyGo
+
+This native desktop app uses MyGo `v1.0.0-beta.10` and the soroi library from this checkout. It displays a project directory with three numbered pages. A local sample data source waits 1.7 seconds per request so the loading skeleton is visible.
+
+## Run
+
+With Go 1.27.3 or later, run from the repository root:
+
+```sh
+cd examples/desktop
+go run .
+```
+
+1. Click **Open projects**. Page 1 shows a skeleton, then its rows. **Source requests** shows `1`.
+2. Click **2**. Page 2 shows the skeleton, then its rows. The counter increases to `2`.
+3. Click **Previous**. Page 1 appears immediately with **soroi cache hit** and the counter stays at `2`.
+4. Click **Back to home**, then **Open projects**. Page 1 appears immediately again and the counter stays at `2`.
+
+## Cache behavior
+
+The window owns one `soroi.Client`. Each page subscribes with `soroi.Query` and its own key, such as `projects/page/1`. The view reads `Snapshot()` when it mounts, so cached rows can appear in the first frame. `Updates()` delivers later states to the MyGo UI thread for the skeleton and loaded rows. Changing pages or leaving the route closes the subscription. The client keeps results fresh for ten minutes and lives until the app exits.
+
+Run the desktop example tests with `go test -race ./...` from this directory.
