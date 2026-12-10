@@ -4,6 +4,8 @@ import (
 	"fmt"
 	"math"
 	"strings"
+
+	"github.com/charmbracelet/x/ansi"
 )
 
 // paint applies the console's restrained status palette without changing the terminal background.
@@ -26,43 +28,14 @@ func paint(shade, text string) string {
 	return "\x1b[38;2;" + code + "m" + text + "\x1b[39m"
 }
 
-// fitLine clips only visible glyphs while preserving this renderer's ANSI color sequences.
+// fitLine clips by terminal columns without splitting wide characters or ANSI color sequences.
 func fitLine(text string, width int) string {
-	var output strings.Builder
-	visible, escape := 0, false
-	for _, char := range text {
-		if char == '\x1b' {
-			escape = true
-		}
-		if !escape {
-			if visible >= width {
-				break
-			}
-			visible++
-		}
-		output.WriteRune(char)
-		if escape && char == 'm' {
-			escape = false
-		}
-	}
-	return output.String() + "\x1b[0m"
+	return ansi.Truncate(text, width, "") + "\x1b[0m"
 }
 
-// displayWidth counts the single-column glyphs and ANSI SGR sequences emitted by this console.
+// displayWidth measures terminal columns, including Chinese guidance and styled mascot pixels.
 func displayWidth(text string) int {
-	width, escape := 0, false
-	for _, char := range text {
-		if char == '\x1b' {
-			escape = true
-		}
-		if !escape {
-			width++
-		}
-		if escape && char == 'm' {
-			escape = false
-		}
-	}
-	return width
+	return ansi.StringWidth(text)
 }
 
 // progressBar renders a clamped proportion without inventing progress for unmeasured work.

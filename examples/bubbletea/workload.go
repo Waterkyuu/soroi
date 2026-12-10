@@ -57,19 +57,30 @@ type phase struct {
 	name string
 	// detail explains the workload and avoids attributing simulated behavior to a real service.
 	detail string
+	// watch identifies the outcome a reader should look for in this scenario.
+	watch string
 }
 
 // phases keeps the same scenario order in interactive, automated, and headless runs.
 var phases = [...]phase{
-	{name: "Cold scan", detail: "Full keyspace / empty bounded cache / unique reads"},
-	{name: "Warm cache", detail: "Preloaded working set / fresh Fetch hits / no source I/O"},
-	{name: "Load sharing", detail: "One stale key / concurrent callers / one shared flight"},
-	{name: "LRU churn", detail: "Full keyspace / strict capacity / synchronous eviction"},
-	{name: "Age + idle GC", detail: "Moving working set / MaxAge 100ms / GCTime 150ms"},
-	{name: "Failure recovery", detail: "Preloaded data / failing keys / one retry / retained results"},
-	{name: "Overload guard", detail: "Bounded Executor / slow source / explicit queue rejection"},
-	{name: "Batch loading", detail: "Distinct keys / 1ms collection / up to 128 keys per callback"},
-	{name: "Mixed writes", detail: "Fetch / Set / Update / explicit invalidation"},
+	{name: "Cold scan", detail: "从空缓存开始，依次读取大量不同的记录。",
+		watch: "首次读取需要回源，命中率低是正常现象。"},
+	{name: "Warm cache", detail: "数据已提前放入缓存，反复读取相同记录。",
+		watch: "看命中率升高，回源次数接近零。"},
+	{name: "Load sharing", detail: "多个调用者同时请求同一条数据。",
+		watch: "看许多请求合并成少量回源。"},
+	{name: "LRU churn", detail: "读取的数据量超过缓存容量。",
+		watch: "看旧数据被淘汰，条目数保持在容量内。"},
+	{name: "Age + idle GC", detail: "切换到新记录，让旧数据过期或闲置。",
+		watch: "看过期数据和闲置数据被自动移除。"},
+	{name: "Failure recovery", detail: "让部分回源暂时失败，再恢复后端。",
+		watch: "看请求失败时，旧数据仍然可以使用。"},
+	{name: "Overload guard", detail: "发送超出后端并发预算的请求。",
+		watch: "看过量请求被拒绝，避免队列无限增长。"},
+	{name: "Batch loading", detail: "把不同记录的请求收集成批，一起读取。",
+		watch: "看多条记录只需少量后端调用。"},
+	{name: "Mixed writes", detail: "同时进行缓存读取、本地写入和失效操作。",
+		watch: "看写入持续发生时，读取仍能命中缓存。"},
 }
 
 // engine owns the source dataset and publishes only snapshots to the terminal.

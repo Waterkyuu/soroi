@@ -51,6 +51,8 @@ type model struct {
 	height int
 	// monochrome selects a readable mascot when the terminal explicitly disables color.
 	monochrome bool
+	// details replaces the guided overview with the complete measurement table on demand.
+	details bool
 	// current stores the most recently sampled scenario counters.
 	current phaseResult
 	// results holds fully drained scenarios from this run.
@@ -139,6 +141,8 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			return m, tea.Quit
 		case "a":
 			return m.start(-1)
+		case "d":
+			m.details = !m.details
 		case "enter", "space", "r":
 			if m.running {
 				m.cancel()
@@ -205,8 +209,8 @@ func appendSample(history []float64, value float64) []float64 {
 	return append(history, value)
 }
 
-// View renders the build-console-inspired layout and never traverses the source dataset.
-func (m model) View() tea.View {
+// displayStatus describes the run lifecycle independently of which measurement page is visible.
+func (m model) displayStatus() string {
 	status := "READY"
 	if m.running {
 		status = "RUNNING"
@@ -220,18 +224,181 @@ func (m model) View() tea.View {
 	if m.err != nil {
 		status = "STOPPED"
 	}
+	return status
+}
+
+// View defaults to one explained scenario, with secondary statistics on a separate details page.
+func (m model) View() tea.View {
+	status := m.displayStatus()
+	lines := m.overviewLines(status)
+	if m.details && m.width >= 76 && m.height >= 33 {
+		lines = m.detailLines(status)
+	}
+	if m.width < 76 || m.height < 24 {
+		index := m.focusedPhase()
+		lines = []string{
+			"soroi / " + status,
+			phases[index].name,
+			phases[index].detail,
+			fmt.Sprintf(
+				"%.1f%% cache hits | %s backend calls",
+				m.current.hitRate(),
+				compact(float64(m.current.SourceCalls)),
+			),
+			"a: run all  enter: run/stop",
+			"d: details  j/k: choose  q: quit",
+		}
+	}
+	lines = lines[:min(len(lines), m.height)]
+	for i := range lines {
+		lines[i] = fitLine(lines[i], m.width)
+	}
+	view := tea.NewView(strings.Join(lines, "\n"))
+	view.AltScreen, view.WindowTitle = true, "soroi / query stress console"
+	view.BackgroundColor = color.RGBA{R: 23, G: 23, B: 23, A: 255}
+	view.ForegroundColor = color.RGBA{R: 197, G: 201, B: 207, A: 255}
+	return view
+}
+
+// focusedPhase follows an active run while allowing the idle screen to preview one selected scenario.
+func (m model) focusedPhase() int {
+	if m.running && m.index >= 0 {
+		return m.index
+	}
+	return m.selected
+}
+
+// overviewLines explains the current experiment and emphasizes only its two relevant outcomes.
+func (m model) overviewLines(status string) []string {
+	index := m.focusedPhase()
+	scenario := phases[index]
+	r := m.current
+	if r.Name != scenario.name {
+		r = phaseResult{}
+		for _, result := range m.results {
+			if result.Name == scenario.name {
+				r = result
+			}
+		}
+	}
+	title := scenario.name
+	step := fmt.Sprintf("STEP %02d / %02d", index+1, len(phases))
+	activity, watch := scenario.detail, scenario.watch
+	leftLabel, leftValue, rightLabel, rightValue := primaryMetrics(index, r)
+	if m.preparing {
+		title, step = "Preparing the dataset", "BEFORE THE TEST"
+		activity = "正在生成源数据，压测尚未开始。"
+		watch = "数据准备完成后将进入第一个场景。"
+		leftValue, rightValue = "--", "--"
+	}
+	if m.report.Complete && m.suite {
+		title, step = "All scenarios finished", "COMPLETE"
+		activity = "九个场景已运行完成。"
+		watch = "按 d 查看每个场景的完整结果。"
+		var completed, corrupt uint64
+		for _, result := range m.report.Phases {
+			completed, corrupt = completed+result.Completed, corrupt+result.Corrupt
+		}
+		leftLabel, leftValue = "COMPLETED REQUESTS", compact(float64(completed))
+		rightLabel, rightValue = "DATA CHECK ERRORS", compact(float64(corrupt))
+	}
+	lines := []string{
+		paint("cyan", "soroi") + paint("dim", " / cache lab"),
+		paint("dim", "One scenario at a time. Watch what the cache changes."),
+		"",
+		paint("dim", step) + "    " + paint("green", status),
+		paint("white", title),
+		"",
+		paint("dim", "正在做："+activity),
+		paint("dim", "重点看："+watch),
+		"",
+		paint("dim", fmt.Sprintf("%-32s %s", leftLabel, rightLabel)),
+		paint("green", fmt.Sprintf("%-32s %s", leftValue, rightValue)),
+		"",
+		paint("dim", "Throughput"),
+	}
+	rate := m.rate
+	if !m.running {
+		rate = r.rate()
+	}
+	lines = append(
+		lines,
+		paint("cyan", sparkline(m.rates, 34, 0))+"  "+compact(rate)+" op/s",
+		"",
+		paint("dim", "PROGRESS"),
+		paint("green", progressBar(m.progress(), 34))+fmt.Sprintf("  %.0f%%", 100*m.progress()),
+		"",
+		paint(
+			"dim",
+			fmt.Sprintf(
+				"%s source records / %d concurrent callers",
+				compact(float64(m.engine.config.records)),
+				m.engine.config.workers,
+			),
+		),
+		"",
+		"a: run all   enter: run / stop   j/k: choose a scenario",
+		paint("dim", "d: details   q: quit"),
+	)
+	if m.width >= 116 {
+		for i, right := range gopher(m.monochrome) {
+			row := i + 3
+			if row < len(lines) {
+				lines[row] += strings.Repeat(" ", max(2, 80-displayWidth(lines[row]))) + right
+			}
+		}
+	}
+	if m.err != nil {
+		lines = append(lines, paint("red", m.err.Error()))
+	}
+	return lines
+}
+
+// primaryMetrics chooses the two counters that explain the scenario instead of displaying every statistic.
+func primaryMetrics(index int, r phaseResult) (leftLabel, leftValue, rightLabel, rightValue string) {
+	leftLabel, leftValue = "CACHE HIT RATE", fmt.Sprintf("%.1f%%", r.hitRate())
+	rightLabel, rightValue = "BACKEND CALLS", compact(float64(r.SourceCalls))
+	switch index {
+	case 2:
+		leftLabel, leftValue = "CALLER REQUESTS", compact(float64(r.Completed))
+	case 3:
+		leftLabel, leftValue = "CACHED RECORDS", compact(float64(r.Stats.CacheEntries))
+		rightLabel, rightValue = "EVICTIONS", compact(float64(r.Stats.LRUEvictions))
+	case 4:
+		leftLabel, leftValue = "AGE EXPIRATIONS", compact(float64(r.Stats.AgeExpirations))
+		rightLabel, rightValue = "IDLE COLLECTIONS", compact(float64(r.Stats.GCCollections))
+	case 5:
+		leftLabel, leftValue = "FAILED READS", compact(float64(r.Errors))
+		rightLabel, rightValue = "OLD DATA KEPT", compact(float64(r.Retained))
+	case 6:
+		leftLabel, leftValue = "ACCEPTED REQUESTS", compact(float64(r.Success))
+		rightLabel, rightValue = "REJECTED REQUESTS", compact(float64(r.Rejected))
+	case 7:
+		leftLabel, leftValue = "RECORDS LOADED", compact(float64(r.SourceRecords))
+	case 8:
+		leftLabel, leftValue = "LOCAL WRITES", compact(float64(r.Writes))
+		rightLabel, rightValue = "CACHE HIT RATE", fmt.Sprintf("%.1f%%", r.hitRate())
+	}
+	if r.Name == "" {
+		leftValue, rightValue = "--", "--"
+	}
+	return leftLabel, leftValue, rightLabel, rightValue
+}
+
+// detailLines exposes the full comparison and diagnostics only when explicitly requested.
+func (m model) detailLines(status string) []string {
 	lines := []string{
 		paint(
 			"cyan",
 			"soroi",
 		) + paint(
 			"dim",
-			" / query stress console",
+			" / detailed measurements",
 		) + "                         " + paint(
 			"green",
 			status,
 		),
-		paint("dim", "$ soroi-bubbletea --auto     preview 3 / local synthetic workload"),
+		paint("dim", "Actual scenario counters / press d to return to the guided view"),
 		m.engine.config.configurationLine(),
 		paint("dim", strings.Repeat("─", 76)),
 		paint("white", fmt.Sprintf("%-24s %9s %8s %9s %8s", "Scenario", "ops/s", "hit", "source", "p99~")),
@@ -301,15 +468,6 @@ func (m model) View() tea.View {
 		compact(float64(r.Errors)), compact(float64(r.Retained)), r.Corrupt))
 	lines = append(lines, fmt.Sprintf("Writes %-9s invalidations %-7s source records %s", compact(float64(r.Writes)),
 		compact(float64(r.Invalidations)), compact(float64(r.SourceRecords))))
-	if m.width >= 116 {
-		mascot := gopher(m.monochrome)
-		for i, right := range mascot {
-			row := i + 4
-			if row < len(lines) {
-				lines[row] += strings.Repeat(" ", max(2, 80-displayWidth(lines[row]))) + right
-			}
-		}
-	}
 	lines = append(lines, "", paint("cyan", "Throughput ")+sparkline(m.rates, 48, 0)+"  "+compact(m.rate)+" op/s")
 	lines = append(lines, paint("green", "Hit ratio  ")+sparkline(m.hits, 48, 100)+fmt.Sprintf("  %.1f%%", r.hitRate()))
 	lines = append(lines, paint("yellow", "Latency p99")+sparkline(m.latencies, 48, 0)+"  ~"+latencyText(r.P99Micros))
@@ -331,25 +489,11 @@ func (m model) View() tea.View {
 			"All-call p99~ | success p99~ "+latencyText(r.SuccessP99Micros)+" | closed-loop synthetic traffic",
 		),
 	)
-	lines = append(lines, paint("dim", "a: run suite   j/k: select   enter: run / stop   q: drain and quit"))
+	lines = append(lines, paint("dim", "d: overview   a: run all   enter: run / stop   q: quit"))
 	if m.err != nil {
 		lines = append(lines, paint("red", m.err.Error()))
 	}
-	if m.width < 76 || m.height < 33 {
-		lines = []string{"soroi / " + status, m.engine.config.configurationLine(), r.Name,
-			fmt.Sprintf("%s op/s | %.1f%% hit", compact(m.rate), r.hitRate()),
-			fmt.Sprintf("%s ops | %s source", compact(float64(r.Completed)), compact(float64(r.SourceCalls))),
-			"Resize to 116x34 for full view", "a: suite  enter: run/stop  q: quit"}
-	}
-	lines = lines[:min(len(lines), m.height)]
-	for i := range lines {
-		lines[i] = fitLine(lines[i], m.width)
-	}
-	view := tea.NewView(strings.Join(lines, "\n"))
-	view.AltScreen, view.WindowTitle = true, "soroi / query stress console"
-	view.BackgroundColor = color.RGBA{R: 23, G: 23, B: 23, A: 255}
-	view.ForegroundColor = color.RGBA{R: 197, G: 201, B: 207, A: 255}
-	return view
+	return lines
 }
 
 // progress reports completion of the requested run, excluding dataset preparation.
