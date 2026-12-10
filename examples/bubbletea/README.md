@@ -1,9 +1,9 @@
 # soroi performance console
 
 A Bubble Tea v2 terminal for running soroi performance workloads. The main view
-shows dataset size, concurrent callers, completed operations, throughput, p99
-latency, elapsed time, errors, and process heap. A result table compares all five
-workloads after completion.
+shows dataset size, concurrent callers, completed operations, throughput, memory
+allocation, and workload-specific cache evidence. A result table compares all five
+workloads and their actual load counts after completion.
 
 ## Run
 
@@ -57,10 +57,17 @@ and additional subscribers are excluded from measured traffic.
 - **Throughput:** the current 200 ms interval while running. Completed workloads
   and result-table rows show completed operations divided by actual elapsed time.
   Different workloads are not combined into one throughput score.
-- **Latency:** approximate upper bounds of power-of-two microsecond buckets.
-  p99 includes all completed outcomes; errors remain visible next to performance.
-- **Heap:** live Go process heap, including the dataset and other retained
-  allocations. It is neither cache-only memory nor per-workload peak memory.
+- **Allocations:** process `TotalAlloc` and `Mallocs` deltas since this workload's
+  preparation finished. `B/op` and `allocs/op` divide these deltas by completed
+  operations. Source generation and preloading are excluded; UI and telemetry
+  allocations during the run are included. These are integration measurements,
+  not library-only allocation counts. Small positive values display a lower-than
+  threshold instead of rounding to zero.
+- **Cache evidence:** cache reads show hits and hit rate; distinct reads show
+  retained entries and eviction; shared-key reads show requests and merged
+  requests; batch reads show records and mean batch size; mixed traffic shows
+  hits and writes. Every workload shows its own actual source callback count.
+  The result table preserves each workload's evidence and loads separately.
 
 The shared-key and batch workloads default to **2 ms simulated source latency**.
 Their throughput includes that wait and cannot be compared directly with pure
@@ -68,7 +75,7 @@ cache reads as a measure of cache overhead. Use `-backend-delay=0` when measurin
 without simulated I/O. Batch collection still has its 1 ms window.
 
 Chart samples reset when the workload changes. The final table appears
-automatically after the suite. Chinese display magnitudes use 万 and 亿; reports
+automatically after the suite; `d` returns to the selected workload. Chinese display magnitudes use 万 and 亿; reports
 preserve original numeric counters. The terminal uses embedded go-intl v0.2.0
 JSON catalogs in `locales/en.json` and `locales/zh-CN.json`.
 

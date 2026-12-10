@@ -3,8 +3,9 @@
 [简体中文](bubbletea.zh-CN.md)
 
 The [performance console](../examples/bubbletea/) uses Bubble Tea to run soroi query workloads
-against a local dataset and displays operation volume, throughput, latency, and
-memory. It runs five distinct workloads and shows a comparison table when done.
+against a local dataset and displays operation volume, throughput, allocation
+cost, and workload-specific cache evidence. It runs five distinct workloads and
+shows a comparison table when done.
 
 ## Running the console
 
@@ -38,7 +39,7 @@ table needs 76 columns by 24 rows. Smaller windows show compact measurements.
 Use `j`/`k` or arrow keys to select a workload, then enter, space, or `r` to run
 it. Press those keys again to stop admission and drain active operations. `q` or
 ctrl+c cancels and exits after work drains. Press `d` for the comparison table.
-The table appears automatically after a complete suite.
+The table appears automatically after a complete suite; `d` returns to the selected workload.
 
 | Workload | Measured operation |
 | --- | --- |
@@ -111,9 +112,11 @@ allowance is limited to 1 GiB; cache and runtime allocations are additional.
 | Completed operations | Finished calls, including writes, invalidation, and errors; repeated access counts again |
 | Live operations/second | Completed-operation deltas sampled every 200 ms |
 | Result-table mean | Workload completed operations divided by its actual elapsed time |
-| p50/p95/p99 | Approximate upper bounds of power-of-two microsecond buckets, including all outcomes |
+| B/op | Process allocated bytes since workload preparation divided by completed operations |
+| allocs/op | Process allocation count since workload preparation divided by completed operations |
 | Errors | Failed operations, rejected work, or invalid returned data; shown with performance |
-| Process heap | Live Go heap including source data and other retained allocations |
+| Allocated bytes | This workload’s `TotalAlloc` delta, excluding dataset preparation and preloading |
+| Cache evidence | Hits/rate for cached reads, entries/eviction for distinct reads, requests/merging for shared reads, records/batch size for batching, hits/writes for mixed traffic |
 | Actual loads | Physical backend callback entries; a bulk callback can return several records |
 
 Chart histories reset at workload changes. An unmeasured interval is displayed
@@ -128,10 +131,14 @@ workload. The dataset is shared and immutable. Successful data returns are
 validated for identity, payload length, and boundary bytes. Reads do not copy or
 scan the full payload, so record size is not a memory-bandwidth measurement.
 
-Heap describes the whole Go process, not cache-only memory or per-workload peak
-memory. The console is a closed-loop synthetic integration test with terminal
-and instrumentation overhead. It is separate from soroi's cache microbenchmark
-matrix and does not by itself establish production latency guarantees.
+Allocation baselines reset for each workload after preparation and preloading.
+The counters measure the whole Go process, including terminal rendering and
+telemetry during the run. They are allocation deltas rather than live heap size,
+and do not isolate allocations made by soroi alone. Small positive averages are
+shown as a lower-than threshold rather than rounded to zero. Cache evidence and
+actual load counts are also scoped to each workload and preserved in the table.
+The console is a closed-loop integration test separate from the library's cache
+microbenchmark matrix.
 
 ## Complete examples and related guides
 
