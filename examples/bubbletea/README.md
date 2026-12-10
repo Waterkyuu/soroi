@@ -27,6 +27,12 @@ dataset contains 1,000,000 actual records with 256 payload bytes each. Payloads
 alone occupy about 244 MiB, plus record headers and runtime/cache overhead.
 Dataset preparation happens off the UI loop and is excluded from phase timing.
 
+Charts show only the current scenario. Automatic phase transitions and idle
+scenario selection clear their histories. Throughput displays `-- op/s` until
+a complete sampling interval exists, then shows the latest interval rate.
+Completed charts retain their final samples; the separate progress bar shows
+run completion.
+
 | Key | Action |
 | --- | --- |
 | `a` | Run all nine scenarios |

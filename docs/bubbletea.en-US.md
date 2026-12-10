@@ -110,7 +110,7 @@ record-header allowance is limited to 1 GiB; cache/runtime memory is additional.
 | Shared loads, merged | Core flights and callers joining existing flights |
 | Source callbacks, records | Independently counted physical backend entries and requested records |
 | Table ops/s | All completed caller operations divided by measured phase time |
-| Throughput chart | Completed-operation deltas sampled every 200 ms |
+| Throughput history | Current scenario only; completed-operation deltas sampled every 200 ms. The value is the latest interval rate. Histories reset when scenarios change; `-- op/s` means no interval has been measured yet. |
 | p50/p95/p99 | Approximate upper bounds of power-of-two microsecond buckets; all outcomes |
 | Success p99 | Successful-operation latency only, excluding fast rejection |
 | Entries, LRU, age, idle GC | Actual retained-entry and removal statistics |
