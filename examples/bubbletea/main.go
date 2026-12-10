@@ -64,7 +64,11 @@ func runDashboard(ctx context.Context, config settings, auto bool, options ...te
 	lifetime, cancel := context.WithCancel(ctx)
 	defer cancel()
 	options = append(options, tea.WithContext(lifetime), tea.WithFPS(15))
-	final, err := tea.NewProgram(newModel(lifetime, newEngine(config), auto), options...).Run()
+	initial, err := newModel(lifetime, newEngine(config), auto)
+	if err != nil {
+		return runReport{}, err
+	}
+	final, err := tea.NewProgram(initial, options...).Run()
 	if err != nil {
 		return runReport{}, fmt.Errorf("run stress console: %w", err)
 	}

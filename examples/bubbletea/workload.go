@@ -53,34 +53,23 @@ func (s settings) validate() error {
 
 // phase describes the fixed workload and the soroi behavior it demonstrates.
 type phase struct {
-	// name is the stable scenario label in the terminal and report.
+	// name is the stable English scenario label in numeric reports.
 	name string
-	// detail explains the workload and avoids attributing simulated behavior to a real service.
-	detail string
-	// watch identifies the outcome a reader should look for in this scenario.
-	watch string
+	// id binds presentation translations while name stays stable in numeric reports.
+	id string
 }
 
 // phases keeps the same scenario order in interactive, automated, and headless runs.
 var phases = [...]phase{
-	{name: "Cold scan", detail: "从空缓存开始，依次读取大量不同的记录。",
-		watch: "首次读取需要回源，命中率低是正常现象。"},
-	{name: "Warm cache", detail: "数据已提前放入缓存，反复读取相同记录。",
-		watch: "看命中率升高，回源次数接近零。"},
-	{name: "Load sharing", detail: "多个调用者同时请求同一条数据。",
-		watch: "看许多请求合并成少量回源。"},
-	{name: "LRU churn", detail: "读取的数据量超过缓存容量。",
-		watch: "看旧数据被淘汰，条目数保持在容量内。"},
-	{name: "Age + idle GC", detail: "切换到新记录，让旧数据过期或闲置。",
-		watch: "看过期数据和闲置数据被自动移除。"},
-	{name: "Failure recovery", detail: "让部分回源暂时失败，再恢复后端。",
-		watch: "看请求失败时，旧数据仍然可以使用。"},
-	{name: "Overload guard", detail: "发送超出后端并发预算的请求。",
-		watch: "看过量请求被拒绝，避免队列无限增长。"},
-	{name: "Batch loading", detail: "把不同记录的请求收集成批，一起读取。",
-		watch: "看多条记录只需少量后端调用。"},
-	{name: "Mixed writes", detail: "同时进行缓存读取、本地写入和失效操作。",
-		watch: "看写入持续发生时，读取仍能命中缓存。"},
+	{name: "Cold scan", id: "cold"},
+	{name: "Warm cache", id: "warm"},
+	{name: "Load sharing", id: "sharing"},
+	{name: "LRU churn", id: "lru"},
+	{name: "Age + idle GC", id: "gc"},
+	{name: "Failure recovery", id: "recovery"},
+	{name: "Overload guard", id: "overload"},
+	{name: "Batch loading", id: "batch"},
+	{name: "Mixed writes", id: "mixed"},
 }
 
 // engine owns the source dataset and publishes only snapshots to the terminal.
@@ -454,10 +443,4 @@ func (p *phaseRun) snapshot() phaseResult {
 		result.Active, result.Queued = stats.Active, stats.Queued
 	}
 	return result
-}
-
-// configurationLine formats the materialized dataset without claiming it is all resident in the cache.
-func (s settings) configurationLine() string {
-	return fmt.Sprintf("%s records x %d B | %d workers | LRU cap %s", compact(float64(s.records)),
-		s.payload, s.workers, compact(float64(s.capacity)))
 }

@@ -26,9 +26,13 @@ func TestProgramQuitDrainsUnderLoad(t *testing.T) {
 	defer keys.Close()
 	active := make(chan struct{})
 	detailsSeen := make(chan struct{})
+	englishSeen := make(chan struct{})
+	chineseSeen := make(chan struct{})
 	var observed sync.Once
 	var observedDetails sync.Once
-	program := tea.NewProgram(newModel(ctx, engine, true), tea.WithContext(ctx), tea.WithInput(input),
+	var observedEnglish sync.Once
+	var observedChinese sync.Once
+	program := tea.NewProgram(testModel(t, ctx, engine, true), tea.WithContext(ctx), tea.WithInput(input),
 		tea.WithOutput(io.Discard), tea.WithoutRenderer(), tea.WithoutSignalHandler(),
 		tea.WithFilter(func(state tea.Model, msg tea.Msg) tea.Msg {
 			if _, ok := msg.(tickMsg); ok && state.(model).current.Completed > 0 {
@@ -36,6 +40,15 @@ func TestProgramQuitDrainsUnderLoad(t *testing.T) {
 			}
 			if state.(model).details && state.(model).current.Completed > 0 {
 				observedDetails.Do(func() { close(detailsSeen) })
+				if state.(model).locale.Tag().String() == "en" {
+					observedEnglish.Do(func() { close(englishSeen) })
+				} else {
+					select {
+					case <-englishSeen:
+						observedChinese.Do(func() { close(chineseSeen) })
+					default:
+					}
+				}
 			}
 			return msg
 		}))
@@ -58,6 +71,16 @@ func TestProgramQuitDrainsUnderLoad(t *testing.T) {
 	case <-detailsSeen:
 	case <-ctx.Done():
 		t.Fatal("terminal did not switch to details while requests were running")
+	}
+	for _, seen := range []chan struct{}{englishSeen, chineseSeen} {
+		if _, err := io.WriteString(keys, "l"); err != nil {
+			t.Fatal(err)
+		}
+		select {
+		case <-seen:
+		case <-ctx.Done():
+			t.Fatal("terminal did not switch language under load")
+		}
 	}
 	if _, err := io.WriteString(keys, "q"); err != nil {
 		t.Fatal(err)
@@ -84,7 +107,7 @@ func TestProgramCompletesSuite(t *testing.T) {
 	defer input.Close()
 	defer keys.Close()
 	updates := make(chan runReport, 1)
-	program := tea.NewProgram(newModel(ctx, engine, true), tea.WithContext(ctx), tea.WithInput(input),
+	program := tea.NewProgram(testModel(t, ctx, engine, true), tea.WithContext(ctx), tea.WithInput(input),
 		tea.WithOutput(io.Discard), tea.WithoutRenderer(), tea.WithoutSignalHandler(),
 		tea.WithFilter(func(_ tea.Model, msg tea.Msg) tea.Msg {
 			if done, ok := msg.(workloadDoneMsg); ok {
