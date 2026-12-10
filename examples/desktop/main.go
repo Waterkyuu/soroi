@@ -34,19 +34,21 @@ type project struct {
 
 // app owns the router and a cache that lives as long as the window.
 type app struct {
-	// router navigates between the home screen and the project directory.
+	// router navigates between the home screen and the query examples.
 	router *ui.Router
-	// client keeps page results available after their views are disposed.
+	// client keeps query results available after their views are disposed.
 	client *soroi.Client
 	// fetchPage is called by soroi when a page needs data from the source.
 	fetchPage func(context.Context, int) ([]project, error)
+	// review holds the sample backend shared by the review queries.
+	review *reviewSource
 }
 
 // main runs the native desktop example with a cancellable local data source.
 func main() {
 	a := newApp(func(ctx context.Context, page int) ([]project, error) {
 		return demoProjects(ctx, page, sourceDelay)
-	})
+	}, &reviewSource{wait: waitForReview})
 	mygo.App.WhenReady(func() {
 		window := mygo.NewWindow(mygo.WindowOptions{
 			Title:          "soroi · Project directory",
@@ -68,13 +70,14 @@ func main() {
 }
 
 // newApp gives each window its own router and a ten-minute fresh cache.
-func newApp(fetchPage func(context.Context, int) ([]project, error)) *app {
+func newApp(fetchPage func(context.Context, int) ([]project, error), review *reviewSource) *app {
 	router := ui.NewRouter("/")
 	router.Transition = ui.PageNone
 	return &app{
 		router:    router,
 		client:    soroi.NewClient(soroi.Options{StaleTime: 10 * time.Minute}),
 		fetchPage: fetchPage,
+		review:    review,
 	}
 }
 
@@ -83,16 +86,7 @@ func demoProjects(ctx context.Context, page int, delay time.Duration) ([]project
 	if page < 1 || page > pageCount {
 		return nil, fmt.Errorf("page %d is outside 1–%d", page, pageCount)
 	}
-	if delay > 0 {
-		timer := time.NewTimer(delay)
-		defer timer.Stop()
-		select {
-		case <-timer.C:
-		case <-ctx.Done():
-			return nil, ctx.Err()
-		}
-	}
-	if err := ctx.Err(); err != nil {
+	if err := waitForSource(ctx, delay); err != nil {
 		return nil, err
 	}
 	pages := [pageCount][pageSize]project{
@@ -116,4 +110,17 @@ func demoProjects(ctx context.Context, page int, delay time.Duration) ([]project
 		},
 	}
 	return pages[page-1][:], nil
+}
+
+// waitForSource simulates request latency while allowing the client to cancel the load.
+func waitForSource(ctx context.Context, delay time.Duration) error {
+	if delay > 0 {
+		timer := time.NewTimer(delay)
+		defer timer.Stop()
+		select {
+		case <-timer.C:
+		case <-ctx.Done():
+		}
+	}
+	return ctx.Err()
 }

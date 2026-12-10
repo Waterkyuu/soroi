@@ -43,7 +43,7 @@ func TestProjectsNavigation(t *testing.T) {
 		case <-ctx.Done():
 			return nil, ctx.Err()
 		}
-	})
+	}, &reviewSource{wait: waitForReview})
 	t.Cleanup(app.client.Close)
 	tt := ui.NewTester(app.view, 860, 584)
 	t.Cleanup(tt.Close)

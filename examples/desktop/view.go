@@ -27,24 +27,28 @@ var (
 	small = style.Of(style.FontSize(13), style.TextColor(muted))
 )
 
-// view mounts the shell and creates a fresh directory view on every entry.
+// view mounts the shell and scopes active subscriptions to the visible example.
 func (a *app) view() {
 	ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill), style.Background(canvas)).Children(func() {
 		ui.Row().Style(style.Width(style.Fill), style.Height(54), style.PaddingX(30), style.Align(style.Center),
 			style.Background(navy), style.Gap(14)).Children(func() {
 			ui.Text("soroi").Style(style.FontSize(23), style.FontWeight(style.Bold), style.TextColor(white))
-			ui.Text("Pagination cache").Style(style.FontSize(13), style.TextColor(style.Hex("#C9D8F7")))
+			ui.Text("Desktop examples").Style(style.FontSize(13), style.TextColor(style.Hex("#C9D8F7")))
 		})
 		a.router.View(func(route *ui.Route) {
 			route.Page().Style(style.Padding(24, 30), style.Gap(16))
-			if route.Match("/projects") {
+			// MyGo retains history pages. Dispose the query scope whenever its route is hidden.
+			switch {
+			case route.Match("/projects"):
 				route.Title("Projects")
-				// MyGo retains history pages. Dispose the query scope whenever this route is hidden.
 				ui.Show(func() bool { return a.router.Path() == "/projects" }, a.projects)
-				return
+			case route.Match("/auto-refresh"):
+				route.Title("Automatic refresh")
+				ui.Show(func() bool { return a.router.Path() == "/auto-refresh" }, a.autoRefresh)
+			default:
+				route.Title("Home")
+				a.home()
 			}
-			route.Title("Home")
-			a.home()
 		})
 	})
 }
@@ -54,11 +58,15 @@ func (a *app) home() {
 	ui.Column().Style(panel, style.Width(style.Fill), style.MarginTop(36), style.Padding(44), style.Gap(18),
 		style.Align(style.Start)).Children(func() {
 		ui.Text("Project directory").Style(title, style.FontSize(44))
-		ui.Text("Browse 12 projects across three pages.").Style(small, style.FontSize(17))
-		ui.Text("soroi keeps loaded pages available when you navigate away.").Style(small, style.FontSize(15))
-		ui.Button("Open projects").Style(style.MarginTop(10), style.Height(42), style.PaddingX(18),
-			style.Background(style.Hex("#AFC7FF")), style.BorderWidth(0), style.TextColor(navy),
-			style.Hover(style.Background(style.Hex("#CBDAFF")))).OnClick(func() { a.router.Push("/projects") })
+		ui.Text("Browse cached pages or see related queries refresh after a save.").Style(small, style.FontSize(17))
+		ui.Row().Style(style.MarginTop(10), style.Align(style.Center), style.Gap(10)).Children(func() {
+			ui.Button("Open projects").Style(style.Height(42), style.PaddingX(18),
+				style.Background(style.Hex("#AFC7FF")), style.BorderWidth(0), style.TextColor(navy),
+				style.Hover(style.Background(style.Hex("#CBDAFF")))).OnClick(func() { a.router.Push("/projects") })
+			ui.Button("Open auto-refresh").Style(style.Height(42), style.PaddingX(18)).OnClick(func() {
+				a.router.Push("/auto-refresh")
+			})
+		})
 	})
 }
 
@@ -101,23 +109,7 @@ func (a *app) projectPage(page int) {
 		return a.fetchPage(ctx, page)
 	})
 	after := a.client.Stats()
-	initial := handle.Snapshot()
-	state := ui.NewSignal(&initial)
-	view := ui.Current()
-	active := true
-	ui.OnCleanup(func() {
-		active = false
-		handle.Close()
-	})
-	go func() {
-		for snapshot := range handle.Updates() {
-			view.Post(func() {
-				if active {
-					state.Set(&snapshot)
-				}
-			})
-		}
-	}()
+	state := observeQuery(handle)
 
 	cached := after.CacheHits > before.CacheHits
 	statusStyle := style.Of(style.Background(line), style.TextColor(ink))
@@ -164,6 +156,28 @@ func (a *app) projectPage(page int) {
 			}
 		})
 	})
+}
+
+// observeQuery renders the current snapshot immediately and posts updates until the view is disposed.
+func observeQuery[V any](handle *soroi.QueryHandle[V]) *ui.Signal[*soroi.Snapshot[V]] {
+	initial := handle.Snapshot()
+	state := ui.NewSignal(&initial)
+	view := ui.Current()
+	active := true
+	ui.OnCleanup(func() {
+		active = false
+		handle.Close()
+	})
+	go func() {
+		for snapshot := range handle.Updates() {
+			view.Post(func() {
+				if active {
+					state.Set(&snapshot)
+				}
+			})
+		}
+	}()
+	return state
 }
 
 // projectRow lays out the project name, owning team, and status in table columns.
