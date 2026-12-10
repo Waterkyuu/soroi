@@ -40,7 +40,7 @@
     "localWrites": "本地写入数",
     "completedRequests": "已完成请求数",
     "dataCheckErrors": "数据校验错误数",
-    "throughput": "吞吐量",
+    "throughput": "吞吐量波动",
     "progress": "进度",
     "hitRatio": "命中率",
     "latency": "延迟 p99"

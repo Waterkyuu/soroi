@@ -140,15 +140,21 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.sample(time.Time(msg))
 		return m, nextTick()
 	case workloadDoneMsg:
+		// Sample the final counters before freezing the completed phase's charts.
+		m.sample(time.Now())
 		m.report, m.err, m.running = msg.report, msg.err, false
+		if m.index >= 0 {
+			// Keep the completed phase selected so its frozen charts keep the same owner.
+			m.selected = m.index
+		}
 		if m.cancel != nil {
 			m.cancel()
 		}
-		m.sample(time.Now())
 		if m.auto {
 			return m, tea.Tick(2*time.Second, func(time.Time) tea.Msg { return tea.QuitMsg{} })
 		}
 	case tea.KeyPressMsg:
+		focused := m.focusedPhase()
 		switch msg.String() {
 		case "q", "ctrl+c":
 			m.quitting = true
@@ -180,6 +186,10 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		case "k", "up":
 			m.selected = max(0, m.selected-1)
 		}
+		if focused != m.focusedPhase() {
+			// Idle navigation changes the chart's owner; active runs keep their focused phase.
+			m.resetHistory()
+		}
 	}
 	return m, nil
 }
@@ -192,8 +202,8 @@ func (m model) start(selected int) (tea.Model, tea.Cmd) {
 	ctx, cancel := context.WithCancel(m.ctx)
 	m.cancel, m.running, m.preparing, m.suite, m.err = cancel, true, true, selected < 0, nil
 	m.current, m.report = phaseResult{}, runReport{}
-	m.results, m.rates, m.hits, m.latencies = []phaseResult{}, []float64{}, []float64{}, []float64{}
-	m.index, m.previous, m.sampledAt = -1, 0, time.Time{}
+	m.results, m.index = []phaseResult{}, -1
+	m.resetHistory()
 	return m, func() tea.Msg {
 		report, err := m.engine.run(ctx, selected)
 		return workloadDoneMsg{report: report, err: err}
@@ -202,6 +212,10 @@ func (m model) start(selected int) (tea.Model, tea.Cmd) {
 
 // sample reads counters at a bounded cadence; requests never enqueue individual UI messages.
 func (m *model) sample(now time.Time) {
+	if !m.running {
+		runtime.ReadMemStats(&m.memory)
+		return
+	}
 	index, preparing, current, results := m.engine.snapshot()
 	if current.Name == "" && len(results) > 0 {
 		current = results[len(results)-1]
@@ -212,18 +226,31 @@ func (m *model) sample(now time.Time) {
 		return
 	}
 	if index != m.index {
-		m.previous, m.sampledAt, m.rate = 0, now, 0
+		// Each phase has independent counters, so both history and the delta baseline must reset.
+		m.resetHistory()
 	}
 	if !m.sampledAt.IsZero() && now.After(m.sampledAt) && current.Completed >= m.previous {
 		m.rate = float64(current.Completed-m.previous) / now.Sub(m.sampledAt).Seconds()
+		m.rates = appendSample(m.rates, m.rate)
 	}
 	m.index, m.current, m.previous, m.sampledAt = index, current, current.Completed, now
-	if m.running {
-		m.rates = appendSample(m.rates, m.rate)
-		m.hits = appendSample(m.hits, current.hitRate())
-		m.latencies = appendSample(m.latencies, current.P99Micros)
-	}
+	m.hits = appendSample(m.hits, current.hitRate())
+	m.latencies = appendSample(m.latencies, current.P99Micros)
 	runtime.ReadMemStats(&m.memory)
+}
+
+// resetHistory discards phase-owned chart samples and waits for a new rate interval.
+func (m *model) resetHistory() {
+	m.rates, m.hits, m.latencies = m.rates[:0], m.hits[:0], m.latencies[:0]
+	m.rate, m.previous, m.sampledAt = 0, 0, time.Time{}
+}
+
+// throughputText distinguishes an unmeasured interval from a measured interval with zero completions.
+func (m model) throughputText() string {
+	if len(m.rates) == 0 {
+		return "-- op/s"
+	}
+	return compact(m.rate) + " op/s"
 }
 
 // appendSample retains a fixed history so a long interactive session has bounded chart memory.
@@ -347,13 +374,9 @@ func (m model) overviewLines(status string) []string {
 		"",
 		paint("dim", m.text("metric.throughput")),
 	}
-	rate := m.rate
-	if !m.running {
-		rate = r.rate()
-	}
 	lines = append(
 		lines,
-		paint("cyan", sparkline(m.rates, 34, 0))+"  "+compact(rate)+" op/s",
+		paint("cyan", sparkline(m.rates, 34, 0))+"  "+m.throughputText(),
 		"",
 		paint("dim", m.text("metric.progress")),
 		paint("green", progressBar(m.progress(), 34))+fmt.Sprintf("  %.0f%%", 100*m.progress()),
@@ -491,7 +514,7 @@ func (m model) detailLines(status string) []string {
 		m.text("detail.writes", intl.Values{"writes": compact(float64(r.Writes)),
 			"invalidations": compact(float64(r.Invalidations)), "records": compact(float64(r.SourceRecords))}),
 		"",
-		paint("cyan", m.text("metric.throughput")+" ")+sparkline(m.rates, 48, 0)+"  "+compact(m.rate)+" op/s",
+		paint("cyan", m.text("metric.throughput")+" ")+sparkline(m.rates, 48, 0)+"  "+m.throughputText(),
 		paint("green", m.text("metric.hitRatio")+" ")+sparkline(m.hits, 48, 100)+fmt.Sprintf("  %.1f%%", r.hitRate()),
 		paint("yellow", m.text("metric.latency"))+sparkline(m.latencies, 48, 0)+"  ~"+latencyText(r.P99Micros),
 		m.text("detail.runtime", intl.Values{"p50": latencyText(r.P50Micros), "p95": latencyText(r.P95Micros),

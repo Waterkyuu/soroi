@@ -4,6 +4,7 @@ import (
 	"context"
 	"strings"
 	"testing"
+	"time"
 
 	tea "charm.land/bubbletea/v2"
 	soroi "github.com/Waterkyuu/soroi"
@@ -166,5 +167,93 @@ func TestBilingualViewsFitTerminal(t *testing.T) {
 				}
 			}
 		}
+	}
+}
+
+// TestPhaseChangeResetsHistory keeps the previous phase out of the next phase's charts and rate baseline.
+func TestPhaseChangeResetsHistory(t *testing.T) {
+	engine := newEngine(defaultSettings())
+	m := testModel(t, context.Background(), engine, false)
+	now := time.Unix(100, 0)
+	m.running, m.index, m.previous, m.rate = true, 0, 1000, 500
+	m.sampledAt = now.Add(-time.Second)
+	m.rates, m.hits, m.latencies = []float64{500, 700}, []float64{10, 20}, []float64{100, 200}
+	engine.index = 1
+	engine.finished = []phaseResult{{Name: "Warm cache", Completed: 20, Seconds: 1, P99Micros: 4,
+		Stats: soroi.Stats{CacheHits: 20}}}
+	m.sample(now)
+	if len(m.rates) != 0 || m.rate != 0 || m.throughputText() != "-- op/s" {
+		t.Fatal("new phase kept old throughput samples or invented a rate")
+	}
+	if len(m.hits) != 1 || m.hits[0] != 100 || len(m.latencies) != 1 || m.latencies[0] != 4 {
+		t.Fatal("new phase kept old hit or latency samples")
+	}
+	engine.finished[0].Completed = 40
+	m.sample(now.Add(200 * time.Millisecond))
+	if len(m.rates) != 1 || m.rates[0] != 100 || m.throughputText() != "100 op/s" {
+		t.Fatalf("new phase used the previous phase's counter baseline: %v", m.rates)
+	}
+	m.running = false
+	m.sample(now.Add(400 * time.Millisecond))
+	if m.throughputText() != "100 op/s" || len(m.rates) != 1 {
+		t.Fatal("idle ticks changed the completed phase's throughput history")
+	}
+}
+
+// TestScenarioSelectionClearsOnlyChangedIdleCharts handles manual navigation without erasing a live run.
+func TestScenarioSelectionClearsOnlyChangedIdleCharts(t *testing.T) {
+	for _, test := range []struct {
+		// name identifies the navigation boundary being exercised.
+		name string
+		// key is the navigation input passed through the model update loop.
+		key rune
+		// selected is the initial idle selection.
+		selected int
+		// running keeps the active phase in focus while the idle selection changes.
+		running bool
+		// cleared reports whether the displayed phase actually changes.
+		cleared bool
+	}{
+		{name: "next idle phase", key: 'j', selected: 0, cleared: true},
+		{name: "previous idle phase", key: 'k', selected: 1, cleared: true},
+		{name: "first boundary", key: 'k', selected: 0},
+		{name: "last boundary", key: 'j', selected: len(phases) - 1},
+		{name: "selection during run", key: 'j', selected: 0, running: true},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			m := testModel(t, context.Background(), newEngine(defaultSettings()), false)
+			m.selected, m.running, m.index, m.rate = test.selected, test.running, 0, 99
+			m.rates, m.hits, m.latencies = []float64{99}, []float64{90}, []float64{4}
+			updated, cmd := m.Update(tea.KeyPressMsg{Code: test.key})
+			m = updated.(model)
+			if cmd != nil {
+				t.Fatal("navigation started work")
+			}
+			if test.cleared {
+				// Idle ticks must not refill a newly selected chart from the last engine snapshot.
+				updated, _ = m.Update(tickMsg(time.Unix(100, 0)))
+				m = updated.(model)
+				if len(m.rates)+len(m.hits)+len(m.latencies) != 0 || m.throughputText() != "-- op/s" {
+					t.Fatal("selected phase retained previous charts")
+				}
+			} else if len(m.rates) != 1 || m.rate != 99 || len(m.hits) != 1 || len(m.latencies) != 1 {
+				t.Fatal("unchanged displayed phase lost its charts")
+			}
+		})
+	}
+}
+
+// TestCompletionKeepsChartFocus binds the frozen charts to the last phase rather than an old idle selection.
+func TestCompletionKeepsChartFocus(t *testing.T) {
+	engine := newEngine(defaultSettings())
+	m := testModel(t, context.Background(), engine, false)
+	m.running, m.index, m.selected, m.rate = true, 1, 0, 100
+	m.rates = []float64{100}
+	engine.index = 1
+	engine.finished = []phaseResult{{Name: "Warm cache", Completed: 100, Seconds: 1}}
+	updated, _ := m.Update(workloadDoneMsg{report: runReport{Complete: true}})
+	m = updated.(model)
+	if m.running || m.focusedPhase() != 1 || m.current.Name != "Warm cache" || len(m.rates) != 1 {
+		t.Fatal("completion changed the displayed phase without changing its charts")
 	}
 }

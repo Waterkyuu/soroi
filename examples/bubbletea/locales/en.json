@@ -40,7 +40,7 @@
     "localWrites": "LOCAL WRITES",
     "completedRequests": "COMPLETED REQUESTS",
     "dataCheckErrors": "DATA CHECK ERRORS",
-    "throughput": "Throughput",
+    "throughput": "Throughput history",
     "progress": "PROGRESS",
     "hitRatio": "Hit ratio",
     "latency": "Latency p99"
