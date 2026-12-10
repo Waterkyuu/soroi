@@ -1,0 +1,129 @@
+{
+  "app": {
+    "title": "query stress console",
+    "lab": "cache lab",
+    "subtitle": "One scenario at a time. Watch what the cache changes."
+  },
+  "status": {
+    "ready": "READY",
+    "running": "RUNNING",
+    "preparing": "PREPARING DATA",
+    "complete": "COMPLETE",
+    "stopped": "STOPPED"
+  },
+  "overview": {
+    "step": "STEP {current} / {total}",
+    "activity": "Doing: {text}",
+    "watch": "Watch: {text}",
+    "before": "BEFORE THE TEST",
+    "preparing": "Preparing the dataset",
+    "preparingActivity": "Generating source records; measured traffic has not started.",
+    "preparingWatch": "The selected workload starts when the dataset is ready.",
+    "finished": "All scenarios finished",
+    "finishedActivity": "All nine scenarios have finished.",
+    "finishedWatch": "Press d to inspect the complete results for each scenario.",
+    "dataset": "{records} source records / {workers} concurrent callers"
+  },
+  "metric": {
+    "hitRate": "CACHE HIT RATE",
+    "backendCalls": "BACKEND CALLS",
+    "callerRequests": "CALLER REQUESTS",
+    "cachedRecords": "CACHED RECORDS",
+    "evictions": "EVICTIONS",
+    "ageExpirations": "AGE EXPIRATIONS",
+    "idleCollections": "IDLE COLLECTIONS",
+    "failedReads": "FAILED READS",
+    "oldDataKept": "OLD DATA KEPT",
+    "acceptedRequests": "ACCEPTED REQUESTS",
+    "rejectedRequests": "REJECTED REQUESTS",
+    "recordsLoaded": "RECORDS LOADED",
+    "localWrites": "LOCAL WRITES",
+    "completedRequests": "COMPLETED REQUESTS",
+    "dataCheckErrors": "DATA CHECK ERRORS",
+    "throughput": "Throughput",
+    "progress": "PROGRESS",
+    "hitRatio": "Hit ratio",
+    "latency": "Latency p99"
+  },
+  "keys": {
+    "run": "a: run all   enter: run / stop   j/k: choose a scenario",
+    "overview": "d: details   l: 中文   q: quit",
+    "details": "d: overview   l: 中文   a: run all   enter: run / stop   q: quit",
+    "compactRun": "a: run all  enter: run/stop",
+    "compactMore": "d: details  j/k: choose  q: quit",
+    "language": "l: 中文"
+  },
+  "compact": {
+    "counters": "{rate}% cache hits | {calls} backend calls"
+  },
+  "detail": {
+    "title": "detailed measurements",
+    "subtitle": "Actual scenario counters / press d to return to the guided view",
+    "configuration": "{records} records x {payload} B | {workers} workers | LRU cap {capacity}",
+    "cache": "Cache",
+    "freshHits": "{rate}% fresh hits",
+    "hits": "{count} hits",
+    "misses": "{count} misses",
+    "merged": "{merged} merged  {loads} shared loads",
+    "entries": "Entries {entries}  LRU {lru}  age {age}  idle GC {idle}",
+    "executor": "Executor active {active} queued {queued}  rejected {rejected}  updates {updates}",
+    "outcomes": "Success {success} errors {errors} retained {retained} corrupt {corrupt}",
+    "writes": "Writes {writes} invalidations {invalidations} source records {records}",
+    "runtime": "p50~ {p50} p95~ {p95}  heap {heap} MiB  Go GCs {gc}  goroutines {goroutines}",
+    "suite": "Suite",
+    "note": "All-call p99~ | success p99~ {p99} | closed-loop synthetic traffic"
+  },
+  "table": {
+    "scenario": "Scenario",
+    "rate": "ops/s",
+    "hit": "hit",
+    "source": "source"
+  },
+  "phase": {
+    "cold": {
+      "title": "Cold scan",
+      "activity": "Start with an empty cache and read many distinct records.",
+      "watch": "First reads load from the source; a low hit rate is expected."
+    },
+    "warm": {
+      "title": "Warm cache",
+      "activity": "Preload the working set, then read the same records repeatedly.",
+      "watch": "Look for a rising hit rate and near-zero backend calls."
+    },
+    "sharing": {
+      "title": "Load sharing",
+      "activity": "Many callers request the same record at the same time.",
+      "watch": "Many caller requests should share a few source loads."
+    },
+    "lru": {
+      "title": "LRU churn",
+      "activity": "Read more distinct records than the cache can hold.",
+      "watch": "Look for evictions with the entry count staying within capacity."
+    },
+    "gc": {
+      "title": "Age + idle GC",
+      "activity": "Move to new records so older entries expire or become idle.",
+      "watch": "Expired and idle entries should be removed automatically."
+    },
+    "recovery": {
+      "title": "Failure recovery",
+      "activity": "Make some source reads fail temporarily, then recover the backend.",
+      "watch": "Previously cached data should remain available during failures."
+    },
+    "overload": {
+      "title": "Overload guard",
+      "activity": "Send more requests than the backend execution budget allows.",
+      "watch": "Excess work should be rejected to keep the queue bounded."
+    },
+    "batch": {
+      "title": "Batch loading",
+      "activity": "Collect requests for different records and load them together.",
+      "watch": "Many records should load with only a few backend calls."
+    },
+    "mixed": {
+      "title": "Mixed writes",
+      "activity": "Mix cache reads, local writes, and invalidation requests.",
+      "watch": "Reads should keep hitting the cache while writes continue."
+    }
+  }
+}

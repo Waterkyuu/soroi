@@ -1,0 +1,129 @@
+{
+  "app": {
+    "title": "查询压测终端",
+    "lab": "缓存实验室",
+    "subtitle": "每次观察一个场景，看看缓存带来了什么变化。"
+  },
+  "status": {
+    "ready": "就绪",
+    "running": "运行中",
+    "preparing": "准备数据",
+    "complete": "已完成",
+    "stopped": "已停止"
+  },
+  "overview": {
+    "step": "阶段 {current} / {total}",
+    "activity": "正在做：{text}",
+    "watch": "重点看：{text}",
+    "before": "测试开始前",
+    "preparing": "准备数据集",
+    "preparingActivity": "正在生成源数据，压测尚未开始。",
+    "preparingWatch": "数据准备完成后将进入所选场景。",
+    "finished": "所有阶段已完成",
+    "finishedActivity": "九个场景已运行完成。",
+    "finishedWatch": "按 d 查看每个场景的完整结果。",
+    "dataset": "{records} 条源记录 / {workers} 个并发调用者"
+  },
+  "metric": {
+    "hitRate": "缓存命中率",
+    "backendCalls": "回源次数",
+    "callerRequests": "调用请求数",
+    "cachedRecords": "缓存条目数",
+    "evictions": "淘汰次数",
+    "ageExpirations": "过期移除数",
+    "idleCollections": "闲置回收数",
+    "failedReads": "读取失败数",
+    "oldDataKept": "旧数据保留数",
+    "acceptedRequests": "成功请求数",
+    "rejectedRequests": "拒绝请求数",
+    "recordsLoaded": "加载记录数",
+    "localWrites": "本地写入数",
+    "completedRequests": "已完成请求数",
+    "dataCheckErrors": "数据校验错误数",
+    "throughput": "吞吐量",
+    "progress": "进度",
+    "hitRatio": "命中率",
+    "latency": "延迟 p99"
+  },
+  "keys": {
+    "run": "a: 运行全部   enter: 运行 / 停止   j/k: 选择场景",
+    "overview": "d: 详情   l: English   q: 退出",
+    "details": "d: 概览   l: English   a: 运行全部   enter: 运行 / 停止   q: 退出",
+    "compactRun": "a: 运行全部  enter: 运行/停止",
+    "compactMore": "d: 详情  j/k: 选择  q: 退出",
+    "language": "l: English"
+  },
+  "compact": {
+    "counters": "{rate}% 命中率 | {calls} 次回源"
+  },
+  "detail": {
+    "title": "详细指标",
+    "subtitle": "各场景的实际计数 / 按 d 返回概览",
+    "configuration": "{records} 条记录 x {payload} B | {workers} 并发 | LRU 容量 {capacity}",
+    "cache": "缓存",
+    "freshHits": "{rate}% 新鲜命中",
+    "hits": "{count} 次命中",
+    "misses": "{count} 次未命中",
+    "merged": "合并 {merged} 次  共享加载 {loads} 次",
+    "entries": "条目 {entries}  LRU 淘汰 {lru}  过期 {age}  闲置回收 {idle}",
+    "executor": "执行器 活跃 {active} 排队 {queued}  拒绝 {rejected}  通知 {updates}",
+    "outcomes": "成功 {success} 失败 {errors} 保留旧数据 {retained} 校验错误 {corrupt}",
+    "writes": "写入 {writes} 失效 {invalidations} 回源记录 {records}",
+    "runtime": "p50~ {p50} p95~ {p95}  堆内存 {heap} MiB  Go GC {gc}  协程 {goroutines}",
+    "suite": "整体进度",
+    "note": "所有调用 p99~ | 成功调用 p99~ {p99} | 闭环模拟流量"
+  },
+  "table": {
+    "scenario": "场景",
+    "rate": "次/秒",
+    "hit": "命中率",
+    "source": "回源"
+  },
+  "phase": {
+    "cold": {
+      "title": "冷扫描",
+      "activity": "从空缓存开始，依次读取大量不同的记录。",
+      "watch": "首次读取需要回源，命中率低是正常现象。"
+    },
+    "warm": {
+      "title": "热缓存",
+      "activity": "数据已提前放入缓存，反复读取相同记录。",
+      "watch": "看命中率升高，回源次数接近零。"
+    },
+    "sharing": {
+      "title": "加载合并",
+      "activity": "多个调用者同时请求同一条数据。",
+      "watch": "看许多请求合并成少量回源。"
+    },
+    "lru": {
+      "title": "LRU 淘汰",
+      "activity": "读取的数据量超过缓存容量。",
+      "watch": "看旧数据被淘汰，条目数保持在容量内。"
+    },
+    "gc": {
+      "title": "过期与闲置回收",
+      "activity": "切换到新记录，让旧数据过期或闲置。",
+      "watch": "看过期数据和闲置数据被自动移除。"
+    },
+    "recovery": {
+      "title": "失败恢复",
+      "activity": "让部分回源暂时失败，再恢复后端。",
+      "watch": "看请求失败时，旧数据仍然可以使用。"
+    },
+    "overload": {
+      "title": "过载保护",
+      "activity": "发送超出后端并发预算的请求。",
+      "watch": "看过量请求被拒绝，避免队列无限增长。"
+    },
+    "batch": {
+      "title": "批量加载",
+      "activity": "把不同记录的请求收集成批，一起读取。",
+      "watch": "看多条记录只需少量后端调用。"
+    },
+    "mixed": {
+      "title": "混合读写",
+      "activity": "同时进行缓存读取、本地写入和失效操作。",
+      "watch": "看写入持续发生时，读取仍能命中缓存。"
+    }
+  }
+}

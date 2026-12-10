@@ -7,9 +7,9 @@ import (
 	intl "github.com/waterkyuu/go-intl"
 )
 
-// TestCatalogsAreComplete validates both YAML catalogs without allowing fallback to hide missing copy.
+// TestCatalogsAreComplete validates both JSON catalogs without allowing fallback to hide missing copy.
 func TestCatalogsAreComplete(t *testing.T) {
-	sources, err := intl.LoadFS(localeFiles, "locales/*.yml")
+	sources, err := intl.LoadFS(localeFiles, "locales/*.json")
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -7,14 +7,14 @@ import (
 	intl "github.com/waterkyuu/go-intl"
 )
 
-// localeFiles contains read-only YAML messages shipped with the standalone console.
+// localeFiles contains read-only JSON messages shipped with the standalone console.
 //
-//go:embed locales/*.yml
+//go:embed locales/*.json
 var localeFiles embed.FS
 
 // loadCatalog compiles both bundled languages once per dashboard before workload execution.
 func loadCatalog() (*intl.Catalog, error) {
-	sources, err := intl.LoadFS(localeFiles, "locales/*.yml")
+	sources, err := intl.LoadFS(localeFiles, "locales/*.json")
 	if err != nil {
 		return nil, fmt.Errorf("load console translations: %w", err)
 	}
