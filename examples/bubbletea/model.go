@@ -368,7 +368,7 @@ func (m model) workloadLine(index int) string {
 		"perf.workingSet",
 		intl.Values{"records": m.countText(float64(config.workingSet(index)))},
 	)
-	if index == phaseChurn || index == phaseBatch {
+	if index == phaseBatch {
 		line += m.text("perf.capacity", intl.Values{"count": m.countText(float64(config.capacity))})
 	}
 	return line
@@ -417,9 +417,6 @@ func (m model) evidence(index int, r phaseResult) (leftLabel, leftValue, rightLa
 	leftLabel, leftValue = m.text("evidence.cacheHits"), m.countText(float64(r.Stats.CacheHits))
 	rightLabel, rightValue = m.text("evidence.hitRate"), fmt.Sprintf("%.1f%%", r.hitRate())
 	switch index {
-	case phaseChurn:
-		leftLabel, leftValue = m.text("evidence.entries"), m.countText(float64(r.Stats.CacheEntries))
-		rightLabel, rightValue = m.text("evidence.evictions"), m.countText(float64(r.Stats.LRUEvictions))
 	case phaseSharing:
 		leftLabel, leftValue = m.text("evidence.requests"), m.countText(float64(r.Completed))
 		rightLabel, rightValue = m.text("evidence.merged"), m.countText(float64(r.Stats.MergedRequests))

@@ -45,10 +45,6 @@
       "title": "Cache reads",
       "description": "Repeated reads use cached data and avoid loading it again."
     },
-    "lru": {
-      "title": "Distinct reads",
-      "description": "Older entries leave when the cache reaches its capacity limit."
-    },
     "sharing": {
       "title": "Shared-key reads",
       "description": "Concurrent requests share one loading result."
@@ -84,8 +80,6 @@
   "evidence": {
     "cacheHits": "Cache hits",
     "hitRate": "Cache hit rate",
-    "entries": "Cached records",
-    "evictions": "Evictions",
     "requests": "Read requests",
     "merged": "Merged requests",
     "records": "Records loaded",

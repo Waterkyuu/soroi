@@ -79,14 +79,11 @@ func TestSuiteRunsRealSoroiQueries(t *testing.T) {
 			t.Fatalf("unfinished shared work: %+v", phase)
 		}
 	}
-	if result.Phases[phaseChurn].Stats.CacheMisses == 0 || result.Phases[phaseWarm].Stats.CacheHits != 128 {
+	if result.Phases[phaseBatch].Stats.CacheMisses == 0 || result.Phases[phaseWarm].Stats.CacheHits != 128 {
 		t.Fatal("cold and warm paths were not distinguished")
 	}
-	if result.Phases[phaseChurn].Stats.LRUEvictions == 0 {
-		t.Fatal("capacity pressure did not reach soroi")
-	}
-	if len(phases) != 5 {
-		t.Fatal("performance suite must have five distinct workloads")
+	if len(phases) != 4 {
+		t.Fatal("performance suite must have four distinct workloads")
 	}
 	for _, phase := range result.Phases {
 		if phase.Errors != 0 || phase.Rejected != 0 {

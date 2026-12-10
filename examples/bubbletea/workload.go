@@ -20,7 +20,7 @@ type settings struct {
 	payload int
 	// workers controls simultaneous caller loops, not backend concurrency.
 	workers int
-	// capacity limits entries in distinct-read and batch workloads.
+	// capacity limits entries in the batch workload.
 	capacity int
 	// duration controls each phase when requests is zero.
 	duration time.Duration
@@ -54,8 +54,6 @@ func (s settings) validate() error {
 const (
 	// phaseWarm measures repeated reads of a preloaded working set.
 	phaseWarm = iota
-	// phaseChurn measures distinct reads through a bounded cache.
-	phaseChurn
 	// phaseSharing measures concurrent readers joining loads of one key.
 	phaseSharing
 	// phaseBatch measures distinct records loaded through bulk callbacks.
@@ -75,7 +73,6 @@ type phase struct {
 // phases runs distinct performance workloads without fault injection or duplicate cold scans.
 var phases = [...]phase{
 	{name: "Warm cache", id: "warm"},
-	{name: "LRU churn", id: "lru"},
 	{name: "Load sharing", id: "sharing"},
 	{name: "Batch loading", id: "batch"},
 	{name: "Mixed writes", id: "mixed"},
@@ -260,15 +257,12 @@ type phaseRun struct {
 func newPhase(ctx context.Context, config settings, data []record, index int) (*phaseRun, error) {
 	p := &phaseRun{config: config, index: index, source: &backend{data: data}}
 	options := soroi.Options{StaleTime: time.Hour}
-	switch index {
-	case phaseChurn, phaseBatch:
-		options.MaxEntries = config.capacity
-	}
 	if index == phaseSharing {
 		options.StaleTime = 0
 		p.source.delay = config.delay
 	}
 	if index == phaseBatch {
+		options.MaxEntries = config.capacity
 		p.source.delay = config.delay
 		limit := max(1, config.workers/8)
 		var err error

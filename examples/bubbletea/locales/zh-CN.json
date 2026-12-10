@@ -45,10 +45,6 @@
       "title": "缓存读取",
       "description": "重复读取直接使用缓存，减少实际加载。"
     },
-    "lru": {
-      "title": "大量不同记录读取",
-      "description": "缓存满后移除旧记录，保留数量受容量限制。"
-    },
     "sharing": {
       "title": "同一条数据并发读取",
       "description": "多个请求共用一次加载结果。"
@@ -84,8 +80,6 @@
   "evidence": {
     "cacheHits": "缓存命中次数",
     "hitRate": "命中率",
-    "entries": "缓存记录数",
-    "evictions": "移除记录次数",
     "requests": "查询次数",
     "merged": "合并的请求次数",
     "records": "加载记录数",

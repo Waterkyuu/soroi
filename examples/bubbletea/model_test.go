@@ -187,7 +187,7 @@ func TestPhaseChangeResetsHistory(t *testing.T) {
 	m.sampledAt = now.Add(-time.Second)
 	m.rates = []float64{500, 700}
 	engine.index = 1
-	engine.finished = []phaseResult{{Name: "LRU churn", Completed: 20, Seconds: 1, P99Micros: 4,
+	engine.finished = []phaseResult{{Name: "Load sharing", Completed: 20, Seconds: 1, P99Micros: 4,
 		Stats: soroi.Stats{CacheHits: 20}}}
 	m.sample(now)
 	if len(m.rates) != 0 || m.rate != 0 || m.throughputText() != "等待采样" {
@@ -259,10 +259,10 @@ func TestCompletionKeepsChartFocus(t *testing.T) {
 	m.suite = true
 	m.rates = []float64{100}
 	engine.index = 1
-	engine.finished = []phaseResult{{Name: "LRU churn", Completed: 100, Seconds: 1}}
+	engine.finished = []phaseResult{{Name: "Load sharing", Completed: 100, Seconds: 1}}
 	updated, _ := m.Update(workloadDoneMsg{report: runReport{Complete: true}})
 	m = updated.(model)
-	if m.running || m.focusedPhase() != 1 || m.current.Name != "LRU churn" || len(m.rates) != 1 || !m.details {
+	if m.running || m.focusedPhase() != 1 || m.current.Name != "Load sharing" || len(m.rates) != 1 || !m.details {
 		t.Fatal("completion lost the finished workload or result table")
 	}
 	updated, _ = m.Update(tea.KeyPressMsg{Code: 'd'})
@@ -331,7 +331,7 @@ func TestCompletedSuiteShowsPerformanceTable(t *testing.T) {
 	}
 	m.report = runReport{Complete: true, Phases: m.results}
 	view := m.View().Content
-	for _, want := range []string{"合计完成", "平均次数/秒", "5,000", "500", "B/op", "allocs/op", "缓存读取", "混合读写", "100万", "实际加载次数", "缓存命中次数", "900"} {
+	for _, want := range []string{"合计完成", "平均次数/秒", "4,000", "500", "B/op", "allocs/op", "缓存读取", "混合读写", "100万", "实际加载次数", "缓存命中次数", "900"} {
 		if !strings.Contains(view, want) {
 			t.Fatalf("completed performance summary is missing %q", want)
 		}
@@ -350,8 +350,6 @@ func TestWorkloadEvidenceUsesEachStepsCounters(t *testing.T) {
 	}{
 		{phaseWarm, phaseResult{Stats: soroi.Stats{CacheHits: 900, CacheMisses: 100}, SourceCalls: 7},
 			[]string{"缓存命中次数", "900", "命中率", "90.0%", "实际加载次数", "7"}},
-		{phaseChurn, phaseResult{Stats: soroi.Stats{CacheEntries: 8, LRUEvictions: 120}, SourceCalls: 128},
-			[]string{"缓存记录数", "8", "移除记录次数", "120", "实际加载次数", "128"}},
 		{phaseSharing, phaseResult{Completed: 640, Stats: soroi.Stats{MergedRequests: 630}, SourceCalls: 10},
 			[]string{"查询次数", "640", "合并的请求次数", "630", "实际加载次数", "10"}},
 		{phaseBatch, phaseResult{SourceRecords: 640, SourceCalls: 10},
