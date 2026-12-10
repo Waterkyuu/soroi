@@ -20,18 +20,6 @@ payloads, using 64 concurrent callers for six seconds per workload. Payloads
 occupy 244.1 MiB before record headers, cache entries, and runtime overhead.
 Preparation and preloading happen before measurement.
 
-The main view groups performance and workload counters in a bordered
-three-column table. Shorter windows reduce blank spacing and retain the same
-table and counters.
-
-Use 116 columns by 24 rows for the main view with its Go gopher. The results
-page needs 76 columns by 24 rows. Narrower terminals show compact measurements.
-
-The mascot is drawn directly from a hand-authored character grid in `gopher.go`.
-Its flat colors and half-block characters occupy 36 columns by 18 rows. No image
-file or terminal image protocol is used. It is hidden when color is unavailable.
-The character drawing is prepared before workload measurements start.
-
 | Key | Action |
 | --- | --- |
 | `a` | Run all four workloads |
@@ -85,8 +73,7 @@ without simulated I/O. Batch collection still has its 1 ms window.
 
 Chart samples reset when the workload changes. The final table appears
 automatically after the suite; `d` returns to the selected workload. Chinese display magnitudes use 万 and 亿; reports
-preserve original numeric counters. The terminal uses embedded go-intl v0.2.0
-JSON catalogs in `locales/en.json` and `locales/zh-CN.json`.
+preserve original numeric counters.
 
 ## Configuration
 

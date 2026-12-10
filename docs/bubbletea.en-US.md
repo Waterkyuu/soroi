@@ -29,18 +29,6 @@ from source size: repeatedly querying one record can finish many operations
 without visiting the entire dataset. Each workload also displays its working
 set, simulated source delay, and applicable cache capacity.
 
-A bordered three-column table separates throughput and allocation measurements
-from the current workload’s counters. Shorter windows reduce blank spacing and
-retain the same table and measurements.
-
-The main view needs 116 columns by 24 rows to include the Go gopher. The result
-table needs 76 columns by 24 rows. Smaller windows show compact measurements.
-
-The mascot is drawn directly from a hand-authored character grid in `gopher.go`.
-Its flat colors and half-block characters occupy 36 columns by 18 rows. No image
-file or terminal image protocol is used. It is hidden when color is unavailable.
-The character drawing is prepared before workload measurements start.
-
 ## Usage
 
 ### Run or select workloads
@@ -68,10 +56,7 @@ retains its 1 ms window.
 ### Switch languages
 
 Press `l` to switch between Simplified Chinese and English. Workload state,
-measurements, and chart history remain intact. Display copy uses go-intl v0.2.0
-and embedded nested JSON catalogs in `examples/bubbletea/locales/en.json` and
-`zh-CN.json`. `intl.LoadFS` loads them and `intl.New` compiles them once per
-console, with English fallback. Both catalogs must have matching keys.
+measurements, and chart history remain intact.
 
 Chinese magnitude labels use 万 and 亿. JSON report identifiers remain English
 and counters retain their original numeric values.
