@@ -168,6 +168,15 @@ test("Pagefind publishes localized documentation search without a Go source inde
 	}
 });
 
+test("every page uses the single Revolut theme without a theme picker", async () => {
+	for (const file of await htmlFiles(build)) {
+		const html = await readFile(file, "utf8");
+		assert.ok(!html.includes("<starlight-theme-select"));
+		assert.ok(html.includes('document.documentElement.dataset.theme = "light"'));
+		assert.ok(!html.includes("getItem('starlight-theme')"));
+	}
+});
+
 test("feature guides are discoverable in the sidebar and render the maintained API documentation", async () => {
 	for (const locale of ["en", "zh-CN"]) {
 		const prefix = locale === "en" ? "" : "zh-CN/";
