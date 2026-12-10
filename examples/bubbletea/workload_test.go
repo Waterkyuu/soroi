@@ -1,0 +1,123 @@
+package main
+
+import (
+	"context"
+	"errors"
+	"sync"
+	"testing"
+	"time"
+
+	soroi "github.com/Waterkyuu/soroi"
+)
+
+// TestSettingsRejectUnsafeLoads bounds allocation and worker admission before a run starts.
+func TestSettingsRejectUnsafeLoads(t *testing.T) {
+	for _, change := range []func(*settings){
+		func(s *settings) { s.records = 0 },
+		func(s *settings) { s.payload = -1 },
+		func(s *settings) { s.workers = 0 },
+		func(s *settings) { s.capacity = 0 },
+		func(s *settings) { s.duration = 0 },
+		func(s *settings) { s.records = 1 << 30 },
+	} {
+		config := defaultSettings()
+		change(&config)
+		if err := config.validate(); err == nil {
+			t.Fatal("unsafe settings were accepted")
+		}
+	}
+}
+
+// TestDatasetAndLatency verifies detached immutable records and bounded latency accounting.
+func TestDatasetAndLatency(t *testing.T) {
+	data, err := generateDataset(context.Background(), 128, 64)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for id, value := range data {
+		if !value.valid(id, 64) {
+			t.Fatalf("record %d failed validation", id)
+		}
+	}
+	var histogram latencyHistogram
+	for _, duration := range []time.Duration{time.Microsecond, 2 * time.Microsecond, time.Millisecond, time.Second} {
+		histogram.record(duration)
+	}
+	if histogram.percentile(50) != 2*time.Microsecond || histogram.percentile(99) < time.Second {
+		t.Fatalf("unexpected histogram: p50=%v p99=%v", histogram.percentile(50), histogram.percentile(99))
+	}
+	if new(latencyHistogram).percentile(99) != 0 {
+		t.Fatal("empty histogram invented a latency")
+	}
+	var fractional latencyHistogram
+	fractional.record(1001 * time.Nanosecond)
+	if fractional.percentile(99) != 2*time.Microsecond {
+		t.Fatal("latency bucket understated a fractional microsecond")
+	}
+}
+
+// TestSuiteRunsRealSoroiQueries exercises every phase with a finite request budget.
+func TestSuiteRunsRealSoroiQueries(t *testing.T) {
+	config := defaultSettings()
+	config.records, config.payload, config.workers, config.capacity = 128, 32, 4, 8
+	config.duration, config.requests, config.delay = time.Hour, 128, 0
+	engine := newEngine(config)
+	result, err := engine.run(context.Background(), -1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(result.Phases) != len(phases) || !result.Complete {
+		t.Fatalf("incomplete suite: %+v", result)
+	}
+	for _, phase := range result.Phases {
+		if phase.Completed != 128 || phase.Corrupt != 0 || phase.Active != 0 || phase.Queued != 0 {
+			t.Fatalf("invalid final accounting: %+v", phase)
+		}
+		if phase.Stats.Loads != phase.Stats.LoadSuccesses+phase.Stats.LoadFailures+phase.Stats.LoadCancellations {
+			t.Fatalf("unfinished shared work: %+v", phase)
+		}
+	}
+	if result.Phases[0].Stats.CacheMisses == 0 || result.Phases[1].Stats.CacheHits != 128 {
+		t.Fatal("cold and warm paths were not distinguished")
+	}
+	if result.Phases[3].Stats.LRUEvictions == 0 || result.Phases[5].Stats.LoadFailures == 0 {
+		t.Fatal("eviction or injected failure did not reach soroi")
+	}
+}
+
+// TestSharingUsesOneLoader controls fan-in without relying on scheduling sleeps.
+func TestSharingUsesOneLoader(t *testing.T) {
+	client := soroi.NewClient(soroi.Options{})
+	t.Cleanup(client.Close)
+	started, release := make(chan struct{}), make(chan struct{})
+	var once sync.Once
+	load := func(context.Context) (record, error) {
+		once.Do(func() { close(started) })
+		<-release
+		return record{ID: 0}, nil
+	}
+	first := soroi.Query(client, 0, load)
+	defer first.Close()
+	<-started
+	second := soroi.Query(client, 0, load)
+	defer second.Close()
+	if stats := client.Stats(); stats.Loads != 1 || stats.MergedRequests != 1 {
+		t.Fatalf("fan-in did not join the same load: %+v", stats)
+	}
+	close(release)
+}
+
+// TestCancellationStopsPreparationAndWorkers checks both lifetime boundaries without a large allocation.
+func TestCancellationStopsPreparationAndWorkers(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	if _, err := generateDataset(ctx, 128, 32); !errors.Is(err, context.Canceled) {
+		t.Fatalf("preparation ignored cancellation: %v", err)
+	}
+	config := defaultSettings()
+	config.records, config.payload, config.workers, config.capacity = 128, 32, 4, 8
+	engine := newEngine(config)
+	if result, err := engine.run(ctx, -1); !errors.Is(err, context.Canceled) || result.Complete {
+		t.Fatalf("canceled suite succeeded: %+v %v", result, err)
+	}
+}
