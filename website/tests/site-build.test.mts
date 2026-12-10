@@ -168,7 +168,7 @@ test("Pagefind publishes localized documentation search without a Go source inde
 	}
 });
 
-test("every page uses the single Revolut theme without a theme picker", async () => {
+test("every page uses the single Expo-inspired theme without a theme picker", async () => {
 	for (const file of await htmlFiles(build)) {
 		const html = await readFile(file, "utf8");
 		assert.ok(!html.includes("<starlight-theme-select"));
