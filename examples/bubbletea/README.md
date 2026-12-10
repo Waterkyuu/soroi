@@ -27,10 +27,10 @@ table and counters.
 Use 116 columns by 24 rows for the main view with its Go gopher. The results
 page needs 76 columns by 24 rows. Narrower terminals show compact measurements.
 
-The mascot uses the supplied `gopher.png` unchanged. The terminal renders its
-square canvas as 36 columns by 18 half-block rows, preserving its proportions
-at terminal resolution. It is hidden when color is unavailable. Rendering is
-prepared before workload measurements start.
+The mascot is drawn directly from a hand-authored character grid in `gopher.go`.
+Its flat colors and half-block characters occupy 36 columns by 18 rows. No image
+file or terminal image protocol is used. It is hidden when color is unavailable.
+The character drawing is prepared before workload measurements start.
 
 | Key | Action |
 | --- | --- |
