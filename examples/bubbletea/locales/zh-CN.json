@@ -15,7 +15,7 @@
     "preparing": "准备数据集"
   },
   "metric": {
-    "throughput": "每秒完成次数（最近采样）",
+    "throughput": "吞吐量（最近采样）",
     "progress": "压测进度",
     "waiting": "等待采样",
     "rate": "每秒 {value}次"
@@ -42,19 +42,24 @@
   },
   "phase": {
     "warm": {
-      "title": "缓存读取"
+      "title": "缓存读取",
+      "description": "重复读取直接使用缓存，减少实际加载。"
     },
     "lru": {
-      "title": "大量不同记录读取"
+      "title": "大量不同记录读取",
+      "description": "缓存满后移除旧记录，保留数量受容量限制。"
     },
     "sharing": {
-      "title": "同一条数据并发读取"
+      "title": "同一条数据并发读取",
+      "description": "多个请求共用一次加载结果。"
     },
     "batch": {
-      "title": "批量读取"
+      "title": "批量读取",
+      "description": "多条记录合成一次加载，减少加载次数。"
     },
     "mixed": {
-      "title": "混合读写"
+      "title": "混合读写",
+      "description": "读取和修改同时进行，查询继续使用缓存。"
     }
   },
   "perf": {
@@ -66,14 +71,25 @@
     "capacity": " / 缓存上限 {count} 条",
     "volume": "已完成操作 {completed} 次",
     "speed": "每秒 {rate}次",
-    "compactLatency": "99% 操作耗时（约）{p99}",
-    "rateLabel": "每秒完成次数",
-    "latencyLabel": "99% 操作耗时（估算）",
-    "resources": "已运行 {seconds}s / 当前堆内存 {heap}（含数据集）",
+    "rateLabel": "吞吐量（次/秒）",
+    "resources": "已运行 {seconds}s / 本项累计分配 {allocated} MiB",
     "errors": "失败 {errors} 次 / 数据校验错误 {corrupt} 次",
     "total": "合计完成 {count} 次操作",
-    "heap": "当前进程堆内存 {heap}（含数据集和缓存）",
-    "summaryNote": "各项平均速度按总操作数除以实际耗时计算；p99 为近似值。",
-    "diagnostics": "当前项：从缓存读取 {hit}% / 实际加载 {loads} 次 / 写入 {writes} 次"
+    "summaryNote": "平均速度和分配按各项已完成操作数计算。",
+    "allocationScope": "分配统计包含界面开销，不含数据准备。",
+    "compactCounts": "缓存命中 {hits} 次 / 实际加载 {loads} 次"
+  },
+  "evidence": {
+    "cacheHits": "缓存命中次数",
+    "hitRate": "命中率",
+    "entries": "缓存记录数",
+    "evictions": "移除记录次数",
+    "requests": "查询次数",
+    "merged": "合并的请求次数",
+    "records": "加载记录数",
+    "batchSize": "平均每批记录数",
+    "writes": "修改缓存次数",
+    "loads": "实际加载次数",
+    "summary": "特点数据"
   }
 }

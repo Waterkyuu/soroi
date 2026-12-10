@@ -4,7 +4,6 @@ import (
 	"context"
 	"fmt"
 	"image/color"
-	"runtime"
 	"strings"
 	"time"
 
@@ -76,8 +75,6 @@ type model struct {
 	rate float64
 	// rates retains at most sixty throughput samples.
 	rates []float64
-	// memory is sampled with the same bounded cadence as the charts.
-	memory runtime.MemStats
 }
 
 // newModel constructs a ready dashboard without starting workers or allocating a dataset.
@@ -137,6 +134,9 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		// Sample the final counters before freezing the completed phase's charts.
 		m.sample(time.Now())
 		m.report, m.err, m.running = msg.report, msg.err, false
+		if m.report.Complete && m.suite {
+			m.details = true
+		}
 		if m.index >= 0 {
 			// Keep the completed phase selected so its frozen charts keep the same owner.
 			m.selected = m.index
@@ -207,7 +207,6 @@ func (m model) start(selected int) (tea.Model, tea.Cmd) {
 // sample reads counters at a bounded cadence; requests never enqueue individual UI messages.
 func (m *model) sample(now time.Time) {
 	if !m.running {
-		runtime.ReadMemStats(&m.memory)
 		return
 	}
 	index, preparing, current, results := m.engine.snapshot()
@@ -216,7 +215,6 @@ func (m *model) sample(now time.Time) {
 	}
 	m.preparing, m.results = preparing, results
 	if current.Name == "" {
-		runtime.ReadMemStats(&m.memory)
 		return
 	}
 	if index != m.index {
@@ -228,7 +226,6 @@ func (m *model) sample(now time.Time) {
 		m.rates = appendSample(m.rates, m.rate)
 	}
 	m.index, m.current, m.previous, m.sampledAt = index, current, current.Completed, now
-	runtime.ReadMemStats(&m.memory)
 }
 
 // resetHistory discards phase-owned chart samples and waits for a new rate interval.
@@ -292,17 +289,25 @@ func (m model) displayStatus() string {
 func (m model) View() tea.View {
 	status := m.displayStatus()
 	lines := m.overviewLines(status)
-	if (m.details || (m.report.Complete && m.suite)) && m.width >= 76 && m.height >= 24 {
+	if m.details && m.width >= 76 && m.height >= 24 {
 		lines = m.detailLines(status)
 	}
 	if m.width < 76 || m.height < 24 {
 		r := m.focusedResult()
 		lines = []string{
 			"soroi / " + status,
-			m.datasetLine(), m.configurationLine(), m.phaseText(m.focusedPhase(), "title"),
+			m.datasetLine(),
+			m.configurationLine(),
+			m.phaseText(m.focusedPhase(), "title"),
 			m.text("perf.volume", intl.Values{"completed": m.locale.Number(float64(r.Completed))}),
 			m.text("perf.speed", intl.Values{"rate": m.rateValue(r)}),
-			m.text("perf.compactLatency", intl.Values{"p99": latencyText(r.P99Micros)}),
+			m.text(
+				"perf.compactCounts",
+				intl.Values{
+					"hits":  m.countText(float64(r.Stats.CacheHits)),
+					"loads": m.countText(float64(r.SourceCalls)),
+				},
+			),
 			m.text("keys.compactRun") + "  " + m.text("keys.language"),
 		}
 	}
@@ -387,30 +392,66 @@ func (m model) rateValue(r phaseResult) string {
 	return m.countText(r.rate())
 }
 
-// heapText labels the whole process's live heap, including source data and query state.
-func (m model) heapText() string {
-	if m.memory.HeapAlloc == 0 {
-		return "--"
+// allocationValues formats per-operation process deltas without rounding a small positive allocation to zero.
+func (m model) allocationValues(r phaseResult) (bytes, objects string) {
+	if r.Completed == 0 {
+		return "--", "--"
 	}
-	return fmt.Sprintf("%.1f MiB", float64(m.memory.HeapAlloc)/(1<<20))
+	bytes, objects = fmt.Sprintf("%.2f", r.bytesPerOp()), fmt.Sprintf("%.4f", r.allocationsPerOp())
+	if r.AllocatedBytes > 0 && r.bytesPerOp() < 0.01 {
+		bytes = "<0.01"
+	}
+	if r.Allocations > 0 && r.allocationsPerOp() < 0.0001 {
+		objects = "<0.0001"
+	}
+	return bytes, objects
 }
 
-// overviewLines emphasizes operation volume, throughput, latency, and process memory for one workload.
+// evidence chooses counters that explain the current workload's advantage, independently of other steps.
+func (m model) evidence(index int, r phaseResult) (leftLabel, leftValue, rightLabel, rightValue string) {
+	leftLabel, leftValue = m.text("evidence.cacheHits"), m.countText(float64(r.Stats.CacheHits))
+	rightLabel, rightValue = m.text("evidence.hitRate"), fmt.Sprintf("%.1f%%", r.hitRate())
+	switch index {
+	case phaseChurn:
+		leftLabel, leftValue = m.text("evidence.entries"), m.countText(float64(r.Stats.CacheEntries))
+		rightLabel, rightValue = m.text("evidence.evictions"), m.countText(float64(r.Stats.LRUEvictions))
+	case phaseSharing:
+		leftLabel, leftValue = m.text("evidence.requests"), m.countText(float64(r.Completed))
+		rightLabel, rightValue = m.text("evidence.merged"), m.countText(float64(r.Stats.MergedRequests))
+	case phaseBatch:
+		leftLabel, leftValue = m.text("evidence.records"), m.countText(float64(r.SourceRecords))
+		average := 0.0
+		if r.SourceCalls > 0 {
+			average = float64(r.SourceRecords) / float64(r.SourceCalls)
+		}
+		rightLabel, rightValue = m.text("evidence.batchSize"), fmt.Sprintf("%.1f", average)
+	case phaseMixed:
+		rightLabel, rightValue = m.text("evidence.writes"), m.countText(float64(r.Writes))
+	}
+	if r.Name == "" {
+		leftValue, rightValue = "--", "--"
+	}
+	return leftLabel, leftValue, rightLabel, rightValue
+}
+
+// overviewLines combines step-specific cache evidence with shared throughput and allocation measurements.
 func (m model) overviewLines(status string) []string {
 	index, r := m.focusedPhase(), m.focusedResult()
 	title := m.phaseText(index, "title")
 	if m.preparing {
 		title = m.text("overview.preparing")
 	}
-	p99 := "--"
-	if r.Completed > 0 {
-		p99 = "~" + latencyText(r.P99Micros)
+	allocated, allocations := m.allocationValues(r)
+	leftLabel, leftValue, rightLabel, rightValue := m.evidence(index, r)
+	actualLoads := "--"
+	if r.Name != "" {
+		actualLoads = m.countText(float64(r.SourceCalls))
 	}
 	lines := []string{
 		paint("cyan", "soroi") + paint("dim", " / "+m.text("app.lab")),
 		m.datasetLine(),
 		paint("dim", m.configurationLine()),
-		"",
+		paint("dim", m.workloadLine(index)),
 		paint(
 			"dim",
 			m.text(
@@ -422,15 +463,21 @@ func (m model) overviewLines(status string) []string {
 			status,
 		),
 		paint("white", title),
-		paint("dim", m.workloadLine(index)),
+		paint("dim", m.phaseText(index, "description")),
 		"",
-		paint("dim", padColumn(m.text("perf.rateLabel"), 32)+" "+m.text("perf.latencyLabel")),
-		paint("green", padColumn(m.rateValue(r), 32)+" "+p99),
-		"",
+		paint("dim", padColumn(m.text("perf.rateLabel"), 24)+padColumn("B/op", 24)+"allocs/op"),
+		paint("green", padColumn(m.rateValue(r), 24)+padColumn(allocated, 24)+allocations),
+		paint("dim", padColumn(leftLabel, 24)+padColumn(rightLabel, 24)+m.text("evidence.loads")),
+		paint("green", padColumn(leftValue, 24)+padColumn(rightValue, 24)+actualLoads),
 		m.text("perf.volume", intl.Values{"completed": m.locale.Number(float64(r.Completed))}),
-		m.text("perf.resources", intl.Values{"seconds": fmt.Sprintf("%.1f", r.Seconds), "heap": m.heapText()}),
+		m.text(
+			"perf.resources",
+			intl.Values{
+				"seconds":   fmt.Sprintf("%.1f", r.Seconds),
+				"allocated": fmt.Sprintf("%.2f", float64(r.AllocatedBytes)/(1<<20)),
+			},
+		),
 		paint("dim", m.text("perf.errors", intl.Values{"errors": r.Errors + r.Rejected, "corrupt": r.Corrupt})),
-		"",
 		paint("dim", m.text("metric.throughput")),
 		paint("cyan", sparkline(m.rates, 48, 0)) + "  " + m.throughputText(),
 		"",
@@ -439,6 +486,7 @@ func (m model) overviewLines(status string) []string {
 		"",
 		m.text("keys.run"),
 		paint("dim", m.text("keys.overview")),
+		paint("dim", m.text("perf.allocationScope")),
 	}
 	if m.width >= 116 {
 		for i, right := range gopher(m.monochrome) {
@@ -449,20 +497,20 @@ func (m model) overviewLines(status string) []string {
 		}
 	}
 	if m.err != nil {
-		lines = append(lines, paint("red", m.err.Error()))
+		lines[14] = paint("red", m.err.Error())
 	}
 	return lines
 }
 
-// detailLines compares workload means without combining different operations into one throughput score.
+// detailLines reports performance and cache evidence for each workload separately.
 func (m model) detailLines(status string) []string {
 	lines := []string{
 		paint("cyan", "soroi") + " / " + m.text("detail.title") + "    " + status,
 		m.datasetLine(), m.configurationLine(), "",
-		paint("white", padColumn(m.text("table.scenario"), 22)+
-			padColumn(m.text("table.completed"), 13)+padColumn(m.text("table.mean"), 14)+
-			padColumn("p99~", 10)+m.text("table.errors")),
+		paint("white", padColumn(m.text("table.scenario"), 22)+padColumn(m.text("table.mean"), 14)+
+			padColumn("B/op", 13)+padColumn("allocs/op", 13)+m.text("table.errors")),
 	}
+	measured := make([]phaseResult, len(phases))
 	var completed uint64
 	for i, scenario := range phases {
 		var r phaseResult
@@ -474,22 +522,49 @@ func (m model) detailLines(status string) []string {
 		if m.running && m.index == i {
 			r = m.current
 		}
-		count, rate, p99, failures := "--", "--", "--", "--"
+		measured[i] = r
+		rate, failures := "--", "--"
 		if r.Name != "" {
 			completed += r.Completed
-			count, rate = m.countText(float64(r.Completed)), m.countText(r.rate())
-			p99, failures = latencyText(r.P99Micros), fmt.Sprintf("%d", r.Errors+r.Rejected+r.Corrupt)
+			rate = m.countText(r.rate())
+			failures = fmt.Sprintf("%d", r.Errors+r.Rejected+r.Corrupt)
 		}
-		lines = append(lines, padColumn(m.phaseText(i, "title"), 22)+padColumn(count, 13)+
-			padColumn(rate, 14)+padColumn(p99, 10)+failures)
+		allocated, allocations := m.allocationValues(r)
+		lines = append(
+			lines,
+			padColumn(
+				m.phaseText(i, "title"),
+				22,
+			)+padColumn(
+				rate,
+				14,
+			)+padColumn(
+				allocated,
+				13,
+			)+padColumn(
+				allocations,
+				13,
+			)+failures,
+		)
 	}
-	r := m.focusedResult()
+	lines = append(
+		lines,
+		"",
+		paint(
+			"white",
+			padColumn(m.text("table.scenario"), 22)+padColumn(m.text("evidence.summary"), 34)+m.text("evidence.loads"),
+		),
+	)
+	for i, r := range measured {
+		label, value, _, _ := m.evidence(i, r)
+		actualLoads := "--"
+		if r.Name != "" {
+			actualLoads = m.countText(float64(r.SourceCalls))
+		}
+		lines = append(lines, padColumn(m.phaseText(i, "title"), 22)+padColumn(label+" "+value, 34)+actualLoads)
+	}
 	lines = append(lines, "", m.text("perf.total", intl.Values{"count": m.locale.Number(float64(completed))}),
-		m.text("perf.heap", intl.Values{"heap": m.heapText()}), "",
-		m.text("perf.summaryNote"), "", m.workloadLine(m.focusedPhase()),
-		m.text("perf.diagnostics", intl.Values{"hit": fmt.Sprintf("%.1f", r.hitRate()),
-			"loads": m.countText(float64(r.SourceCalls)), "writes": m.countText(float64(r.Writes))}),
-		"", m.text("keys.details"))
+		m.text("perf.allocationScope"), m.text("perf.summaryNote"), "", m.text("keys.details"))
 	if m.err != nil {
 		lines = append(lines, paint("red", m.err.Error()))
 	}

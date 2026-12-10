@@ -31,16 +31,23 @@ func TestDashboardFitsTerminal(t *testing.T) {
 func TestDashboardUsesActualCounters(t *testing.T) {
 	m := testModel(t, context.Background(), newEngine(defaultSettings()), false)
 	m.running, m.index = true, phaseWarm
-	m.current = phaseResult{Name: "Warm cache", Completed: 1_500_000, Seconds: 3, P99Micros: 8}
+	m.current = phaseResult{
+		Name:           "Warm cache",
+		Completed:      1_500_000,
+		Seconds:        3,
+		AllocatedBytes: 150_000_000,
+		Allocations:    3_000_000,
+		SourceCalls:    7,
+		Stats:          soroi.Stats{CacheHits: 1_400_000, CacheMisses: 100_000},
+	}
 	m.rate, m.rates = 500_000, []float64{500_000}
-	m.memory.HeapAlloc = 300 << 20
 	view := m.View().Content
-	for _, want := range []string{"缓存读取", "100万", "256 B", "244.1 MiB", "并发 64", "1,500,000", "50万", "8us", "300.0 MiB"} {
+	for _, want := range []string{"缓存读取", "100万", "256 B", "244.1 MiB", "并发 64", "1,500,000", "50万", "B/op", "allocs/op", "100.00", "2.0000", "缓存命中次数", "实际加载次数"} {
 		if !strings.Contains(view, want) {
 			t.Fatalf("missing performance measurement %q", want)
 		}
 	}
-	for _, hidden := range []string{"失败后保留", "自动清理", "实际加载次数", "LRU"} {
+	for _, hidden := range []string{"失败后保留", "自动清理", "p99", "堆内存", "LRU"} {
 		if strings.Contains(view, hidden) {
 			t.Fatalf("overview exposed capability demonstration %q", hidden)
 		}
@@ -127,7 +134,7 @@ func TestLanguageTogglePreservesRun(t *testing.T) {
 		title string
 		// metric identifies a translated measurement with preserved numeric evidence.
 		metric string
-	}{{"en", "Cache reads", "OPS/SECOND"}, {"zh-CN", "缓存读取", "每秒完成次数"}} {
+	}{{"en", "Cache reads", "THROUGHPUT (ops/s)"}, {"zh-CN", "缓存读取", "吞吐量（次/秒）"}} {
 		updated, command := m.Update(tea.KeyPressMsg{Code: 'l'})
 		m = updated.(model)
 		if command != nil || ctx.Err() != nil || !m.running || m.current.Completed != 1000 || len(m.rates) != 2 {
@@ -249,13 +256,18 @@ func TestCompletionKeepsChartFocus(t *testing.T) {
 	engine := newEngine(defaultSettings())
 	m := testModel(t, context.Background(), engine, false)
 	m.running, m.index, m.selected, m.rate = true, 1, 0, 100
+	m.suite = true
 	m.rates = []float64{100}
 	engine.index = 1
 	engine.finished = []phaseResult{{Name: "LRU churn", Completed: 100, Seconds: 1}}
 	updated, _ := m.Update(workloadDoneMsg{report: runReport{Complete: true}})
 	m = updated.(model)
-	if m.running || m.focusedPhase() != 1 || m.current.Name != "LRU churn" || len(m.rates) != 1 {
-		t.Fatal("completion changed the displayed phase without changing its charts")
+	if m.running || m.focusedPhase() != 1 || m.current.Name != "LRU churn" || len(m.rates) != 1 || !m.details {
+		t.Fatal("completion lost the finished workload or result table")
+	}
+	updated, _ = m.Update(tea.KeyPressMsg{Code: 'd'})
+	if updated.(model).details || strings.Contains(updated.View().Content, "平均次数/秒") {
+		t.Fatal("completed results prevented returning to step-specific evidence")
 	}
 }
 
@@ -302,15 +314,67 @@ func TestReadableNumbersAndRates(t *testing.T) {
 // TestCompletedSuiteShowsPerformanceTable keeps all measured workloads visible after completion.
 func TestCompletedSuiteShowsPerformanceTable(t *testing.T) {
 	m := testModel(t, context.Background(), newEngine(defaultSettings()), false)
-	m.width, m.height, m.suite = 76, 24, true
+	m.width, m.height, m.suite, m.details = 76, 24, true, true
 	for _, phase := range phases {
-		m.results = append(m.results, phaseResult{Name: phase.name, Completed: 1000, Seconds: 2, P99Micros: 8})
+		m.results = append(
+			m.results,
+			phaseResult{
+				Name:           phase.name,
+				Completed:      1000,
+				Seconds:        2,
+				AllocatedBytes: 100_000,
+				Allocations:    2000,
+				SourceCalls:    7,
+				Stats:          soroi.Stats{CacheHits: 900},
+			},
+		)
 	}
 	m.report = runReport{Complete: true, Phases: m.results}
 	view := m.View().Content
-	for _, want := range []string{"完成次数", "平均次数/秒", "1000", "500", "8us", "缓存读取", "混合读写", "100万"} {
+	for _, want := range []string{"合计完成", "平均次数/秒", "5,000", "500", "B/op", "allocs/op", "缓存读取", "混合读写", "100万", "实际加载次数", "缓存命中次数", "900"} {
 		if !strings.Contains(view, want) {
 			t.Fatalf("completed performance summary is missing %q", want)
+		}
+	}
+}
+
+// TestWorkloadEvidenceUsesEachStepsCounters keeps cache, coalescing, and batching evidence tied to its own workload.
+func TestWorkloadEvidenceUsesEachStepsCounters(t *testing.T) {
+	for _, test := range []struct {
+		// index selects the workload whose advantage is being demonstrated.
+		index int
+		// result contains only this workload's measured counters.
+		result phaseResult
+		// visible identifies the labels and values needed to interpret this workload.
+		visible []string
+	}{
+		{phaseWarm, phaseResult{Stats: soroi.Stats{CacheHits: 900, CacheMisses: 100}, SourceCalls: 7},
+			[]string{"缓存命中次数", "900", "命中率", "90.0%", "实际加载次数", "7"}},
+		{phaseChurn, phaseResult{Stats: soroi.Stats{CacheEntries: 8, LRUEvictions: 120}, SourceCalls: 128},
+			[]string{"缓存记录数", "8", "移除记录次数", "120", "实际加载次数", "128"}},
+		{phaseSharing, phaseResult{Completed: 640, Stats: soroi.Stats{MergedRequests: 630}, SourceCalls: 10},
+			[]string{"查询次数", "640", "合并的请求次数", "630", "实际加载次数", "10"}},
+		{phaseBatch, phaseResult{SourceRecords: 640, SourceCalls: 10},
+			[]string{"加载记录数", "640", "平均每批记录数", "64.0", "实际加载次数", "10"}},
+		{phaseMixed, phaseResult{Stats: soroi.Stats{CacheHits: 850}, Writes: 100, SourceCalls: 50},
+			[]string{"缓存命中次数", "850", "修改缓存次数", "100", "实际加载次数", "50"}},
+	} {
+		m := testModel(t, context.Background(), newEngine(defaultSettings()), false)
+		m.selected = test.index
+		m.current = test.result
+		m.current.Name = phases[test.index].name
+		view := m.View().Content
+		for _, want := range test.visible {
+			if !strings.Contains(view, want) {
+				t.Fatalf("%s is missing %q", m.current.Name, want)
+			}
+		}
+		// Selecting another completed workload must replace the evidence instead of summing both steps.
+		next := (test.index + 1) % len(phases)
+		m.results = []phaseResult{{Name: phases[next].name, SourceCalls: 12345}}
+		m.selected = next
+		if m.focusedResult().SourceCalls != 12345 {
+			t.Fatal("navigation mixed counters from different steps")
 		}
 	}
 }

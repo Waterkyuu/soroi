@@ -15,7 +15,7 @@
     "preparing": "Preparing dataset"
   },
   "metric": {
-    "throughput": "Operations per second over time",
+    "throughput": "Throughput over time",
     "progress": "PROGRESS",
     "waiting": "Waiting for a sample",
     "rate": "{value} operations/s"
@@ -42,19 +42,24 @@
   },
   "phase": {
     "warm": {
-      "title": "Cache reads"
+      "title": "Cache reads",
+      "description": "Repeated reads use cached data and avoid loading it again."
     },
     "lru": {
-      "title": "Distinct reads"
+      "title": "Distinct reads",
+      "description": "Older entries leave when the cache reaches its capacity limit."
     },
     "sharing": {
-      "title": "Shared-key reads"
+      "title": "Shared-key reads",
+      "description": "Concurrent requests share one loading result."
     },
     "batch": {
-      "title": "Batch reads"
+      "title": "Batch reads",
+      "description": "Several records share one bulk load."
     },
     "mixed": {
-      "title": "Mixed reads/writes"
+      "title": "Mixed reads/writes",
+      "description": "Reads continue using the cache while records are updated."
     }
   },
   "perf": {
@@ -66,14 +71,25 @@
     "capacity": " / Cache cap {count}",
     "volume": "Completed operations {completed}",
     "speed": "{rate} operations/s",
-    "compactLatency": "p99 latency (~) {p99}",
-    "rateLabel": "OPS/SECOND",
-    "latencyLabel": "99th percentile latency (~)",
-    "resources": "Elapsed {seconds}s / Process heap {heap} (includes dataset)",
+    "rateLabel": "THROUGHPUT (ops/s)",
+    "resources": "Elapsed {seconds}s / Allocated this step {allocated} MiB",
     "errors": "Failed {errors} / Invalid data {corrupt}",
     "total": "Total completed operations {count}",
-    "heap": "Current process heap {heap} (includes dataset and cache)",
-    "summaryNote": "Mean = operations / elapsed time; p99 is an approximate upper bound.",
-    "diagnostics": "Selected: cache reads {hit}% / actual loads {loads} / writes {writes}"
+    "summaryNote": "Mean throughput and allocations use each workload’s completed operations.",
+    "allocationScope": "Process allocations include UI overhead; dataset preparation is excluded.",
+    "compactCounts": "Cache hits {hits} / actual loads {loads}"
+  },
+  "evidence": {
+    "cacheHits": "Cache hits",
+    "hitRate": "Cache hit rate",
+    "entries": "Cached records",
+    "evictions": "Evictions",
+    "requests": "Read requests",
+    "merged": "Merged requests",
+    "records": "Records loaded",
+    "batchSize": "Mean records/batch",
+    "writes": "Cache writes",
+    "loads": "Actual loads",
+    "summary": "Workload evidence"
   }
 }

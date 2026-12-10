@@ -67,14 +67,6 @@ func sparkline(history []float64, width int, maximum float64) string {
 	return output.String()
 }
 
-// latencyText labels histogram bucket ceilings with explicit units.
-func latencyText(micros float64) string {
-	if micros >= 1000 {
-		return fmt.Sprintf("%.1fms", micros/1000)
-	}
-	return fmt.Sprintf("%.0fus", micros)
-}
-
 // gopher draws a round blue Go gopher with small teeth and soft, readable facial features.
 func gopher(monochrome bool) []string {
 	if monochrome {
