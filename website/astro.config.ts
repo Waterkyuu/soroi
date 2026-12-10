@@ -1,6 +1,5 @@
 import { defineConfig } from "astro/config";
 import starlight from "@astrojs/starlight";
-import react from "@astrojs/react";
 
 export default defineConfig({
 	site: "https://waterkyuu.github.io",
@@ -9,7 +8,6 @@ export default defineConfig({
 	outDir: "./build",
 	publicDir: "../assets",
 	integrations: [
-		react(),
 		starlight({
 			title: "soroi",
 			description: "One client, many types. Shared cache and background refresh for Go.",
