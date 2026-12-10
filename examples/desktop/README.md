@@ -30,4 +30,6 @@ The window owns one `soroi.Client`. Each page subscribes with `soroi.Query` and 
 2. Click **Approve project**. Both cards show **Refreshing** and keep their previous values visible.
 3. Watch the cards update as their individual requests return. Project details changes to **Approved** and the pending count drops to `0`. **Reopen review** repeats the process in reverse.
 
+[Watch the automatic refresh recording (MP4)](../../assets/soroi-mygo-auto-refresh.mp4) · [README animation (GIF)](../../assets/soroi-mygo-auto-refresh.gif)
+
 The detail query uses `review/project/northstar` and the count query uses `review/pending-count`. Both register the tag `project:northstar` and keep an enabled subscription while the route is visible. After saving the approval, the app calls `client.Invalidate(soroi.QueryFilter{Tags: []string{"project:northstar"}})` once. soroi retains each cached result during its background refresh and publishes the new value to the corresponding card.
