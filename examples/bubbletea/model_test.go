@@ -2,8 +2,6 @@ package main
 
 import (
 	"context"
-	"errors"
-	"slices"
 	"strings"
 	"testing"
 
@@ -11,154 +9,49 @@ import (
 	soroi "github.com/Waterkyuu/soroi"
 )
 
-// TestSubscriptionCommands routes notifications independently and releases every wait on closure.
-func TestSubscriptionCommands(t *testing.T) {
-	client := soroi.NewClient(soroi.Options{})
-	t.Cleanup(client.Close)
-	initial := model{client: client}
-	for view := range initial.queries {
-		initial.queries[view] = soroi.Query(
-			client,
-			"tasks",
-			func(context.Context) ([]task, error) { return nil, nil },
-			soroi.QueryOptions{Disable: true},
-		)
-	}
-	t.Cleanup(initial.closeQueries)
-	commands := initial.Init()().(tea.BatchMsg)
-	next := make([]tea.Cmd, len(commands))
-	for view, command := range commands {
-		updated, wait := initial.Update(command())
-		initial = updated.(model)
-		next[view] = wait
-		if initial.states[view].HasData || wait == nil {
-			t.Fatal("initial idle state did not schedule another subscription wait")
+// TestDashboardFitsTerminal verifies wide, compact, and small-terminal rendering boundaries.
+func TestDashboardFitsTerminal(t *testing.T) {
+	for _, size := range [][2]int{{128, 44}, {96, 36}, {60, 20}, {30, 8}} {
+		m := newModel(context.Background(), newEngine(defaultSettings()), false)
+		m.width, m.height = size[0], size[1]
+		lines := strings.Split(m.View().Content, "\n")
+		if len(lines) > size[1] {
+			t.Fatalf("view has %d lines for %v", len(lines), size)
 		}
-	}
-	data := []task{{id: 1, title: "installed"}}
-	if err := soroi.Set(client, "tasks", data); err != nil {
-		t.Fatal(err)
-	}
-	for view, command := range next {
-		updated, wait := initial.Update(command())
-		initial = updated.(model)
-		next[view] = wait
-		if state := initial.states[view]; !state.HasData || !slices.Equal(state.Data, data) {
-			t.Fatalf("view %d did not receive installed data: %+v", view, state)
-		}
-	}
-	initial.queries[listView].Close()
-	updated, quit := initial.Update(next[listView]())
-	if !updated.(model).quitting || quit == nil {
-		t.Fatal("closed subscription did not quit")
-	}
-	if _, ok := quit().(tea.QuitMsg); !ok {
-		t.Fatal("closed subscription returned another wait")
-	}
-	for _, view := range []viewID{detailView, summaryView} {
-		if _, ok := next[view]().(queryClosedMsg); !ok {
-			t.Fatalf("view %d still waits after shutdown", view)
-		}
-	}
-	if _, next := updated.Update(snapshotMsg{}); next != nil {
-		t.Fatal("late state restarted a closed subscription")
-	}
-}
-
-// TestViewKeepsData shows the same retained task and load phase in all three consumers.
-func TestViewKeepsData(t *testing.T) {
-	client := soroi.NewClient(soroi.Options{})
-	t.Cleanup(client.Close)
-	previous := []task{{id: 1, title: "previous", done: true}}
-	for _, tc := range []struct {
-		// name identifies the user-visible query phase.
-		name string
-		// state supplies retained data and request activity to each view.
-		state soroi.Snapshot[[]task]
-		// want lists text required to explain the current phase.
-		want []string
-	}{
-		{name: "idle", want: []string{"No data yet", "[Idle]"}},
-		{name: "initial load", state: soroi.Snapshot[[]task]{Fetching: true},
-			want: []string{"No data yet", "[Loading]"}},
-		{name: "ready", state: soroi.Snapshot[[]task]{HasData: true, Data: previous},
-			want: []string{"[x] previous", "Completed: true", "1 / 1 completed", "[Ready]"}},
-		{name: "refresh", state: soroi.Snapshot[[]task]{HasData: true, Data: previous, Fetching: true},
-			want: []string{"previous", "Refreshing (keeping previous data)"}},
-		{name: "failed refresh", state: soroi.Snapshot[[]task]{HasData: true, Data: previous, Err: errors.New("offline")},
-			want: []string{"previous", "[Load failed]", "Error: offline"}},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			m := model{client: client}
-			for view := range m.states {
-				m.states[view] = tc.state
+		for _, line := range lines {
+			if displayWidth(line) > size[0] {
+				t.Fatalf("view exceeds %v: %q", size, line)
 			}
-			view := m.View().Content
-			for _, want := range tc.want {
-				if !strings.Contains(view, want) {
-					t.Fatalf("view does not contain %q: %s", want, view)
-				}
-			}
-			for _, label := range []string{"LIST", "DETAIL", "SUMMARY"} {
-				if !strings.Contains(view, label) {
-					t.Fatalf("missing %s consumer: %s", label, view)
-				}
-			}
-		})
-	}
-}
-
-// TestSelectionBounds keeps keyboard navigation within the stable task list.
-func TestSelectionBounds(t *testing.T) {
-	client := soroi.NewClient(soroi.Options{})
-	t.Cleanup(client.Close)
-	m := model{client: client}
-	m.states[listView].Data = []task{{id: 1}, {id: 2}}
-	for _, tc := range []struct {
-		// key moves the cursor up or down.
-		key rune
-		// want is the bounded position after applying this key.
-		want int
-	}{
-		{key: 'k', want: 0},
-		{key: 'j', want: 1},
-		{key: 'j', want: 1},
-		{key: 'k', want: 0},
-	} {
-		updated, _ := m.Update(tea.KeyPressMsg{Code: tc.key})
-		m = updated.(model)
-		if m.selected != tc.want {
-			t.Fatalf("after %c: selected=%d, want=%d", tc.key, m.selected, tc.want)
 		}
 	}
 }
 
-// TestTaskStoreIsolation preserves cached snapshots across mutations and consumes failures once.
-func TestTaskStoreIsolation(t *testing.T) {
-	store := newTaskStore()
-	previous, err := store.list()
-	if err != nil {
-		t.Fatal(err)
+// TestDashboardUsesActualCounters distinguishes cache decisions from physical source work.
+func TestDashboardUsesActualCounters(t *testing.T) {
+	m := newModel(context.Background(), newEngine(defaultSettings()), false)
+	m.current = phaseResult{Name: "Warm cache", Completed: 1000, SourceCalls: 7,
+		Stats: soroi.Stats{CacheHits: 900, CacheMisses: 100, MergedRequests: 93, Loads: 7}}
+	view := m.View().Content
+	for _, want := range []string{"90.0%", "900", "100", "93", "source", "p99", "Throughput"} {
+		if !strings.Contains(view, want) {
+			t.Fatalf("missing metric %q", want)
+		}
 	}
-	if err := store.toggle(previous[0].id); err != nil {
-		t.Fatal(err)
+}
+
+// TestDashboardQuitCancelsWork prevents late completion messages from restarting the UI.
+func TestDashboardQuitCancelsWork(t *testing.T) {
+	m := newModel(context.Background(), newEngine(defaultSettings()), false)
+	ctx, cancel := context.WithCancel(context.Background())
+	m.cancel, m.running = cancel, true
+	updated, quit := m.Update(tea.KeyPressMsg{Code: 'q'})
+	if ctx.Err() == nil || quit != nil || !updated.(model).quitting {
+		t.Fatal("quit must cancel active work and wait for its drain result")
 	}
-	current, err := store.list()
-	if err != nil || previous[0].done || !current[0].done {
-		t.Fatalf("mutation changed a cached slice or did not reach the backend: %v", err)
+	if _, next := updated.Update(tickMsg{}); next != nil {
+		t.Fatal("late telemetry restarted a command")
 	}
-	current[0].title = "caller modification"
-	if next, _ := store.list(); next[0].title == current[0].title {
-		t.Fatal("backend shares mutable data with consumers")
-	}
-	if err := store.toggle(999); err == nil {
-		t.Fatal("unknown task mutation succeeded")
-	}
-	store.fail()
-	if _, err := store.list(); err == nil {
-		t.Fatal("injected read failure succeeded")
-	}
-	if _, err := store.list(); err != nil {
-		t.Fatalf("backend did not recover after one failure: %v", err)
+	if _, next := updated.Update(workloadDoneMsg{}); next == nil {
+		t.Fatal("drained workload did not release the terminal")
 	}
 }

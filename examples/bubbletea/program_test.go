@@ -2,222 +2,122 @@ package main
 
 import (
 	"context"
-	"errors"
+	"encoding/json"
 	"io"
+	"os"
+	"path/filepath"
+	"sync"
 	"testing"
 	"time"
 
 	tea "charm.land/bubbletea/v2"
-	soroi "github.com/Waterkyuu/soroi"
 )
 
-// loadResult lets the test finish a real query operation without sleep-based timing.
-type loadResult struct {
-	// value becomes the shared query's data when the controlled load succeeds.
-	value []task
-	// err selects the final load outcome.
-	err error
-}
-
-// receive waits for a test event, using the context deadline only as a deadlock guard.
-func receive[V any](t *testing.T, ctx context.Context, events <-chan V) V {
-	t.Helper()
+// TestProgramQuitDrainsUnderLoad proves keyboard input can stop a running workload through the real loop.
+func TestProgramQuitDrainsUnderLoad(t *testing.T) {
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	config := defaultSettings()
+	config.records, config.payload, config.workers, config.capacity = 128, 32, 4, 8
+	config.duration = time.Hour
+	engine := newEngine(config)
+	input, keys := io.Pipe()
+	defer input.Close()
+	defer keys.Close()
+	active := make(chan struct{})
+	var observed sync.Once
+	program := tea.NewProgram(newModel(ctx, engine, true), tea.WithContext(ctx), tea.WithInput(input),
+		tea.WithOutput(io.Discard), tea.WithoutRenderer(), tea.WithoutSignalHandler(),
+		tea.WithFilter(func(state tea.Model, msg tea.Msg) tea.Msg {
+			if _, ok := msg.(tickMsg); ok && state.(model).current.Completed > 0 {
+				observed.Do(func() { close(active) })
+			}
+			return msg
+		}))
+	finished := make(chan runReport, 1)
+	go func() {
+		final, _ := program.Run()
+		if final != nil {
+			finished <- final.(model).report
+		}
+	}()
 	select {
-	case event := <-events:
-		return event
+	case <-active:
 	case <-ctx.Done():
-		t.Fatal("timed out waiting for the Bubble Tea program")
-		var zero V
-		return zero
+		t.Fatal("terminal never processed telemetry under load")
 	}
-}
-
-// awaitViews waits until all three consumers have received the expected phase.
-func awaitViews(
-	t *testing.T,
-	ctx context.Context,
-	states <-chan snapshotMsg,
-	matches func(soroi.Snapshot[[]task]) bool,
-) {
-	t.Helper()
-	var seen [3]bool
-	for seen != [3]bool{true, true, true} {
-		update := receive(t, ctx, states)
-		seen[update.view] = matches(update.state)
-	}
-}
-
-// TestProgramRefreshLifecycle covers shared loading, mutation, retained failures, and recovery on the actual UI loop.
-func TestProgramRefreshLifecycle(t *testing.T) {
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-	t.Cleanup(cancel)
-	client := soroi.NewClient(soroi.Options{StaleTime: time.Hour})
-	t.Cleanup(client.Close)
-	store := newTaskStore()
-	requests := make(chan chan loadResult, 1)
-	fetch := func(ctx context.Context) ([]task, error) {
-		reply := make(chan loadResult, 1)
-		select {
-		case requests <- reply:
-		case <-ctx.Done():
-			return nil, ctx.Err()
-		}
-		select {
-		case result := <-reply:
-			return result.value, result.err
-		case <-ctx.Done():
-			return nil, ctx.Err()
-		}
-	}
-	input, keys := io.Pipe()
-	t.Cleanup(func() { input.Close(); keys.Close() })
-	states := make(chan snapshotMsg, 64)
-	finished := make(chan error, 1)
-	go func() {
-		finished <- run(
-			client,
-			store,
-			fetch,
-			tea.WithContext(ctx),
-			tea.WithInput(input),
-			tea.WithOutput(io.Discard),
-			tea.WithoutRenderer(),
-			tea.WithoutSignalHandler(),
-			tea.WithFilter(func(_ tea.Model, msg tea.Msg) tea.Msg {
-				if update, ok := msg.(snapshotMsg); ok {
-					select {
-					case states <- update:
-					case <-ctx.Done():
-					}
-				}
-				return msg
-			}),
-		)
-	}()
-	reply := receive(t, ctx, requests)
-	awaitViews(t, ctx, states, func(s soroi.Snapshot[[]task]) bool { return s.Fetching && !s.HasData })
-	if stats := client.Stats(); stats.Loads != 1 || stats.MergedRequests != 2 {
-		t.Fatalf("three consumers did not share the initial load: %+v", stats)
-	}
-	data, err := store.list()
-	if err != nil {
-		t.Fatal(err)
-	}
-	reply <- loadResult{value: data}
-	awaitViews(t, ctx, states, func(s soroi.Snapshot[[]task]) bool { return s.HasData && !s.Fetching })
-	if _, err := io.WriteString(keys, " "); err != nil {
-		t.Fatal(err)
-	}
-	reply = receive(t, ctx, requests)
-	awaitViews(t, ctx, states, func(s soroi.Snapshot[[]task]) bool {
-		return s.Fetching && s.HasData && !s.Data[0].done
-	})
-	data, err = store.list()
-	if err != nil || !data[0].done {
-		t.Fatalf("toggle did not change backend state: %v", err)
-	}
-	reply <- loadResult{value: data}
-	awaitViews(t, ctx, states, func(s soroi.Snapshot[[]task]) bool {
-		return s.HasData && !s.Fetching && s.Data[0].done
-	})
-	if _, err := io.WriteString(keys, "f"); err != nil {
-		t.Fatal(err)
-	}
-	reply = receive(t, ctx, requests)
-	awaitViews(t, ctx, states, func(s soroi.Snapshot[[]task]) bool { return s.Fetching && s.HasData })
-	_, failure := store.list()
-	if failure == nil {
-		t.Fatal("f did not inject a backend failure")
-	}
-	reply <- loadResult{err: failure}
-	awaitViews(t, ctx, states, func(s soroi.Snapshot[[]task]) bool {
-		retained := !s.Fetching && s.HasData && s.Data[0].done
-		return retained && errors.Is(s.Err, failure)
-	})
-	if _, err := io.WriteString(keys, "r"); err != nil {
-		t.Fatal(err)
-	}
-	reply = receive(t, ctx, requests)
-	data, err = store.list()
-	if err != nil {
-		t.Fatal(err)
-	}
-	reply <- loadResult{value: data}
-	awaitViews(t, ctx, states, func(s soroi.Snapshot[[]task]) bool {
-		return !s.Fetching && s.HasData && s.Data[0].done && s.Err == nil
-	})
 	if _, err := io.WriteString(keys, "q"); err != nil {
 		t.Fatal(err)
 	}
-	if err := receive(t, ctx, finished); err != nil {
-		t.Fatal(err)
-	}
-	stats := client.Stats()
-	correctOutcomes := stats.Loads == 4 && stats.LoadSuccesses == 3 && stats.LoadFailures == 1
-	if !correctOutcomes {
-		t.Fatalf("terminal actions did not match shared query work: %+v", stats)
-	}
-	if err := soroi.GetState[[]task](client, "tasks").Err; !errors.Is(err, soroi.ErrClosed) {
-		t.Fatalf("program did not release its client: %v", err)
+	select {
+	case report := <-finished:
+		if report.Complete || len(report.Phases) != 1 || report.Phases[0].Completed == 0 {
+			t.Fatalf("quit lost the partial measured run: %+v", report)
+		}
+	case <-ctx.Done():
+		t.Fatal("keyboard quit did not drain the active workload")
 	}
 }
 
-// TestProgramQuitDuringLoad releases all waiting subscriptions and cancels application-owned work.
-func TestProgramQuitDuringLoad(t *testing.T) {
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-	t.Cleanup(cancel)
-	client := soroi.NewClient(soroi.Options{})
-	t.Cleanup(client.Close)
-	started, stopped := make(chan struct{}), make(chan struct{})
+// TestProgramCompletesSuite runs actual Bubble Tea messages with finite, real soroi traffic.
+func TestProgramCompletesSuite(t *testing.T) {
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	config := defaultSettings()
+	config.records, config.payload, config.workers, config.capacity = 128, 32, 4, 8
+	config.requests, config.delay = 128, 0
+	engine := newEngine(config)
 	input, keys := io.Pipe()
-	t.Cleanup(func() { input.Close(); keys.Close() })
+	defer input.Close()
+	defer keys.Close()
+	updates := make(chan runReport, 1)
+	program := tea.NewProgram(newModel(ctx, engine, true), tea.WithContext(ctx), tea.WithInput(input),
+		tea.WithOutput(io.Discard), tea.WithoutRenderer(), tea.WithoutSignalHandler(),
+		tea.WithFilter(func(_ tea.Model, msg tea.Msg) tea.Msg {
+			if done, ok := msg.(workloadDoneMsg); ok {
+				updates <- done.report
+			}
+			return msg
+		}))
 	finished := make(chan error, 1)
 	go func() {
-		finished <- run(
-			client,
-			newTaskStore(),
-			func(ctx context.Context) ([]task, error) {
-				close(started)
-				<-ctx.Done()
-				close(stopped)
-				return nil, ctx.Err()
-			},
-			tea.WithContext(ctx),
-			tea.WithInput(input),
-			tea.WithOutput(io.Discard),
-			tea.WithoutRenderer(),
-			tea.WithoutSignalHandler(),
-		)
+		_, err := program.Run()
+		finished <- err
 	}()
-	receive(t, ctx, started)
-	if _, err := io.WriteString(keys, "q"); err != nil {
-		t.Fatal(err)
+	select {
+	case report := <-updates:
+		if !report.Complete || len(report.Phases) != len(phases) {
+			t.Fatalf("program did not execute all phases: %+v", report)
+		}
+	case <-ctx.Done():
+		t.Fatal("program did not finish its workload")
 	}
-	if err := receive(t, ctx, finished); err != nil {
-		t.Fatal(err)
+	select {
+	case err := <-finished:
+		if err != nil {
+			t.Fatal(err)
+		}
+	case <-ctx.Done():
+		t.Fatal("automatic program did not exit")
 	}
-	receive(t, ctx, stopped)
 }
 
-// TestProgramStartupFailure releases the client even when the terminal program cannot start.
-func TestProgramStartupFailure(t *testing.T) {
-	ctx, cancel := context.WithCancel(context.Background())
-	cancel()
-	client := soroi.NewClient(soroi.Options{})
-	err := run(
-		client,
-		newTaskStore(),
-		func(context.Context) ([]task, error) { return nil, nil },
-		tea.WithContext(ctx),
-		tea.WithInput(nil),
-		tea.WithOutput(io.Discard),
-		tea.WithoutRenderer(),
-		tea.WithoutSignalHandler(),
-	)
-	if err == nil {
-		t.Fatal("canceled startup succeeded")
+// TestReportRoundTrip preserves numeric results and rejects a missing output directory.
+func TestReportRoundTrip(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "report.json")
+	want := runReport{Complete: true, Records: 1000, Phases: []phaseResult{{Name: "Warm cache", Completed: 100}}}
+	if err := writeReport(path, want); err != nil {
+		t.Fatal(err)
 	}
-	if err := soroi.GetState[[]task](client, "tasks").Err; !errors.Is(err, soroi.ErrClosed) {
-		t.Fatalf("startup failure did not release the client: %v", err)
+	data, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got runReport
+	if err := json.Unmarshal(data, &got); err != nil || got.Phases[0].Completed != 100 || !got.Complete {
+		t.Fatalf("report was not preserved: %+v %v", got, err)
+	}
+	if err := writeReport(filepath.Join(t.TempDir(), "missing", "report.json"), want); err == nil {
+		t.Fatal("report silently disappeared")
 	}
 }

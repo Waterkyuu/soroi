@@ -1,50 +1,88 @@
+// Command bubbletea runs a local, instrumented soroi workload with a terminal dashboard.
 package main
 
 import (
 	"context"
+	"encoding/json"
+	"errors"
+	"flag"
 	"fmt"
 	"os"
-	"time"
+	"os/signal"
+	"syscall"
 
 	tea "charm.land/bubbletea/v2"
-	soroi "github.com/Waterkyuu/soroi"
 )
 
-// main starts a local task board that needs no network service or credentials.
+// main validates allocation limits before starting the terminal or materializing source data.
 func main() {
-	client := soroi.NewClient(soroi.Options{StaleTime: time.Minute})
-	store := newTaskStore()
-	if err := run(client, store, demoFetcher(store)); err != nil {
+	if err := runCLI(); err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
 	}
 }
 
-// run owns the client and three subscriptions, releasing them even if terminal startup fails.
-func run(client *soroi.Client, store *taskStore, fetch soroi.Fetcher[[]task], options ...tea.ProgramOption) error {
-	defer client.Close()
-	initial := model{client: client, store: store}
-	for view := range initial.queries {
-		initial.queries[view] = soroi.Query(client, "tasks", fetch)
-		initial.states[view] = initial.queries[view].Snapshot()
+// runCLI owns signal cancellation and preserves a partial report when a run is interrupted.
+func runCLI() error {
+	config := defaultSettings()
+	flag.IntVar(&config.records, "records", config.records, "materialized source records")
+	flag.IntVar(&config.payload, "payload", config.payload, "immutable payload bytes per record")
+	flag.IntVar(&config.workers, "workers", config.workers, "concurrent caller loops")
+	flag.IntVar(&config.capacity, "capacity", config.capacity, "cache entry limit in bounded scenarios")
+	flag.DurationVar(&config.duration, "phase-duration", config.duration, "measured duration per scenario")
+	flag.DurationVar(&config.delay, "backend-delay", config.delay, "simulated cancellable source service time")
+	flag.Uint64Var(&config.requests, "requests", 0, "fixed operations per scenario instead of a time limit")
+	auto := flag.Bool("auto", false, "run all scenarios and exit after displaying final results")
+	headless := flag.Bool("headless", false, "run the same suite without terminal rendering; print JSON")
+	reportPath := flag.String("report", "", "write final configuration and per-scenario measurements as JSON")
+	flag.Parse()
+	if err := config.validate(); err != nil {
+		return err
 	}
-	defer initial.closeQueries()
-	if _, err := tea.NewProgram(initial, options...).Run(); err != nil {
-		return fmt.Errorf("run Bubble Tea example: %w", err)
+	ctx, cancel := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer cancel()
+	var report runReport
+	var err error
+	if *headless {
+		report, err = newEngine(config).run(ctx, -1)
+		if outputErr := json.NewEncoder(os.Stdout).Encode(report); outputErr != nil {
+			err = fmt.Errorf("print report: %w", outputErr)
+		}
+	} else {
+		report, err = runDashboard(ctx, config, *auto)
 	}
-	return nil
+	if *reportPath != "" {
+		if outputErr := writeReport(*reportPath, report); outputErr != nil {
+			err = outputErr
+		}
+	}
+	return err
 }
 
-// demoFetcher delays each backend read so shared loading and retained data are visible.
-func demoFetcher(store *taskStore) soroi.Fetcher[[]task] {
-	return func(ctx context.Context) ([]task, error) {
-		timer := time.NewTimer(750 * time.Millisecond)
-		defer timer.Stop()
-		select {
-		case <-ctx.Done():
-			return nil, ctx.Err()
-		case <-timer.C:
-		}
-		return store.list()
+// runDashboard owns the terminal's cancellation lifetime independently of the workload's cache clients.
+func runDashboard(ctx context.Context, config settings, auto bool, options ...tea.ProgramOption) (runReport, error) {
+	lifetime, cancel := context.WithCancel(ctx)
+	defer cancel()
+	options = append(options, tea.WithContext(lifetime), tea.WithFPS(15))
+	final, err := tea.NewProgram(newModel(lifetime, newEngine(config), auto), options...).Run()
+	if err != nil {
+		return runReport{}, fmt.Errorf("run stress console: %w", err)
 	}
+	result := final.(model)
+	if errors.Is(result.err, context.Canceled) {
+		return result.report, nil
+	}
+	return result.report, result.err
+}
+
+// writeReport preserves structured numeric evidence without mixing it with the terminal escape stream.
+func writeReport(path string, report runReport) error {
+	data, err := json.MarshalIndent(report, "", "  ")
+	if err != nil {
+		return fmt.Errorf("encode workload report: %w", err)
+	}
+	if err := os.WriteFile(path, append(data, '\n'), 0o600); err != nil {
+		return fmt.Errorf("write workload report: %w", err)
+	}
+	return nil
 }
