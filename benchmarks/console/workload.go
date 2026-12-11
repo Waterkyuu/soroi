@@ -58,8 +58,11 @@ const (
 	phaseSharing
 	// phaseBatch measures distinct records loaded through bulk callbacks.
 	phaseBatch
-	// phaseMixed measures reads interleaved with local writes and invalidation.
+	// phaseMixed measures cached reads interleaved with whole-value writes.
 	phaseMixed
+
+	// mixedWriteInterval assigns one in every ten mixed operations to Set.
+	mixedWriteInterval = 10
 )
 
 // phase identifies one measured workload independently of its translated display label.
@@ -243,10 +246,8 @@ type phaseRun struct {
 	rejected atomic.Uint64
 	// corrupt counts mismatched row identities or payload boundaries.
 	corrupt atomic.Uint64
-	// writes counts explicit local write operations.
+	// writes counts successful Set operations during the measured workload.
 	writes atomic.Uint64
-	// invalidations counts explicit stale transitions.
-	invalidations atomic.Uint64
 	// latency stores bounded request-latency buckets.
 	latency latencyHistogram
 	// successLatency separates successful caller latency from fast overload rejection.
@@ -325,40 +326,36 @@ func (p *phaseRun) run(ctx context.Context) {
 	p.client.Close()
 }
 
-// key distributes traffic deterministically while keeping cache-friendly scenarios within a working set.
-func (p *phaseRun) key(ticket uint64) int {
+// operation chooses the key and whether to write it for an admitted operation.
+func (p *phaseRun) operation(ticket uint64) (id int, write bool) {
 	count := p.config.workingSet(p.index)
-	if count <= 0 {
-		return 0
+	if p.index == phaseMixed {
+		write = ticket%mixedWriteInterval == 0
+		writesBefore := ticket / mixedWriteInterval
+		// Give reads and writes independent positions so each visits the entire
+		// working set, even when its size is a multiple of the write interval.
+		if write {
+			ticket = writesBefore
+		} else {
+			ticket -= writesBefore + 1
+		}
 	}
-	return int(ticket % uint64(count)) //nolint:gosec // Modulo is below the positive, validated int record count.
+	return int(
+		ticket % uint64(count),
+	), write //nolint:gosec // Modulo is below the positive, validated int record count.
 }
 
 // perform counts one observable caller operation and checks every successful returned record.
 func (p *phaseRun) perform(ctx context.Context, ticket uint64) {
 	started := time.Now()
-	id := p.key(ticket)
+	id, write := p.operation(ticket)
 	var value record
 	var err error
-	returnsValue := true
-	switch {
-	case p.index == phaseMixed && ticket%20 == 0:
+	if write {
 		value = p.source.data[id]
 		value.Revision = ticket + 1
 		err = soroi.Set(p.client, id, value)
-		p.writes.Add(1)
-	case p.index == phaseMixed && ticket%20 == 1:
-		returnsValue = false
-		err = p.client.Invalidate(id, soroi.InvalidateOptions{Refetch: soroi.RefetchNone})
-		p.invalidations.Add(1)
-	case p.index == phaseMixed && ticket%20 == 2:
-		returnsValue = false
-		err = soroi.Update(p.client, id, func(previous record) (record, error) {
-			previous.Revision++
-			return previous, nil
-		})
-		p.writes.Add(1)
-	default:
+	} else {
 		value, err = soroi.Fetch(ctx, p.client, id, func(ctx context.Context) (record, error) {
 			if p.batcher != nil {
 				return p.batcher.Load(ctx, id)
@@ -375,9 +372,12 @@ func (p *phaseRun) perform(ctx context.Context, ticket uint64) {
 		} else {
 			p.failures.Add(1)
 		}
-	case returnsValue && !value.valid(id, p.config.payload):
+	case !value.valid(id, p.config.payload):
 		p.corrupt.Add(1)
 	default:
+		if write {
+			p.writes.Add(1)
+		}
 		p.success.Add(1)
 		p.successLatency.record(duration)
 	}
@@ -406,7 +406,6 @@ func (p *phaseRun) snapshot() phaseResult {
 		Rejected:         p.rejected.Load(),
 		Corrupt:          p.corrupt.Load(),
 		Writes:           p.writes.Load(),
-		Invalidations:    p.invalidations.Load(),
 		SourceCalls:      p.source.calls.Load(),
 		SourceRecords:    p.source.records.Load(),
 		PeakSource:       p.source.peak.Load(),

@@ -114,6 +114,45 @@ func TestSharingUsesOneLoader(t *testing.T) {
 	close(release)
 }
 
+// TestMixedReadsAndWritesShareKeys verifies that both paths cover even a working set
+// whose size is a multiple of the write interval.
+func TestMixedReadsAndWritesShareKeys(t *testing.T) {
+	ctx := context.Background()
+	config := defaultSettings()
+	config.records = 10
+	data, err := generateDataset(ctx, config.records, config.payload)
+	if err != nil {
+		t.Fatal(err)
+	}
+	run, err := newPhase(ctx, config, data, phaseMixed)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(run.client.Close)
+
+	readsByKey := make([]int, config.records)
+	for ticket := range uint64(100) {
+		id, write := run.operation(ticket)
+		if !write {
+			readsByKey[id]++
+		}
+		run.perform(ctx, ticket)
+	}
+	result := run.snapshot()
+	if result.Completed != 100 || result.Writes != 10 || result.Stats.CacheHits != 90 ||
+		result.Errors != 0 || result.Corrupt != 0 || result.SourceCalls != 0 || result.Invalidations != 0 {
+		t.Fatalf("unexpected mixed workload: %+v", result)
+	}
+	for id := range config.records {
+		if readsByKey[id] != 9 {
+			t.Fatalf("key %d received %d reads, want 9", id, readsByKey[id])
+		}
+		if state := soroi.GetState[record](run.client, id); !state.HasData || state.Data.Revision != uint64(id*10+1) {
+			t.Fatalf("key %d did not receive its own Set: %+v", id, state.Data)
+		}
+	}
+}
+
 // TestCancellationStopsPreparationAndWorkers checks both lifetime boundaries without a large allocation.
 func TestCancellationStopsPreparationAndWorkers(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())

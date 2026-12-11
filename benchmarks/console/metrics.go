@@ -85,9 +85,9 @@ type phaseResult struct {
 	Rejected uint64
 	// Corrupt counts returned data that failed identity or payload validation.
 	Corrupt uint64
-	// Writes counts explicit Set and Update operations.
+	// Writes counts successful whole-value cache writes during measurement.
 	Writes uint64
-	// Invalidations counts explicit local invalidation operations.
+	// Invalidations is retained for readers of reports from earlier versions.
 	Invalidations uint64
 	// SourceCalls counts physical backend callback entries, including bulk callbacks.
 	SourceCalls uint64

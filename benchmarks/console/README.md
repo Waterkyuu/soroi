@@ -36,7 +36,7 @@ Preparation and preloading happen before measurement.
 | Cache reads | `Warm cache` | Preload up to 4,096 records, then repeatedly Fetch fresh values |
 | Shared-key reads | `Load sharing` | Concurrently Fetch one key with zero freshness and a simulated source delay |
 | Batch reads | `Batch loading` | Traverse the keyspace; collect requests for 1 ms, up to 128 keys per callback |
-| Mixed reads/writes | `Mixed writes` | Up to 4,096 keys; 85% Fetch, 5% Set, 5% Update, 5% invalidation |
+| Mixed reads/writes | `Mixed writes` | 90% Fetch and 10% Set over the same set of up to 4,096 preloaded keys |
 
 Each workload owns a fresh Client. Generated source records are shared and
 immutable. Fault injection, expiration demonstrations, overload demonstrations,
@@ -48,8 +48,8 @@ and additional subscribers are excluded from measured traffic.
   source payload capacity, not the number of records visited or bytes copied.
 - **Working set:** source keys that the current workload can address. It is
   shown beside the source delay and applicable cache capacity.
-- **Completed operations:** actual finished calls, including errors, writes, and
-  invalidations. Repeated reads count again; this is not a unique-record count.
+- **Completed operations:** actual finished calls, including writes and errors.
+  Repeated reads count again; this is not a unique-record count.
 - **Throughput:** the current 200 ms interval while running. Completed workloads
   and result-table rows show completed operations divided by actual elapsed time.
   Different workloads are not combined into one throughput score.

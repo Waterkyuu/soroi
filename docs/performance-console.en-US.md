@@ -43,7 +43,7 @@ The table appears automatically after a complete suite; `d` returns to the selec
 | Cache reads | Repeated fresh Fetch calls over up to 4,096 preloaded keys |
 | Shared-key reads | Concurrent readers of one key, with zero freshness |
 | Batch reads | Distinct-key reads collected for 1 ms, up to 128 keys per bulk callback |
-| Mixed reads/writes | 85% Fetch, 5% Set, 5% Update, and 5% invalidation over up to 4,096 keys |
+| Mixed reads/writes | 90% Fetch and 10% Set over the same set of up to 4,096 preloaded keys |
 
 Each workload uses a separate Client. The console does not inject source
 failures or add subscribers to measured traffic. Shared-key and batch reads use
@@ -103,7 +103,7 @@ allowance is limited to 1 GiB; cache and runtime allocations are additional.
 | --- | --- |
 | Dataset | Configured source record count and payload bytes, not actual bytes copied |
 | Working set | Source identities the current workload can address |
-| Completed operations | Finished calls, including writes, invalidation, and errors; repeated access counts again |
+| Completed operations | Finished calls, including writes and errors; repeated access counts again |
 | Live operations/second | Completed-operation deltas sampled every 200 ms |
 | Result-table mean | Workload completed operations divided by its actual elapsed time |
 | B/op | Process allocated bytes since workload preparation divided by completed operations |
