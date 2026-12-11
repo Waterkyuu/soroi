@@ -8,22 +8,20 @@ import (
 	"github.com/charmbracelet/x/ansi"
 )
 
-// paint applies the console's restrained status palette without changing the terminal background.
+// paint applies Night Owl accents while preserving the dashboard background.
 func paint(shade, text string) string {
-	code := "151;158;170"
+	code := "214;222;235"
 	switch shade {
 	case "cyan":
-		code = "86;205;221"
+		code = "127;219;202"
 	case "green":
-		code = "156;213;156"
+		code = "173;219;103"
 	case "yellow":
-		code = "235;198;119"
+		code = "255;203;139"
 	case "red":
-		code = "230;126;126"
-	case "white":
-		code = "218;221;226"
+		code = "239;83;80"
 	case "dim":
-		code = "109;118;132"
+		code = "139;173;193"
 	}
 	return "\x1b[38;2;" + code + "m" + text + "\x1b[39m"
 }

@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"image/color"
 	"strings"
 	"testing"
 	"time"
@@ -9,6 +10,23 @@ import (
 	tea "charm.land/bubbletea/v2"
 	soroi "github.com/Waterkyuu/soroi"
 )
+
+// TestDashboardUsesNightOwl verifies the terminal colors and visible dashboard accents.
+func TestDashboardUsesNightOwl(t *testing.T) {
+	m := testModel(t, context.Background(), newEngine(defaultSettings()), false)
+	view := m.View()
+	if want := (color.RGBA{R: 1, G: 22, B: 39, A: 255}); view.BackgroundColor != want {
+		t.Fatalf("background = %v, want %v", view.BackgroundColor, want)
+	}
+	if want := (color.RGBA{R: 214, G: 222, B: 235, A: 255}); view.ForegroundColor != want {
+		t.Fatalf("foreground = %v, want %v", view.ForegroundColor, want)
+	}
+	for _, want := range []string{"\x1b[38;2;127;219;202msoroi", "\x1b[38;2;173;219;103m"} {
+		if !strings.Contains(view.Content, want) {
+			t.Errorf("dashboard is missing Night Owl accent %q", want)
+		}
+	}
+}
 
 // TestDashboardFitsTerminal verifies wide, compact, and small-terminal rendering boundaries.
 func TestDashboardFitsTerminal(t *testing.T) {
@@ -415,7 +433,7 @@ func TestSimulatedDelayHeadingMatchesTheWorkload(t *testing.T) {
 			if strings.Contains(view, "模拟加载延迟") != wantDelay {
 				t.Fatalf("workload %s showed the wrong delay setting for %s", phases[index].name, delay)
 			}
-			if wantDelay && !strings.Contains(view, "\x1b[1m\x1b[38;2;230;126;126m模拟加载延迟 2ms") {
+			if wantDelay && !strings.Contains(view, "\x1b[1m\x1b[38;2;239;83;80m模拟加载延迟 2ms") {
 				t.Fatal("the nonzero delay heading was not bold and red")
 			}
 		}

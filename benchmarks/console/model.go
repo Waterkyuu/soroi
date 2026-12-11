@@ -320,8 +320,8 @@ func (m model) View() tea.View {
 	}
 	view := tea.NewView(strings.Join(lines, "\n"))
 	view.AltScreen, view.WindowTitle = true, "soroi / "+m.text("app.title")
-	view.BackgroundColor = color.RGBA{R: 23, G: 23, B: 23, A: 255}
-	view.ForegroundColor = color.RGBA{R: 197, G: 201, B: 207, A: 255}
+	view.BackgroundColor = color.RGBA{R: 1, G: 22, B: 39, A: 255}
+	view.ForegroundColor = color.RGBA{R: 214, G: 222, B: 235, A: 255}
 	return view
 }
 
