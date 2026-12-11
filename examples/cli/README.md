@@ -10,6 +10,10 @@ From the repository root with Go 1.22 or later:
 go run ./examples/cli 101 102 101 103 104 102
 ```
 
+![Rex terminal recording showing six results from one batch request](../../assets/soroi-cli-batching.gif)
+
+[Watch the Rex window recording (MP4)](../../assets/soroi-cli-batching.mp4)
+
 ```text
 POST /projects/batch  ids=[101,102,103,104]
 
