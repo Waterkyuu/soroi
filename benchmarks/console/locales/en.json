@@ -51,7 +51,7 @@
     },
     "batch": {
       "title": "Batch reads",
-      "description": "Repeated requests share one key load; distinct keys share a batch."
+      "description": "Repeated requests share a key load. Distinct keys share a batch."
     },
     "mixed": {
       "title": "Mixed reads/writes",

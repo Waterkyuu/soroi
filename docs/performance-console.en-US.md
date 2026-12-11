@@ -27,7 +27,7 @@ preloading are outside measured time. The configured source payload is
 The dataset dimensions appear at the top. Completed operations appear separately
 from source size: repeatedly querying one record can finish many operations
 without visiting the entire dataset. Each workload also displays its working
-set, simulated source delay, and applicable cache capacity.
+set and any simulated source delay.
 
 ## Usage
 
@@ -42,11 +42,12 @@ The table appears automatically after a complete suite; `d` returns to the selec
 | --- | --- |
 | Cache reads | Repeated fresh Fetch calls over up to 4,096 preloaded keys |
 | Shared-key reads | Concurrent readers of one key, with zero freshness |
-| Batch reads | Distinct-key reads collected for 1 ms, up to 128 keys per bulk callback |
+| Batch reads | Direct `Batcher.Load` calls submit each key twice, with a 1 ms collection window and up to 128 keys per bulk callback |
 | Mixed reads/writes | 90% Fetch and 10% Set over the same set of up to 4,096 preloaded keys |
 
-Each workload uses a separate Client. The console does not inject source
-failures or add subscribers to measured traffic. Shared-key and batch reads use
+Each cache workload uses a separate Client. Batch reads use a standalone
+Batcher. The console does not inject source failures or add subscribers to
+measured traffic. Shared-key and batch reads use
 **2 ms simulated source latency** by default. A nonzero applied delay has a bold red heading, and zero delay is omitted.
 The result table identifies delayed workloads as well. Their throughput includes this
 wait; it is not directly comparable to fresh-cache throughput as cache overhead.
@@ -65,7 +66,7 @@ and counters retain their original numeric values.
 
 ```sh
 go run . -auto -records 1000000 -payload 256 -workers 128 \
-  -capacity 16384 -phase-duration 6s -report /tmp/soroi-performance.json
+  -phase-duration 6s -report /tmp/soroi-performance.json
 ```
 
 `-auto` starts all four workloads and exits two seconds after the final table.
@@ -75,7 +76,7 @@ exist. Measured duration includes draining admitted operations.
 ### Verify a fixed operation count
 
 ```sh
-go run . -headless -records 128 -payload 32 -workers 4 -capacity 8 \
+go run . -headless -records 128 -payload 32 -workers 4 \
   -requests 128 -report /tmp/soroi-smoke.json
 python3 -c 'import json; r=json.load(open("/tmp/soroi-smoke.json")); print(r["Complete"], len(r["Phases"]), [p["Completed"] for p in r["Phases"]])'
 ```
@@ -93,9 +94,10 @@ the duration limit with an exact number of admitted operations per workload.
 
 The [console README](../benchmarks/console/) lists every flag. Defaults are
 1,000,000 records, 256 payload bytes, 64 callers, six seconds per workload,
-16,384 bounded-cache entries, and 2 ms simulated source delay. Callers must be
-1..4096 and source delay 0..1s. Payload plus a conservative record-header
-allowance is limited to 1 GiB; cache and runtime allocations are additional.
+and 2 ms simulated source delay. Callers must be 1..4096 and source delay
+0..1s. The legacy `-capacity` flag is still accepted and its value is
+retained in the JSON report. Payload plus a conservative record-header
+allowance is limited to 1 GiB. Cache and runtime allocations are additional.
 
 ## Measurement contracts
 
@@ -110,13 +112,17 @@ allowance is limited to 1 GiB; cache and runtime allocations are additional.
 | allocs/op | Process allocation count since workload preparation divided by completed operations |
 | Errors | Failed operations, rejected work, or invalid returned data; shown with performance |
 | Allocated bytes | This workload’s `TotalAlloc` delta, excluding dataset preparation and preloading |
-| Cache evidence | Hits/rate for cached reads, requests/merging for shared reads, records/batch size for batching, hits/writes for mixed traffic |
+| Workload evidence | Hits/rate for cached reads, requests/merging for shared reads, read requests/backend keys for batching, hits/writes for mixed traffic |
 | Actual loads | Physical backend callback entries; a bulk callback can return several records |
 
 Chart histories reset at workload changes. An unmeasured interval is displayed
 as waiting. Completed means remain available in the table; unlike the chart,
 they use the entire measured workload. Different workloads are not combined
 into one throughput score.
+
+After a successful batch run, subtract backend key entries from completed
+requests to count requests that shared a load. Divide backend key entries by
+callback count to calculate the average batch size.
 
 ## Behavior and limitations
 

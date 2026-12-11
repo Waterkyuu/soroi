@@ -81,7 +81,7 @@ type phaseResult struct {
 	Success uint64
 	// Errors counts operations that failed without an execution-budget rejection.
 	Errors uint64
-	// Rejected counts calls rejected by the execution budget.
+	// Rejected preserves the execution-budget rejection count in older reports.
 	Rejected uint64
 	// Corrupt counts returned data that failed identity or payload validation.
 	Corrupt uint64
@@ -95,9 +95,9 @@ type phaseResult struct {
 	SourceRecords uint64
 	// PeakSource records peak physically executing backend callbacks.
 	PeakSource int64
-	// Active reports current occupied execution slots.
+	// Active preserves the occupied execution slot count in older reports.
 	Active int
-	// Queued reports current callers waiting for execution capacity.
+	// Queued preserves the execution budget queue depth in older reports.
 	Queued int
 	// P50Micros is an approximate upper-bound median request latency in microseconds.
 	P50Micros float64
@@ -158,7 +158,7 @@ type runReport struct {
 	PayloadBytes int
 	// Workers is the number of concurrent caller loops.
 	Workers int
-	// Capacity is the retained-entry limit used by bounded scenarios.
+	// Capacity preserves the legacy cache limit for report consumers.
 	Capacity int
 	// PhaseSeconds is the requested duration before draining each phase.
 	PhaseSeconds float64

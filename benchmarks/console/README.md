@@ -35,19 +35,20 @@ Preparation and preloading happen before measurement.
 | --- | --- | --- |
 | Cache reads | `Warm cache` | Preload up to 4,096 records, then repeatedly Fetch fresh values |
 | Shared-key reads | `Load sharing` | Concurrently Fetch one key with zero freshness and a simulated source delay |
-| Batch reads | `Batch loading` | Traverse the keyspace; collect requests for 1 ms, up to 128 keys per callback |
+| Batch reads | `Batch loading` | Call `Batcher.Load` directly, submitting each key twice with a 1 ms collection window and up to 128 keys per callback |
 | Mixed reads/writes | `Mixed writes` | 90% Fetch and 10% Set over the same set of up to 4,096 preloaded keys |
 
-Each workload owns a fresh Client. Generated source records are shared and
-immutable. Fault injection, expiration demonstrations, overload demonstrations,
-and additional subscribers are excluded from measured traffic.
+Each cache workload owns a fresh Client. Batch reads use a standalone Batcher.
+Generated source records are shared and immutable. Fault injection, expiration
+demonstrations, overload demonstrations, and additional subscribers are excluded
+from measured traffic.
 
 ## Measurement contracts
 
 - **Dataset:** configured record count multiplied by payload bytes. This is
   source payload capacity, not the number of records visited or bytes copied.
-- **Working set:** source keys that the current workload can address. It is
-  shown beside the source delay and applicable cache capacity.
+- **Working set:** source keys that the current workload can address. The
+  console also shows the simulated source delay when active.
 - **Completed operations:** actual finished calls, including writes and errors.
   Repeated reads count again; this is not a unique-record count.
 - **Throughput:** the current 200 ms interval while running. Completed workloads
@@ -59,10 +60,12 @@ and additional subscribers are excluded from measured traffic.
   allocations during the run are included. These are integration measurements,
   not library-only allocation counts. Small positive values display a lower-than
   threshold instead of rounding to zero.
-- **Cache evidence:** cache reads show hits and hit rate; shared-key reads show requests and merged
-  requests; batch reads show records and mean batch size; mixed traffic shows
-  hits and writes. Every workload shows its own actual source callback count.
-  The result table preserves each workload's evidence and loads separately.
+- **Workload evidence:** cache reads show hits and hit rate; shared-key reads show
+  requests and merged requests; batch reads show read requests and backend key
+  entries; mixed traffic shows hits and writes. Every workload shows its
+  own source callback count. The batch result row retains all three counts.
+  Overlapping requests for a key share a load. Repeated keys can appear in a
+  later backend callback after the earlier load has completed.
 
 The shared-key and batch workloads default to **2 ms simulated source latency**.
 A nonzero applied delay has a bold red heading; zero delay is omitted.
@@ -82,7 +85,7 @@ preserve original numeric counters.
 | `-records` | `1000000` | Materialized source records |
 | `-payload` | `256` | Immutable payload bytes per record |
 | `-workers` | `64` | Concurrent caller loops, from 1 through 4096 |
-| `-capacity` | `16384` | Cache limit for batch reads |
+| `-capacity` | `16384` | Legacy value retained in the JSON report for compatibility |
 | `-phase-duration` | `6s` | Admission duration for each workload, followed by draining |
 | `-backend-delay` | `2ms` | Simulated source delay for shared-key and batch reads; 0..1s |
 | `-requests` | `0` | Positive values set an exact operation count per workload instead of duration |
@@ -106,7 +109,7 @@ go run . -auto -records 1000000 -payload 256 -workers 128 \
 Finite verification:
 
 ```sh
-go run . -headless -records 128 -payload 32 -workers 4 -capacity 8 \
+go run . -headless -records 128 -payload 32 -workers 4 \
   -requests 128 -report /tmp/soroi-smoke.json
 ```
 

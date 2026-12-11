@@ -28,7 +28,12 @@ func runCLI() error {
 	flag.IntVar(&config.records, "records", config.records, "materialized source records")
 	flag.IntVar(&config.payload, "payload", config.payload, "immutable payload bytes per record")
 	flag.IntVar(&config.workers, "workers", config.workers, "concurrent caller loops")
-	flag.IntVar(&config.capacity, "capacity", config.capacity, "cache entry limit in bounded scenarios")
+	flag.IntVar(
+		&config.capacity,
+		"capacity",
+		config.capacity,
+		"obsolete cache limit retained in JSON for compatibility",
+	)
 	flag.DurationVar(&config.duration, "phase-duration", config.duration, "measured duration per scenario")
 	flag.DurationVar(&config.delay, "backend-delay", config.delay, "simulated cancellable source service time")
 	flag.Uint64Var(&config.requests, "requests", 0, "fixed operations per scenario instead of a time limit")
