@@ -333,7 +333,11 @@ func TestReadableNumbersAndRates(t *testing.T) {
 func TestCompletedSuiteShowsPerformanceTable(t *testing.T) {
 	m := testModel(t, context.Background(), newEngine(defaultSettings()), false)
 	m.width, m.height, m.suite, m.details = 76, 24, true, true
-	for _, phase := range phases {
+	for index, phase := range phases {
+		var sourceRecords uint64
+		if index == phaseBatch {
+			sourceRecords = 510
+		}
 		m.results = append(
 			m.results,
 			phaseResult{
@@ -343,12 +347,16 @@ func TestCompletedSuiteShowsPerformanceTable(t *testing.T) {
 				AllocatedBytes: 100_000,
 				Allocations:    2000,
 				SourceCalls:    7,
+				SourceRecords:  sourceRecords,
 				Stats:          soroi.Stats{CacheHits: 900},
 			},
 		)
 	}
 	m.report = runReport{Complete: true, Phases: m.results}
 	view := m.View().Content
+	if !strings.Contains(view, "1000 次查询 / 510 个后端键") {
+		t.Fatal("completed batch summary did not show both request and backend key counts")
+	}
 	for _, want := range []string{"合计完成", "平均次数/秒", "4,000", "500", "B/op", "allocs/op", "缓存读取", "混合读写", "100万", "实际加载次数", "缓存命中次数", "900"} {
 		if !strings.Contains(view, want) {
 			t.Fatalf("completed performance summary is missing %q", want)
@@ -370,8 +378,8 @@ func TestWorkloadEvidenceUsesEachStepsCounters(t *testing.T) {
 			[]string{"缓存命中次数", "900", "命中率", "90.0%", "实际加载次数", "7"}},
 		{phaseSharing, phaseResult{Completed: 640, Stats: soroi.Stats{MergedRequests: 630}, SourceCalls: 10},
 			[]string{"查询次数", "640", "合并的请求次数", "630", "实际加载次数", "10"}},
-		{phaseBatch, phaseResult{SourceRecords: 640, SourceCalls: 10},
-			[]string{"加载记录数", "640", "平均每批记录数", "64.0", "实际加载次数", "10"}},
+		{phaseBatch, phaseResult{Completed: 1_000, SourceRecords: 640, SourceCalls: 10},
+			[]string{"查询次数", "1000", "后端收到的键数", "640", "实际加载次数", "10"}},
 		{phaseMixed, phaseResult{Stats: soroi.Stats{CacheHits: 850}, Writes: 100, SourceCalls: 50},
 			[]string{"缓存命中次数", "850", "修改缓存次数", "100", "实际加载次数", "50"}},
 	} {
@@ -391,6 +399,19 @@ func TestWorkloadEvidenceUsesEachStepsCounters(t *testing.T) {
 		m.selected = next
 		if m.focusedResult().SourceCalls != 12345 {
 			t.Fatal("navigation mixed counters from different steps")
+		}
+	}
+}
+
+// TestCompactBatchViewShowsBackendKeys keeps direct batch evidence visible in a small terminal.
+func TestCompactBatchViewShowsBackendKeys(t *testing.T) {
+	m := testModel(t, context.Background(), newEngine(defaultSettings()), false)
+	m.width, m.height, m.selected = 60, 20, phaseBatch
+	m.current = phaseResult{Name: phases[phaseBatch].name, Completed: 64, SourceRecords: 32, SourceCalls: 2}
+	view := m.View().Content
+	for _, want := range []string{"已完成操作 64", "后端收到的键数 32", "实际加载次数 2"} {
+		if !strings.Contains(view, want) {
+			t.Fatalf("compact batch view is missing %q", want)
 		}
 	}
 }

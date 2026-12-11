@@ -20,7 +20,7 @@ type settings struct {
 	payload int
 	// workers controls simultaneous caller loops, not backend concurrency.
 	workers int
-	// capacity limits entries in the batch workload.
+	// capacity retains the legacy cache limit for existing command lines and reports.
 	capacity int
 	// duration controls each phase when requests is zero.
 	duration time.Duration
@@ -56,13 +56,16 @@ const (
 	phaseWarm = iota
 	// phaseSharing measures concurrent readers joining loads of one key.
 	phaseSharing
-	// phaseBatch measures distinct records loaded through bulk callbacks.
+	// phaseBatch measures grouping and coalescing repeated keys in the batcher.
 	phaseBatch
 	// phaseMixed measures cached reads interleaved with whole-value writes.
 	phaseMixed
 
 	// mixedWriteInterval assigns one in every ten mixed operations to Set.
 	mixedWriteInterval = 10
+
+	// batchReadsPerKey gives neighboring workers repeated and distinct keys to batch.
+	batchReadsPerKey = 2
 )
 
 // phase identifies one measured workload independently of its translated display label.
@@ -216,12 +219,10 @@ type phaseRun struct {
 	config settings
 	// index selects this phase's key distribution and operation mix.
 	index int
-	// client is the sole owner of this scenario's query state.
+	// client owns query state for the workloads that use the cache.
 	client *soroi.Client
 	// source tracks physical source work independently of Client.Loads.
 	source *backend
-	// budget owns optional execution limits and their occupancy statistics.
-	budget *soroi.Executor
 	// batcher coalesces distinct keys only in the batching scenario.
 	batcher *soroi.Batcher[int, record]
 	// started anchors monotonic phase and key-window measurements.
@@ -240,10 +241,8 @@ type phaseRun struct {
 	completed atomic.Uint64
 	// success counts validated operations without errors.
 	success atomic.Uint64
-	// failures counts non-overload failures.
+	// failures counts operations that return an error.
 	failures atomic.Uint64
-	// rejected counts overload outcomes.
-	rejected atomic.Uint64
 	// corrupt counts mismatched row identities or payload boundaries.
 	corrupt atomic.Uint64
 	// writes counts successful Set operations during the measured workload.
@@ -263,22 +262,17 @@ func newPhase(ctx context.Context, config settings, data []record, index int) (*
 		p.source.delay = config.delay
 	}
 	if index == phaseBatch {
-		options.MaxEntries = config.capacity
 		p.source.delay = config.delay
-		limit := max(1, config.workers/8)
 		var err error
-		p.budget, err = soroi.NewExecutor(soroi.ExecutionOptions{MaxConcurrent: limit, MaxQueued: limit})
-		if err != nil {
-			return nil, err
-		}
 		p.batcher, err = soroi.NewBatcher(ctx, p.source.bulk, soroi.BatchOptions{
-			Wait: time.Millisecond, MaxBatchSize: 128, Executor: p.budget,
+			Wait: time.Millisecond, MaxBatchSize: 128,
 		})
 		if err != nil {
 			return nil, err
 		}
+	} else {
+		p.client = soroi.NewClient(options)
 	}
-	p.client = soroi.NewClient(options)
 	if index == phaseWarm || index == phaseMixed {
 		for id := range config.workingSet(index) {
 			if err := soroi.Set(p.client, id, data[id]); err != nil {
@@ -323,13 +317,18 @@ func (p *phaseRun) run(ctx context.Context) {
 	p.elapsed.Store(int64(time.Since(p.started)))
 	result := p.snapshot()
 	p.final.Store(&result)
-	p.client.Close()
+	if p.client != nil {
+		p.client.Close()
+	}
 }
 
 // operation chooses the key and whether to write it for an admitted operation.
 func (p *phaseRun) operation(ticket uint64) (id int, write bool) {
 	count := p.config.workingSet(p.index)
-	if p.index == phaseMixed {
+	switch p.index {
+	case phaseBatch:
+		ticket /= batchReadsPerKey
+	case phaseMixed:
 		write = ticket%mixedWriteInterval == 0
 		writesBefore := ticket / mixedWriteInterval
 		// Give reads and writes independent positions so each visits the entire
@@ -351,15 +350,16 @@ func (p *phaseRun) perform(ctx context.Context, ticket uint64) {
 	id, write := p.operation(ticket)
 	var value record
 	var err error
-	if write {
+	switch {
+	case write:
 		value = p.source.data[id]
 		value.Revision = ticket + 1
 		err = soroi.Set(p.client, id, value)
-	} else {
+	case p.batcher != nil:
+		// Send duplicate requests to the batcher so its own coalescing is measured.
+		value, err = p.batcher.Load(ctx, id)
+	default:
 		value, err = soroi.Fetch(ctx, p.client, id, func(ctx context.Context) (record, error) {
-			if p.batcher != nil {
-				return p.batcher.Load(ctx, id)
-			}
 			return p.source.load(ctx, id)
 		})
 	}
@@ -367,11 +367,7 @@ func (p *phaseRun) perform(ctx context.Context, ticket uint64) {
 	p.latency.record(duration)
 	switch {
 	case err != nil:
-		if errors.Is(err, soroi.ErrQueueFull) {
-			p.rejected.Add(1)
-		} else {
-			p.failures.Add(1)
-		}
+		p.failures.Add(1)
 	case !value.valid(id, p.config.payload):
 		p.corrupt.Add(1)
 	default:
@@ -403,7 +399,6 @@ func (p *phaseRun) snapshot() phaseResult {
 		Allocations:      memory.Mallocs - p.allocationCountStart,
 		Success:          p.success.Load(),
 		Errors:           p.failures.Load(),
-		Rejected:         p.rejected.Load(),
 		Corrupt:          p.corrupt.Load(),
 		Writes:           p.writes.Load(),
 		SourceCalls:      p.source.calls.Load(),
@@ -412,12 +407,10 @@ func (p *phaseRun) snapshot() phaseResult {
 		P50Micros:        float64(p.latency.percentile(50)) / float64(time.Microsecond),
 		P95Micros:        float64(p.latency.percentile(95)) / float64(time.Microsecond),
 		P99Micros:        float64(p.latency.percentile(99)) / float64(time.Microsecond),
-		Stats:            p.client.Stats(),
 		SuccessP99Micros: float64(p.successLatency.percentile(99)) / float64(time.Microsecond),
 	}
-	if p.budget != nil {
-		stats := p.budget.Stats()
-		result.Active, result.Queued = stats.Active, stats.Queued
+	if p.client != nil {
+		result.Stats = p.client.Stats()
 	}
 	// A phase can finish during sampling; its frozen result excludes later steps' allocations.
 	if final := p.final.Load(); final != nil {

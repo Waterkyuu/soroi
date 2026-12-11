@@ -51,7 +51,7 @@
     },
     "batch": {
       "title": "Batch reads",
-      "description": "Several records share one bulk load."
+      "description": "Repeated requests share one key load; distinct keys share a batch."
     },
     "mixed": {
       "title": "Mixed reads/writes",
@@ -64,7 +64,6 @@
     "requests": "{count} operations per test",
     "configuration": "Concurrency {workers} / {limit}",
     "workingSet": "Keys {records}",
-    "capacity": " / Cache cap {count}",
     "volume": "Completed operations {completed}",
     "speed": "{rate} operations/s",
     "rateLabel": "THROUGHPUT (ops/s)",
@@ -74,6 +73,7 @@
     "summaryNote": "Mean throughput and allocations use each workload’s completed operations.",
     "allocationScope": "Process allocations include UI overhead; dataset preparation is excluded.",
     "compactCounts": "Cache hits {hits} / actual loads {loads}",
+    "compactBatchCounts": "Backend keys {records} / actual loads {loads}",
     "simulatedDelay": "SIMULATED LOAD DELAY {delay} (affects throughput)",
     "simulatedDelayFor": "SIMULATED LOAD DELAY {delay}: {workloads}"
   },
@@ -82,8 +82,8 @@
     "hitRate": "Cache hit rate",
     "requests": "Read requests",
     "merged": "Merged requests",
-    "records": "Records loaded",
-    "batchSize": "Mean records/batch",
+    "records": "Backend keys",
+    "batchSummary": "{requests} reads / {records} backend keys",
     "writes": "Cache writes",
     "loads": "Actual loads",
     "summary": "Workload evidence"

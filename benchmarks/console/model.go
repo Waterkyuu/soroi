@@ -297,6 +297,15 @@ func (m model) View() tea.View {
 	}
 	if m.width < 76 || m.height < 24 {
 		r := m.focusedResult()
+		loads := m.countText(float64(r.SourceCalls))
+		counts := m.text("perf.compactCounts", intl.Values{
+			"hits": m.countText(float64(r.Stats.CacheHits)), "loads": loads,
+		})
+		if m.focusedPhase() == phaseBatch {
+			counts = m.text("perf.compactBatchCounts", intl.Values{
+				"records": m.countText(float64(r.SourceRecords)), "loads": loads,
+			})
+		}
 		lines = []string{
 			"soroi / " + status,
 			m.datasetLine(),
@@ -304,13 +313,7 @@ func (m model) View() tea.View {
 			m.phaseText(m.focusedPhase(), "title"),
 			m.text("perf.volume", intl.Values{"completed": m.locale.Number(float64(r.Completed))}),
 			m.text("perf.speed", intl.Values{"rate": m.rateValue(r)}),
-			m.text(
-				"perf.compactCounts",
-				intl.Values{
-					"hits":  m.countText(float64(r.Stats.CacheHits)),
-					"loads": m.countText(float64(r.SourceCalls)),
-				},
-			),
+			counts,
 			m.text("keys.compactRun") + "  " + m.text("keys.language"),
 		}
 	}
@@ -364,17 +367,13 @@ func (m model) configurationLine() string {
 	return m.text("perf.configuration", intl.Values{"workers": config.workers, "limit": limit})
 }
 
-// workloadLine reports the addressed key count and cache limit without displaying an unused delay setting.
+// workloadLine reports how many source keys the selected workload can address.
 func (m model) workloadLine(index int) string {
 	config := m.engine.config
-	line := m.text(
+	return m.text(
 		"perf.workingSet",
 		intl.Values{"records": m.countText(float64(config.workingSet(index)))},
 	)
-	if index == phaseBatch {
-		line += m.text("perf.capacity", intl.Values{"count": m.countText(float64(config.capacity))})
-	}
-	return line
 }
 
 // simulatedDelayLine emphasizes an applied source wait because it contributes to observed throughput.
@@ -424,12 +423,8 @@ func (m model) evidence(index int, r phaseResult) (leftLabel, leftValue, rightLa
 		leftLabel, leftValue = m.text("evidence.requests"), m.countText(float64(r.Completed))
 		rightLabel, rightValue = m.text("evidence.merged"), m.countText(float64(r.Stats.MergedRequests))
 	case phaseBatch:
-		leftLabel, leftValue = m.text("evidence.records"), m.countText(float64(r.SourceRecords))
-		average := 0.0
-		if r.SourceCalls > 0 {
-			average = float64(r.SourceRecords) / float64(r.SourceCalls)
-		}
-		rightLabel, rightValue = m.text("evidence.batchSize"), fmt.Sprintf("%.1f", average)
+		leftLabel, leftValue = m.text("evidence.requests"), m.countText(float64(r.Completed))
+		rightLabel, rightValue = m.text("evidence.records"), m.countText(float64(r.SourceRecords))
 	case phaseMixed:
 		rightLabel, rightValue = m.text("evidence.writes"), m.countText(float64(r.Writes))
 	}
@@ -618,12 +613,16 @@ func (m model) detailLines(status string) []string {
 		),
 	)
 	for i, r := range measured {
-		label, value, _, _ := m.evidence(i, r)
+		label, value, _, backendKeys := m.evidence(i, r)
+		evidence := label + " " + value
 		actualLoads := "--"
 		if r.Name != "" {
 			actualLoads = m.countText(float64(r.SourceCalls))
+			if i == phaseBatch {
+				evidence = m.text("evidence.batchSummary", intl.Values{"requests": value, "records": backendKeys})
+			}
 		}
-		lines = append(lines, padColumn(m.phaseText(i, "title"), 22)+padColumn(label+" "+value, 34)+actualLoads)
+		lines = append(lines, padColumn(m.phaseText(i, "title"), 22)+padColumn(evidence, 34)+actualLoads)
 	}
 	lines = append(lines, "", m.text("perf.total", intl.Values{"count": m.locale.Number(float64(completed))}),
 		m.text("perf.allocationScope"), m.text("perf.summaryNote"), "", m.text("keys.details"))

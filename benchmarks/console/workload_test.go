@@ -79,8 +79,10 @@ func TestSuiteRunsRealSoroiQueries(t *testing.T) {
 			t.Fatalf("unfinished shared work: %+v", phase)
 		}
 	}
-	if result.Phases[phaseBatch].Stats.CacheMisses == 0 || result.Phases[phaseWarm].Stats.CacheHits != 128 {
-		t.Fatal("cold and warm paths were not distinguished")
+	batch := result.Phases[phaseBatch]
+	if batch.Stats.CacheHits != 0 || batch.Stats.CacheMisses != 0 || batch.SourceRecords == 0 ||
+		result.Phases[phaseWarm].Stats.CacheHits != 128 {
+		t.Fatal("direct batch reads and cached reads were not distinguished")
 	}
 	if len(phases) != 4 {
 		t.Fatal("performance suite must have four distinct workloads")
@@ -89,6 +91,34 @@ func TestSuiteRunsRealSoroiQueries(t *testing.T) {
 		if phase.Errors != 0 || phase.Rejected != 0 {
 			t.Fatalf("performance workload failed: %+v", phase)
 		}
+	}
+}
+
+// TestBatchReadsDoNotCacheCompletedLoads verifies repeated keys can reach the batcher on later calls.
+func TestBatchReadsDoNotCacheCompletedLoads(t *testing.T) {
+	ctx := context.Background()
+	config := defaultSettings()
+	config.records, config.workers, config.requests, config.delay = 3, 1, 6, 0
+	data, err := generateDataset(ctx, config.records, config.payload)
+	if err != nil {
+		t.Fatal(err)
+	}
+	run, err := newPhase(ctx, config, data, phaseBatch)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(run.batcher.Close)
+	for ticket, want := range []int{0, 0, 1, 1, 2, 2} {
+		if key, write := run.operation(uint64(ticket)); key != want || write {
+			t.Fatalf("operation %d selected key %d and write %t, want a read of %d", ticket, key, write, want)
+		}
+	}
+	run.run(ctx)
+	result := run.snapshot()
+	// The single worker completes each call before submitting the next one.
+	if result.Success != 6 || result.SourceCalls != 6 || result.SourceRecords != 6 ||
+		result.Stats.CacheHits != 0 || result.Stats.CacheMisses != 0 {
+		t.Fatalf("unexpected direct batch workload: %+v", result)
 	}
 }
 

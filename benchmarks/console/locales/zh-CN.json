@@ -51,7 +51,7 @@
     },
     "batch": {
       "title": "批量读取",
-      "description": "多条记录合成一次加载，减少加载次数。"
+      "description": "重复的键共享加载，不同的键合进同一批。"
     },
     "mixed": {
       "title": "混合读写",
@@ -64,7 +64,6 @@
     "requests": "每项 {count} 次操作",
     "configuration": "并发 {workers} / {limit}",
     "workingSet": "访问范围 {records} 条",
-    "capacity": " / 缓存上限 {count} 条",
     "volume": "已完成操作 {completed} 次",
     "speed": "每秒 {rate}次",
     "rateLabel": "吞吐量（次/秒）",
@@ -74,6 +73,7 @@
     "summaryNote": "平均速度和分配按各项已完成操作数计算。",
     "allocationScope": "分配统计包含界面开销，不含数据准备。",
     "compactCounts": "缓存命中 {hits} 次 / 实际加载 {loads} 次",
+    "compactBatchCounts": "后端收到的键数 {records} / 实际加载次数 {loads}",
     "simulatedDelay": "模拟加载延迟 {delay}（影响吞吐量）",
     "simulatedDelayFor": "模拟加载延迟 {delay}：{workloads}"
   },
@@ -82,8 +82,8 @@
     "hitRate": "命中率",
     "requests": "查询次数",
     "merged": "合并的请求次数",
-    "records": "加载记录数",
-    "batchSize": "平均每批记录数",
+    "records": "后端收到的键数",
+    "batchSummary": "{requests} 次查询 / {records} 个后端键",
     "writes": "修改缓存次数",
     "loads": "实际加载次数",
     "summary": "特点数据"
