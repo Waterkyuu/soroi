@@ -93,7 +93,6 @@ test("content pages publish distinct localized metadata and a usable sharing ima
 			"docs/execution/",
 			"docs/performance-console/",
 			"docs/wails/",
-			"docs/mcp/",
 			"docs/versioning/",
 		]) {
 			const html = await readFile(path.join(build, prefix, route, "index.html"), "utf8");

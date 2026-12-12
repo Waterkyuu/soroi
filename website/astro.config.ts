@@ -118,11 +118,6 @@ export default defineConfig({
 					translations: { "zh-CN": "Wails 本地后端" },
 				},
 				{
-					slug: "docs/mcp",
-					label: "MCP resource caching",
-					translations: { "zh-CN": "MCP 资源缓存" },
-				},
-				{
 					slug: "docs/performance-console",
 					label: "Performance console",
 					translations: { "zh-CN": "性能压测终端" },

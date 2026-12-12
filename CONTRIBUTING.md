@@ -28,8 +28,8 @@ Types are `feat`, `fix`, `perf`, `refactor`, `docs`, `test`, `chore`, `style`, o
 Install Go, Task, and golangci-lint. The root library supports Go 1.22 and later;
 the lint job currently uses Go 1.25.x and golangci-lint v2.12.2. Match the tool
 versions in [CI](.github/workflows/ci.yml) when setting up lint locally. The
-performance console and MCP example are separate modules requiring Go 1.26+ and Go 1.25+
-respectively. Website development requires Node.js 24+ and the pnpm version in
+performance console is a separate module requiring Go 1.26+. Website development
+requires Node.js 24+ and the pnpm version in
 [website/package.json](website/package.json).
 
 To enable the repository's Git hooks, install Lefthook and run:

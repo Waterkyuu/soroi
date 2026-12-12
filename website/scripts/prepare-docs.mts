@@ -131,16 +131,6 @@ export const chapters: Chapter[] = [
 		},
 	},
 	{
-		id: "mcp",
-		zh: "MCP 资源缓存",
-		en: "MCP resource caching",
-		description: {
-			en: "Integrate soroi with an MCP server in Go: share resource reads across connections, preserve TTL, isolate private data, and invalidate cached values after mutations.",
-			"zh-CN":
-				"在 Go MCP 服务端接入 soroi，跨连接共享资源读取，保留原始 TTL，隔离私有数据，并在修改后使缓存失效、通知客户端重新读取。",
-		},
-	},
-	{
 		id: "versioning",
 		zh: "版本与升级规则",
 		en: "Versioning & upgrades",
