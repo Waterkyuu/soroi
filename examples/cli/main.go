@@ -2,19 +2,26 @@ package main
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io"
-	"log"
-	"net/http/httptest"
 	"os"
 	"os/signal"
-	"strconv"
-	"sync/atomic"
+	"time"
 
 	"github.com/Waterkyuu/soroi"
 )
 
-// main runs one batch of project lookups and stops outstanding work on interrupt.
+const (
+	// matches is also the capacity of one bulk request to the score feed.
+	matches = 100
+	// viewers counts independent subscriptions, evenly split across the matches.
+	viewers = 10_000
+	// featured is the match that receives a goal from the push feed.
+	featured = 42
+)
+
+// main stops the active demonstration on interrupt.
 func main() {
 	ctx, cancel := signal.NotifyContext(context.Background(), os.Interrupt)
 	err := run(ctx, os.Args[1:], os.Stdout)
@@ -25,73 +32,80 @@ func main() {
 	}
 }
 
-// run connects the CLI to a local fixture and prints one outcome per input ID.
+// run defaults to matchday and keeps the project lookup command for explicit IDs.
 func run(ctx context.Context, args []string, out io.Writer) error {
-	ids, err := parseIDs(args)
-	if err != nil {
-		return err
-	}
-	if err := ctx.Err(); err != nil {
-		return err
+	if len(args) > 0 {
+		return runProjects(ctx, args, out)
 	}
 
-	output := log.New(out, "", 0)
-	var requests atomic.Int32
-	source := httptest.NewServer(newBatchEndpoint(output, &requests))
-	defer source.Close()
-	batcher, err := soroi.NewBatcher(ctx, projectLoader(source.Client(), source.URL+batchPath), soroi.BatchOptions{
-		MaxBatchSize: len(ids),
+	feed := &scoreFeed{ready: make(chan struct{}), outage: errors.New("score feed offline")}
+	batch, err := soroi.NewBatcher(ctx, feed.load, soroi.BatchOptions{
+		// Every round requests all matches, so the size limit dispatches the batch.
+		Wait:         time.Minute,
+		MaxBatchSize: matches,
 	})
 	if err != nil {
-		return fmt.Errorf("create project batcher: %w", err)
+		return fmt.Errorf("create score batcher: %w", err)
 	}
-	defer batcher.Close()
+	defer batch.Close()
+	client := soroi.NewClient(soroi.Options{StaleTime: time.Minute})
+	defer client.Close() // All subscriptions share the lifetime of this replay.
 
-	results := batcher.LoadMany(ctx, ids)
-	output.Print("")
-	uniqueIDs := make(map[int]struct{}, len(ids))
-	var failures int
-	for index, result := range results {
-		id := ids[index]
-		uniqueIDs[id] = struct{}{}
-		if result.Err != nil {
-			failures++
-			output.Printf("%d %v", id, result.Err)
-			continue
+	audience := make(subscribers, viewers)
+	for i := range audience {
+		id := i%matches + 1
+		audience[i] = soroi.Query(client, id, batch.Fetcher(id))
+	}
+	// Hold the first response until every viewer has joined the cold start.
+	close(feed.ready)
+	if err := audience.receive(ctx, nil); err != nil {
+		return err
+	}
+	board := newScoreboard(out, audience[featured-1])
+	board.open(client.Stats(), feed.calls.Load())
+
+	// Each viewer reloads once while the scores are fresh.
+	for i := range audience {
+		id := i%matches + 1
+		if _, err := soroi.Fetch(ctx, client, id, batch.Fetcher(id)); err != nil {
+			return fmt.Errorf("reload match %d: %w", id, err)
 		}
-		output.Printf("%d %-8s %s", id, result.Data.Name, result.Data.Status)
 	}
-	output.Printf("\n%s · %s · %s",
-		formatCount(len(results), "result"),
-		formatCount(len(uniqueIDs), "unique ID"),
-		formatCount(int(requests.Load()), "backend request"),
-	)
-	if failures > 0 {
-		return fmt.Errorf("%s failed", formatCount(failures, "project lookup"))
-	}
-	return nil
-}
+	board.reload(client.Stats(), feed.calls.Load())
 
-// parseIDs validates positive project IDs while preserving their order and duplicates.
-func parseIDs(args []string) ([]int, error) {
-	if len(args) == 0 {
-		return nil, fmt.Errorf("usage: project-check ID [ID ...]")
+	// The refresh fails, but each subscription still has its last successful score.
+	feed.offline.Store(true)
+	_, err = client.InvalidateAndWait(ctx, soroi.QueryFilter{})
+	if err == nil {
+		return errors.New("unexpected success while the score feed was offline")
 	}
-	ids := make([]int, 0, len(args))
-	for _, arg := range args {
-		id, err := strconv.Atoi(arg)
-		if err != nil || id < 1 {
-			return nil, fmt.Errorf("invalid project ID %q: expected a positive integer", arg)
-		}
-		ids = append(ids, id)
+	if !errors.Is(err, feed.outage) {
+		return fmt.Errorf("refresh during outage: %w", err)
 	}
-	return ids, nil
-}
+	if err := audience.receive(ctx, feed.outage); err != nil {
+		return err
+	}
+	board.offline(len(audience), feed.calls.Load())
 
-// formatCount labels a CLI counter with the singular or plural English noun.
-func formatCount(count int, noun string) string {
-	if count != 1 {
-		noun += "s"
+	feed.offline.Store(false)
+	if _, err := client.InvalidateAndWait(ctx, soroi.QueryFilter{}); err != nil {
+		return fmt.Errorf("restore live scores: %w", err)
 	}
-	return fmt.Sprintf("%d %s", count, noun)
+	if err := audience.receive(ctx, nil); err != nil {
+		return err
+	}
+	board.live(len(audience), feed.calls.Load())
+
+	// An authoritative push carries the new score, so no read is necessary.
+	before := audience[featured-1].Snapshot().Data
+	goal := score{Match: featured, Result: "2-1"}
+	if err := soroi.Set(client, featured, goal); err != nil {
+		return fmt.Errorf("publish goal: %w", err)
+	}
+	updated, err := audience.countGoal(goal)
+	if err != nil {
+		return err
+	}
+	board.goal(before, updated, feed.calls.Load())
+	return ctx.Err()
 }
