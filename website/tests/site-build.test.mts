@@ -46,8 +46,10 @@ test("every published page has server-rendered content and working internal link
 	const chinese = await readFile(path.join(build, "zh-CN/index.html"), "utf8");
 	assert.match(chinese, /<html\b[^>]*lang="zh-CN"/);
 	assert.ok(chinese.includes("Go 查询，简单一点。"));
-	assert.ok(english.includes('href="/soroi/docs/wails/"'));
-	assert.ok(chinese.includes('href="/soroi/zh-CN/docs/wails/"'));
+	for (const slug of ["wails", "server"]) {
+		assert.ok(english.includes(`href="/soroi/docs/${slug}/"`));
+		assert.ok(chinese.includes(`href="/soroi/zh-CN/docs/${slug}/"`));
+	}
 	const files = await htmlFiles(build);
 	assert.equal(
 		files.filter((file) => file.endsWith("index.html")).length,
@@ -80,6 +82,7 @@ test("content pages publish distinct localized metadata and a usable sharing ima
 			"docs/cache/",
 			"docs/shared-cache/",
 			"docs/shared-invalidation/",
+			"docs/server/",
 			"docs/service-integrations/",
 			"docs/invalidation/",
 			"docs/observability/",
@@ -247,6 +250,7 @@ test("feature guides are discoverable in the sidebar and render the maintained A
 			["invalidation", ["InvalidateAndWait", "RefetchAfterLoad", "ErrRefreshInvalidated"]],
 			["execution", ["NewExecutor", "MaxConcurrent", "ErrQueueFull"]],
 			["batching", ["NewBatcher", "LoadMany", "MaxBatchSize", "ErrBatchResultMissing"]],
+			["server", ["99 merged", "ErrQueueFull", "MaxConcurrent", "soroi.Get", "/buy/retro"]],
 			["service-integrations", ["OpenTelemetry", "Prometheus", "otelgrpc", "ErrQueueFull"]],
 			["wails", ["QueriesWithCombine", "InvalidateAndWait", "React 19", "804 MB"]],
 			["performance-console", ["B/op", "benchmarks/console", "Fetch"]],

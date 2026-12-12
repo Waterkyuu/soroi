@@ -209,6 +209,16 @@ export const chapters: Chapter[] = [
 		},
 	},
 	{
+		id: "server",
+		zh: "秒杀库存 API",
+		en: "Flash sale inventory API",
+		description: {
+			en: "Run a Go HTTP server with soroi. Share one stock read across 100 requests, limit concurrent loads and publish the remaining inventory after checkout.",
+			"zh-CN":
+				"用 soroi 运行 Go HTTP 服务，让 100 次同款查询共享一次库存读取，限制回源并发，并在成交后发布剩余库存。",
+		},
+	},
+	{
 		id: "service-integrations",
 		zh: "HTTP、gRPC 与遥测接入",
 		en: "HTTP, gRPC & telemetry",

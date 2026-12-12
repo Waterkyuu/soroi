@@ -128,6 +128,11 @@ export default defineConfig({
 					translations: { "zh-CN": "性能压测终端" },
 				},
 				{
+					slug: "docs/server",
+					label: "Flash sale inventory API",
+					translations: { "zh-CN": "秒杀库存 API" },
+				},
+				{
 					slug: "docs/service-integrations",
 					label: "HTTP, gRPC & telemetry",
 					translations: { "zh-CN": "HTTP、gRPC 与遥测接入" },
