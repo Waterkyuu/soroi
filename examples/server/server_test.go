@@ -113,6 +113,9 @@ func TestReplay(t *testing.T) {
 func TestCanceledReplay(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
+	if _, err := measure(ctx); !errors.Is(err, context.Canceled) {
+		t.Fatalf("interrupted measurement returned %v", err)
+	}
 	var out bytes.Buffer
 	if err := replay(ctx, &out); !errors.Is(err, context.Canceled) || out.Len() != 0 {
 		t.Fatalf("got %v and output %q", err, out.String())

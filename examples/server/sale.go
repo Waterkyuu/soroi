@@ -54,7 +54,7 @@ func readStock(ctx context.Context, p *product) (int, error) {
 }
 
 // routes uses the supplied stock source for both live traffic and controlled replay.
-func (s *sale) routes(load func(context.Context, *product) (int, error)) http.Handler {
+func (s *sale) routes(load func(context.Context, *product) (int, error)) *http.ServeMux {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /stock/{sku}", func(w http.ResponseWriter, r *http.Request) {
 		sku := r.PathValue("sku")

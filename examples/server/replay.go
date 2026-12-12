@@ -77,19 +77,69 @@ func checkStock(replies <-chan response, body string) error {
 	return nil
 }
 
-// replay holds the first two source reads open to reproduce contention without timing assumptions.
-func replay(parent context.Context, out io.Writer) error {
-	if err := parent.Err(); err != nil {
+// saleReport carries measured HTTP outcomes to both the terminal and the browser.
+type saleReport struct {
+	// Requests counts callers in each wave.
+	Requests int
+	// Merged counts requests that joined the first Retro read.
+	Merged uint64
+	// Reads counts source calls before Runner starts.
+	Reads uint64
+	// Active captures occupied slots when Court was rejected.
+	Active int
+	// Busy records the first HTTP status for Court.
+	Busy int
+	// Retry records the HTTP status after releasing the slots.
+	Retry int
+	// CourtStock is the inventory response body after the explicit retry.
+	CourtStock string
+	// Sold counts successful checkouts.
+	Sold int
+	// Declined counts sold-out responses.
+	Declined int
+	// Remaining is the published stock after checkout.
+	Remaining int
+	// Hits counts cache hits during the final wave.
+	Hits uint64
+	// Extra counts additional source reads during the final wave.
+	Extra uint64
+}
+
+// replay renders the same measurements as the browser without playback delays.
+func replay(ctx context.Context, out io.Writer) error {
+	r, err := measure(ctx)
+	if err != nil {
 		return err
+	}
+	_, err = fmt.Fprintf(
+		out,
+		`soroi  /  SNEAKER SALE                                    LOCAL HTTP
+--------------------------------------------------------------------
+RETRO     %d requests   %d merged   %d source read
+RUNNER    Second SKU admitted   %d/2 slots busy
+COURT     HTTP %d   retry %d after release
+CHECKOUT  %d buyers   %d sold   %d declined
+RETRO     %d left   %d cache hits   %d extra reads
+`,
+		r.Requests, r.Merged, r.Reads, r.Active, r.Busy, r.Retry,
+		r.Requests, r.Sold, r.Declined, r.Remaining, r.Hits, r.Extra,
+	)
+	return err
+}
+
+// measure runs an isolated HTTP sale, holding the first two source reads open to reproduce contention.
+func measure(parent context.Context) (saleReport, error) {
+	if err := parent.Err(); err != nil {
+		return saleReport{}, err
 	}
 	s, err := newSale()
 	if err != nil {
-		return err
+		return saleReport{}, err
 	}
 	defer s.client.Close()
 	events, err := s.client.SubscribeEvents(soroi.EventOptions{Key: "retro", Buffer: crowd + 1})
 	if err != nil {
-		return err
+		return saleReport{}, err
 	}
 	defer events.Close()
 	started := make(chan struct{})
@@ -125,14 +175,14 @@ func replay(parent context.Context, out io.Writer) error {
 				joined = event.Joined
 			}
 		case <-ctx.Done():
-			return ctx.Err()
+			return saleReport{}, ctx.Err()
 		}
 	}
 	events.Close()
 	select {
 	case <-started:
 	case <-ctx.Done():
-		return ctx.Err()
+		return saleReport{}, ctx.Err()
 	}
 	reads := s.reads.Load()
 	merged := s.client.Stats().MergedRequests
@@ -141,57 +191,52 @@ func replay(parent context.Context, out io.Writer) error {
 	select {
 	case <-started:
 	case <-ctx.Done():
-		return ctx.Err()
+		return saleReport{}, ctx.Err()
 	}
 	busy := request(ctx, server, "GET /stock/court")
 	if err := busy.expect(http.StatusServiceUnavailable, "stock service busy"); err != nil {
-		return err
+		return saleReport{}, err
 	}
 	active := s.budget.Stats().Active
 	resume()
 	if err := checkStock(hot, "10"); err != nil {
-		return err
+		return saleReport{}, err
 	}
 	if err := (<-runner).expect(http.StatusOK, "25"); err != nil {
-		return err
+		return saleReport{}, err
 	}
 	retry := request(ctx, server, "GET /stock/court")
 	if err := retry.expect(http.StatusOK, "40"); err != nil {
-		return err
+		return saleReport{}, err
 	}
 
 	sold, err := checkout(ctx, server)
 	if err != nil {
-		return err
+		return saleReport{}, err
 	}
 	before := s.reads.Load()
 	hits := s.client.Stats().CacheHits
 	if err := checkStock(wave(ctx, server, "GET /stock/retro"), "0"); err != nil {
-		return err
+		return saleReport{}, err
 	}
-	_, err = fmt.Fprintf(
-		out,
-		`soroi  /  SNEAKER SALE                                    LOCAL HTTP
---------------------------------------------------------------------
-RETRO     %d requests   %d merged   %d source read
-RUNNER    Second SKU admitted   %d/2 slots busy
-COURT     HTTP %d   retry %d after release
-CHECKOUT  %d buyers   %d sold   %d declined
-RETRO     0 left   %d cache hits   %d extra reads
-`,
-		crowd,
-		merged,
-		reads,
-		active,
-		busy.status,
-		retry.status,
-		crowd,
-		sold,
-		crowd-sold,
-		s.client.Stats().CacheHits-hits,
-		s.reads.Load()-before,
-	)
-	return err
+	remaining, ok := soroi.Get[int](s.client, "retro")
+	if !ok {
+		return saleReport{}, fmt.Errorf("missing final stock")
+	}
+	return saleReport{
+		Requests:   crowd,
+		Merged:     merged,
+		Reads:      reads,
+		Active:     active,
+		Busy:       busy.status,
+		Retry:      retry.status,
+		CourtStock: retry.body,
+		Sold:       sold,
+		Declined:   crowd - sold,
+		Remaining:  remaining,
+		Hits:       s.client.Stats().CacheHits - hits,
+		Extra:      s.reads.Load() - before,
+	}, nil
 }
 
 // checkout counts independent successful purchases and rejects unexpected responses.
