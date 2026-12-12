@@ -144,6 +144,17 @@ go run ./examples/server
 
 [启动常驻 HTTP 服务](docs/server.zh-CN.md)，用 curl 查库存、购买一块滑板并核对统计数据。
 
+## MCP 服务端与客户端示例
+
+在 [PR Mission Control](examples/mcp/) 中，两个 MCP 工具共调用 40 次，**只读取一次 CI 报告**。PR #42 通过检查后，一次资源刷新就能更新 100 个本地订阅，PR #43 不受影响。
+
+```sh
+cd examples/mcp
+go run .
+```
+
+[跟踪资源通知从服务端到各个订阅的过程](docs/mcp.zh-CN.md)。示例需要 Go 1.25+，在内存中运行，无需凭据。
+
 ## CLI 示例
 
 [实时比分演示](examples/cli/)中，1 万个订阅追踪 100 场比赛，开场只需**一次批量调用**。比分源断线时，所有观众仍能看到上次的比分。第 42 场补时进球后，只有关注这场比赛的 100 人收到更新。在仓库根目录运行，无需外部服务。
@@ -228,6 +239,7 @@ go test -run '^$' -bench '^BenchmarkCacheBenefit$' -benchmem -count=3 -cpu=1
 
 | 文档 | 说明 |
 | --- | --- |
+| [MCP 服务端与客户端](docs/mcp.zh-CN.md) | 跨工具共享 CI 报告，按资源 URI 刷新本地订阅 |
 | [秒杀库存 API](docs/server.zh-CN.md) | 合并热点查询、限制回源并发、发布剩余库存 |
 | [HTTP、gRPC 与遥测接入](docs/service-integrations.zh-CN.md) | 可运行的 HTTP 到 gRPC 查询、注入 OpenTelemetry、Prometheus 指标与 HTTP 错误映射 |
 | [查询与条件请求](docs/queries.zh-CN.md) | `Query`、`Queries`、有序状态、可选组合、条件开关、刷新、`Fetch` 和 HTTP 加载函数 |

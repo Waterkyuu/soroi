@@ -175,6 +175,17 @@ go run ./examples/server
 
 [Run the persistent HTTP API](docs/server.en-US.md) to inspect stock, buy one board and check the counters with curl.
 
+## MCP server and client example
+
+In [PR Mission Control](examples/mcp/), 40 calls to two MCP tools share **one CI read**. When PR #42 passes, one resource refresh updates 100 local watchers. PR #43 stays untouched.
+
+```sh
+cd examples/mcp
+go run .
+```
+
+[Follow the resource notification](docs/mcp.en-US.md) from the server to each watcher. The example uses Go 1.25+ and runs in memory without credentials.
+
 ## CLI example
 
 [Matchday](examples/cli/) starts 10,000 subscriptions for 100 matches with **one bulk call**. Watch the scores survive a simulated outage and a late goal reach just the 100 viewers following match 42. Run from the repository root with no external services.
@@ -266,6 +277,7 @@ Read the [documentation website](https://waterkyuu.github.io/soroi/) in English 
 
 | Guide | Coverage |
 | --- | --- |
+| [MCP server and client](docs/mcp.en-US.md) | Share CI reports across tools and refresh watchers by resource URI |
 | [Flash sale inventory API](docs/server.en-US.md) | Merge hot reads, bound concurrent loads and publish remaining stock |
 | [HTTP, gRPC, and telemetry](docs/service-integrations.en-US.md) | Runnable HTTP-to-gRPC queries, injected OpenTelemetry tracing, Prometheus metrics, and HTTP error mapping |
 | [Queries and conditions](docs/queries.en-US.md) | `Query`, `Queries`, ordered states, optional combination, enablement, refresh, `Fetch`, and HTTP loaders |
