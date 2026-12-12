@@ -40,6 +40,8 @@ The [replay](../examples/server/replay.go) starts a loopback HTTP server. It hol
 go run ./examples/server -port 8080
 ```
 
+Open [the replay page](http://127.0.0.1:8080/) and select **Play sale**. The server runs the same HTTP workload in an isolated sale, then animates the recorded outcomes over 20 seconds. Pause, jump to a chapter, restart the playback or enter fullscreen. **Run again** collects a new report. Playback leaves the API inventory and counters unchanged.
+
 In another terminal, run the following commands within one minute of startup.
 
 ```sh

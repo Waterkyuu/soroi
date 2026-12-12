@@ -40,6 +40,8 @@ RETRO     0 left   100 cache hits   0 extra reads
 go run ./examples/server -port 8080
 ```
 
+打开[本地演示页面](http://127.0.0.1:8080/)，点击 **Play sale**。服务端在独立的库存实例中执行相同的 HTTP 请求，然后用 20 秒分步展示实测结果。可以暂停、跳转章节、重新播放或切换全屏。点击 **Run again** 会重新测量。演示不会改变下方 API 的库存和计数。
+
 在另一个终端中，于启动后一分钟内执行以下命令。
 
 ```sh
