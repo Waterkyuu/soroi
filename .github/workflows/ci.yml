@@ -71,7 +71,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        module: [examples/service, benchmarks/scenarios]
+        module: [examples/mcp, examples/service, benchmarks/scenarios]
     defaults:
       run:
         working-directory: ${{ matrix.module }}
@@ -94,8 +94,8 @@ jobs:
           args: --config ../../.golangci.yml --timeout=5m
       - run: go test -race ./... -count=1
       - run: go build -o "$RUNNER_TEMP/soroi-integration" .
-      - name: Run HTTP and gRPC demonstration
-        if: matrix.module == 'examples/service'
+      - name: Run integration demonstration
+        if: startsWith(matrix.module, 'examples/')
         run: go run .
       - name: Run workload smoke check
         if: matrix.module == 'benchmarks/scenarios'
