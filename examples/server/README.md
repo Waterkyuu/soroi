@@ -1,6 +1,6 @@
-# Sneaker sale over HTTP
+# Skateboard sale over HTTP
 
-100 shoppers check the same shoe. One stock read reaches the store. At checkout, every purchase is processed separately.
+100 shoppers check the same skateboard. One stock read reaches the store. At checkout, every purchase is processed separately.
 
 ## What this demonstrates
 
@@ -9,7 +9,7 @@
 | Request Retro stock 100 times concurrently | 1 source read, 99 joins | One shared client and `soroi.Fetch` keyed by SKU |
 | Check Runner while Retro loads | Both reads fit in two slots | Joiners share the first slot |
 | Check Court while both slots are busy | HTTP 503, then 200 on an explicit retry | `Executor` rejects excess reads with `ErrQueueFull` |
-| Send 100 purchases for 10 pairs | 10 created, 90 sold out | A per-product lock protects inventory |
+| Send 100 purchases for 10 boards | 10 created, 90 sold out | A per-product lock protects inventory |
 | Check Retro another 100 times | All return zero, 100 cache hits, no new reads | Each successful checkout publishes the remaining count with `soroi.Set` |
 
 ## Replay
@@ -21,7 +21,7 @@ go run ./examples/server
 ```
 
 ```text
-soroi  /  SNEAKER SALE                                    LOCAL HTTP
+soroi  /  SKATEBOARD SALE                                 LOCAL HTTP
 --------------------------------------------------------------------
 RETRO     100 requests   99 merged   1 source read
 RUNNER    Second SKU admitted   2/2 slots busy

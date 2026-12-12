@@ -2,14 +2,14 @@
 
 [English](server.en-US.md)
 
-在[限量球鞋开售示例](../examples/server/)中，100 位顾客先查同一款鞋的库存，再抢购 10 双鞋。100 次查询可以共享一份结果，每次购买都需要根据库存记录独立判断。
+在[限量滑板开售示例](../examples/server/)中，100 位顾客先查同一款滑板的库存，再抢购 10 块滑板。100 次查询可以共享一份结果，每次购买都需要根据库存记录独立判断。
 
 ## 这个示例展示了什么
 
 | 操作 | 实测结果 | 对应机制 |
 | --- | --- | --- |
 | 同时查询 Retro | 100 个请求只回源 1 次，另外 99 个加入同一次加载 | 跨请求共享 `Client`，按 SKU 调用 `Fetch` |
-| 第一次读取期间查询 Runner | 第二款鞋占用第二个名额 | 加入已有加载的请求不额外占用执行名额 |
+| 第一次读取期间查询 Runner | 第二款滑板占用第二个名额 | 加入已有加载的请求不额外占用执行名额 |
 | 两个名额占满时查询 Court | 返回 HTTP 503，主动重试后返回 200 | `Executor` 通过 `ErrQueueFull` 拒绝超出预算的加载 |
 | 提交 100 次购买 | 10 次返回 201，90 次返回 409 | 应用按商品加锁，保护进程内库存 |
 | 售罄后再查 100 次 Retro | 全部返回 0，未增加回源次数 | 每次成交都用 `Set` 发布剩余库存 |
@@ -23,7 +23,7 @@ go run ./examples/server
 ```
 
 ```text
-soroi  /  SNEAKER SALE                                    LOCAL HTTP
+soroi  /  SKATEBOARD SALE                                 LOCAL HTTP
 --------------------------------------------------------------------
 RETRO     100 requests   99 merged   1 source read
 RUNNER    Second SKU admitted   2/2 slots busy
@@ -32,7 +32,7 @@ CHECKOUT  100 buyers   10 sold   90 declined
 RETRO     0 left   100 cache hits   0 extra reads
 ```
 
-[回放程序](../examples/server/replay.go) 启动本机 HTTP 服务。第一次读取会等待其余 99 个请求加入，第二次读取会等待第三款鞋收到 503。程序用通道控制请求重叠的时机。这些数字描述可复现的操作过程，不能用于预测生产环境吞吐量。
+[回放程序](../examples/server/replay.go) 启动本机 HTTP 服务。第一次读取会等待其余 99 个请求加入，第二次读取会等待第三款滑板收到 503。程序用通道控制请求重叠的时机。这些数字描述可复现的操作过程，不能用于预测生产环境吞吐量。
 
 ### 常驻运行 API
 
@@ -108,6 +108,6 @@ if err == nil {
 
 ## 行为与限制
 
-- 重启后 Retro、Runner、Court 的库存分别重置为 10、25、40 双。查询的新鲜期为一分钟，购买始终检查实际库存记录。
-- 每次 POST 都会尝试购买一双。多实例部署需要在持久化存储中保证库存扣减条件和请求幂等，提交成功后再同步缓存。
+- 重启后 Retro、Runner、Court 的库存分别重置为 10、25、40 块。查询的新鲜期为一分钟，购买始终检查实际库存记录。
+- 每次 POST 都会尝试购买一块滑板。多实例部署需要在持久化存储中保证库存扣减条件和请求幂等，提交成功后再同步缓存。
 - 参见 [HTTP 测试](../examples/server/server_test.go)、[执行并发预算](execution.zh-CN.md)和 [HTTP 与 gRPC 接入](service-integrations.zh-CN.md)。

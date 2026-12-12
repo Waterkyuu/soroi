@@ -2,7 +2,7 @@
 
 [简体中文](server.zh-CN.md)
 
-In the [sneaker sale](../examples/server/), 100 shoppers check one SKU and then compete for 10 pairs. All 100 reads can share a single result. Each purchase needs a separate decision against the inventory record.
+In the [skateboard sale](../examples/server/), 100 shoppers check one SKU and then compete for 10 boards. All 100 reads can share a single result. Each purchase needs a separate decision against the inventory record.
 
 ## What this demonstrates
 
@@ -23,7 +23,7 @@ go run ./examples/server
 ```
 
 ```text
-soroi  /  SNEAKER SALE                                    LOCAL HTTP
+soroi  /  SKATEBOARD SALE                                 LOCAL HTTP
 --------------------------------------------------------------------
 RETRO     100 requests   99 merged   1 source read
 RUNNER    Second SKU admitted   2/2 slots busy
@@ -108,6 +108,6 @@ A successful checkout returns 201 and the new count. If publication fails, the r
 
 ## Behavior and limitations
 
-- Restarting resets Retro, Runner and Court to 10, 25 and 40 pairs. The one-minute freshness window applies to reads. Checkout always checks the authoritative record.
+- Restarting resets Retro, Runner and Court to 10, 25 and 40 boards. The one-minute freshness window applies to reads. Checkout always checks the authoritative record.
 - Each POST attempts a new purchase. For multiple replicas, enforce stock availability and request idempotency in durable storage. Commit the write there before synchronizing caches.
 - See the [HTTP tests](../examples/server/server_test.go), [execution budgets](execution.en-US.md) and [HTTP and gRPC integration](service-integrations.en-US.md).

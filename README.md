@@ -168,13 +168,13 @@ After a successful mutation, use `Invalidate` for related queries. HTTP cache ke
 
 ## HTTP server example
 
-[The sneaker sale](examples/server/) starts with 100 concurrent stock requests and **one source read**. Two busy read slots make the next uncached SKU return 503. After 10 pairs sell out, 100 more requests see zero stock without another read.
+[The skateboard sale](examples/server/) starts with 100 concurrent stock requests and **one source read**. Two busy read slots make the next uncached SKU return 503. After 10 boards sell out, 100 more requests see zero stock without another read.
 
 ```sh
 go run ./examples/server
 ```
 
-[Run the persistent HTTP API](docs/server.en-US.md) to inspect stock, buy one pair and check the counters with curl.
+[Run the persistent HTTP API](docs/server.en-US.md) to inspect stock, buy one board and check the counters with curl.
 
 ## CLI example
 
