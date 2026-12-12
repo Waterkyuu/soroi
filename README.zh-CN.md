@@ -135,6 +135,16 @@ loader calls: 1
 
 更新操作成功后用 `Invalidate` 使相关查询失效。HTTP 缓存键要包含影响结果的参数、用户或租户范围。各 API 的具体用法见[查询文档](docs/queries.zh-CN.md)与[失效文档](docs/invalidation.zh-CN.md)。
 
+## HTTP 服务端示例
+
+[限量球鞋开售](examples/server/)时，100 个并发请求查询同一款鞋，**只回源 1 次**。两个回源名额占满时，查询未缓存的第三款鞋会收到 503。10 双售罄后，再查 100 次全部返回零库存，无需再次回源。
+
+```sh
+go run ./examples/server
+```
+
+[启动常驻 HTTP 服务](docs/server.zh-CN.md)，用 curl 查库存、购买一双并核对统计数据。
+
 ## CLI 示例
 
 [实时比分演示](examples/cli/)中，1 万个订阅追踪 100 场比赛，开场只需**一次批量调用**。比分源断线时，所有观众仍能看到上次的比分。第 42 场补时进球后，只有关注这场比赛的 100 人收到更新。在仓库根目录运行，无需外部服务。
@@ -228,6 +238,7 @@ go test -run '^$' -bench '^BenchmarkCacheBenefit$' -benchmem -count=3 -cpu=1
 
 | 文档 | 说明 |
 | --- | --- |
+| [秒杀库存 API](docs/server.zh-CN.md) | 合并热点查询、限制回源并发、发布剩余库存 |
 | [HTTP、gRPC 与遥测接入](docs/service-integrations.zh-CN.md) | 可运行的 HTTP 到 gRPC 查询、注入 OpenTelemetry、Prometheus 指标与 HTTP 错误映射 |
 | [查询与条件请求](docs/queries.zh-CN.md) | `Query`、`Queries`、有序状态、可选组合、条件开关、刷新、`Fetch` 和 HTTP 加载函数 |
 | [分页追加查询](docs/infinite-queries.zh-CN.md) | `InfiniteQuery`、累积页、游标、加载更多与刷新已加载序列 |

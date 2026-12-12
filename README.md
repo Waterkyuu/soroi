@@ -166,6 +166,16 @@ loader calls: 1
 
 After a successful mutation, use `Invalidate` for related queries. HTTP cache keys must include result-affecting parameters and user or tenant scope. See the [query guide](docs/queries.en-US.md) and [invalidation guide](docs/invalidation.en-US.md) for API usage.
 
+## HTTP server example
+
+[The sneaker sale](examples/server/) starts with 100 concurrent stock requests and **one source read**. Two busy read slots make the next uncached SKU return 503. After 10 pairs sell out, 100 more requests see zero stock without another read.
+
+```sh
+go run ./examples/server
+```
+
+[Run the persistent HTTP API](docs/server.en-US.md) to inspect stock, buy one pair and check the counters with curl.
+
 ## CLI example
 
 [Matchday](examples/cli/) starts 10,000 subscriptions for 100 matches with **one bulk call**. Watch the scores survive a simulated outage and a late goal reach just the 100 viewers following match 42. Run from the repository root with no external services.
@@ -266,6 +276,7 @@ Read the [documentation website](https://waterkyuu.github.io/soroi/) in English 
 
 | Guide | Coverage |
 | --- | --- |
+| [Flash sale inventory API](docs/server.en-US.md) | Merge hot reads, bound concurrent loads and publish remaining stock |
 | [HTTP, gRPC, and telemetry](docs/service-integrations.en-US.md) | Runnable HTTP-to-gRPC queries, injected OpenTelemetry tracing, Prometheus metrics, and HTTP error mapping |
 | [Queries and conditions](docs/queries.en-US.md) | `Query`, `Queries`, ordered states, optional combination, enablement, refresh, `Fetch`, and HTTP loaders |
 | [Infinite queries](docs/infinite-queries.en-US.md) | `InfiniteQuery`, accumulated pages, cursors, loading more, and refreshing the loaded sequence |
