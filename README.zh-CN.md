@@ -143,6 +143,10 @@ loader calls: 1
 go run ./examples/cli
 ```
 
+![Rex 录屏，1 万个订阅共享一次比分批量调用，补时进球只通知 100 人](assets/soroi-cli-matchday.gif)
+
+[观看 12 秒 Rex 录屏（MP4）](assets/soroi-cli-matchday.mp4)
+
 ## 性能压测终端
 
 [运行性能压测终端](benchmarks/console/)，使用百万条记录展示吞吐量、内存分配、缓存命中和实际加载次数。压测工具需要 Go 1.26+。

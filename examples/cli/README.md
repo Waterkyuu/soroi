@@ -8,6 +8,10 @@ Run from the repository root with Go 1.22 or later. The score feed runs in memor
 go run ./examples/cli
 ```
 
+![Rex replay of 10,000 subscriptions sharing one bulk score request and a late goal reaching 100 viewers](../../assets/soroi-cli-matchday.gif)
+
+[Watch the 12-second Rex recording (MP4)](../../assets/soroi-cli-matchday.mp4)
+
 ```text
   soroi   /   MATCHDAY                                  LOCAL REPLAY
   ------------------------------------------------------------------

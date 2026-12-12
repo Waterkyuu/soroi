@@ -174,6 +174,10 @@ After a successful mutation, use `Invalidate` for related queries. HTTP cache ke
 go run ./examples/cli
 ```
 
+![Rex replay of 10,000 subscriptions sharing one bulk score request and a late goal reaching 100 viewers](assets/soroi-cli-matchday.gif)
+
+[Watch the 12-second Rex recording (MP4)](assets/soroi-cli-matchday.mp4)
+
 ## Performance console
 
 [Run the performance console](benchmarks/console/) to visualize throughput, memory allocations, cache hits, and actual loads over a million-record dataset. The tool requires Go 1.26+.
