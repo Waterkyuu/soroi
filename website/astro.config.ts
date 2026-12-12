@@ -128,6 +128,11 @@ export default defineConfig({
 					translations: { "zh-CN": "秒杀库存 API" },
 				},
 				{
+					slug: "docs/mcp",
+					label: "MCP server and client",
+					translations: { "zh-CN": "MCP 服务端与客户端" },
+				},
+				{
 					slug: "docs/service-integrations",
 					label: "HTTP, gRPC & telemetry",
 					translations: { "zh-CN": "HTTP、gRPC 与遥测接入" },

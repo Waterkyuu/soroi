@@ -209,6 +209,16 @@ export const chapters: Chapter[] = [
 		},
 	},
 	{
+		id: "mcp",
+		zh: "MCP 服务端与客户端",
+		en: "MCP server and client",
+		description: {
+			en: "Share one CI report across two MCP tools with soroi, then refresh 100 local watchers when a pull request's checks pass.",
+			"zh-CN":
+				"用 soroi 让两个 MCP 工具共享一份 CI 报告，检查通过后用一条资源通知刷新 100 个本地订阅。",
+		},
+	},
+	{
 		id: "service-integrations",
 		zh: "HTTP、gRPC 与遥测接入",
 		en: "HTTP, gRPC & telemetry",
