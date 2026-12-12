@@ -166,6 +166,14 @@ loader calls: 1
 
 After a successful mutation, use `Invalidate` for related queries. HTTP cache keys must include result-affecting parameters and user or tenant scope. See the [query guide](docs/queries.en-US.md) and [invalidation guide](docs/invalidation.en-US.md) for API usage.
 
+## CLI example
+
+[Matchday](examples/cli/) starts 10,000 subscriptions for 100 matches with **one bulk call**. Watch the scores survive a simulated outage and a late goal reach just the 100 viewers following match 42. Run from the repository root with no external services.
+
+```sh
+go run ./examples/cli
+```
+
 ## Performance console
 
 [Run the performance console](benchmarks/console/) to visualize throughput, memory allocations, cache hits, and actual loads over a million-record dataset. The tool requires Go 1.26+.
