@@ -40,7 +40,7 @@ function story(r) {
       highlight: "HTTP " + r.Retry,
       caption: "Both reads finish. The client retries Court and gets the stock count.",
       values: ["Court", r.Retry, r.CourtStock],
-      names: ["Client retry", "HTTP status", "Pairs in stock"],
+      names: ["Client retry", "HTTP status", "Boards in stock"],
       labels: ["GET /stock/court", "Slot available", "Inventory store"],
     },
     {
@@ -56,7 +56,7 @@ function story(r) {
       api: "soroi.Fetch",
       title: r.Hits + " hits.",
       highlight: "No extra reads.",
-      caption: "Every stock check returns zero pairs directly from cache.",
+      caption: "Every stock check returns zero boards directly from cache.",
       values: [r.Requests, r.Hits, r.Extra],
       names: ["HTTP requests", "Cache hits", "Extra reads"],
       labels: ["GET /stock/retro", "soroi cache", "Inventory store"],

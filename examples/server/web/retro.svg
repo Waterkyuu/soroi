@@ -1,41 +1,68 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 192">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 420 192" role="img" aria-label="Retro skateboard">
   <defs>
-    <linearGradient id="rubber" x2=".12" y2="1">
-      <stop stop-color="#fff"/><stop offset="1" stop-color="#a8acbb"/>
+    <linearGradient id="deck" x2="0.15" y2="1">
+      <stop stop-color="#e6ffa7"/>
+      <stop offset=".5" stop-color="#c0fb68"/>
+      <stop offset="1" stop-color="#94d646"/>
     </linearGradient>
-    <linearGradient id="upper" x2=".5" y2=".9">
-      <stop stop-color="#fcffff"/><stop offset=".6" stop-color="#d4d6e3"/><stop offset="1" stop-color="#888c9b"/>
+    <linearGradient id="metal">
+      <stop stop-color="#55596b"/>
+      <stop offset=".23" stop-color="#f0f4ff"/>
+      <stop offset=".49" stop-color="#a1a6bb"/>
+      <stop offset=".76" stop-color="#52576a"/>
+      <stop offset="1" stop-color="#dfe3f0"/>
     </linearGradient>
-    <linearGradient id="suede" x2=".1" y2="1">
-      <stop stop-color="#c5c4ff"/><stop offset="1" stop-color="#7876b0"/>
+    <linearGradient id="urethane">
+      <stop stop-color="#aaa5aa"/>
+      <stop offset=".22" stop-color="#fffbed"/>
+      <stop offset=".6" stop-color="#f4edde"/>
+      <stop offset="1" stop-color="#99939c"/>
     </linearGradient>
-    <pattern id="mesh" width="5" height="4" patternUnits="userSpaceOnUse">
-      <rect width="5" height="4" fill="#b5b8c4"/>
-      <path d="M0 1h3" stroke="#5f6675" stroke-width="1.7"/>
+    <pattern id="checks" width="22" height="22" patternUnits="userSpaceOnUse" patternTransform="skewX(-15)">
+      <rect width="22" height="22" fill="#b4afff"/>
+      <path d="M0 0h11v11H0zM11 11h11v11H11z" fill="#202132"/>
     </pattern>
+    <path id="shape" d="M66 48Q208 52 354 48C386 47 408 63 408 89S388 130 355 130Q210 126 65 130C31 130 12 114 12 89S32 47 66 48Z"/>
+    <clipPath id="outline"><use href="#shape"/></clipPath>
+    <g id="wheel">
+      <rect x="-16" y="-10" width="32" height="20" rx="7" fill="url(#urethane)" stroke="#343444" stroke-width="1.5"/>
+      <ellipse cy="7" rx="14" ry="5" fill="#e6dece" stroke="#f8f6ea"/>
+      <ellipse cy="7" rx="8" ry="3.5" fill="#4b4b58"/>
+      <ellipse cy="7" rx="4.4" ry="2.3" fill="#b3b9cd"/>
+    </g>
+    <g id="truck">
+      <rect x="-22" y="-19" width="44" height="38" rx="5" fill="#282b36" stroke="#10121d" stroke-width="2"/>
+      <rect x="-19" y="-17" width="38" height="32" rx="4" fill="url(#metal)"/>
+      <g fill="#232532">
+        <circle cx="-15" cy="-12" r="2.4"/><circle cx="15" cy="-12" r="2.4"/>
+        <circle cx="-15" cy="11" r="2.4"/><circle cx="15" cy="11" r="2.4"/>
+      </g>
+      <path d="M-6-34H6L8-15 18-6 16 5 8 12 6 33H-6L-8 13-16 5-17-5-8-14Z" fill="url(#metal)" stroke="#343444" stroke-width="1.7"/>
+      <circle r="9" fill="#303344" stroke="#b5b0ff" stroke-width="2.5"/>
+      <path d="M-5 0l2-4h6l2 4-2 4h-6z" fill="#dfe3ec"/>
+      <use href="#wheel" y="-36"/>
+      <use href="#wheel" y="36"/>
+    </g>
   </defs>
-  <path d="M347 68q22-50 29-38l-7 43" fill="none" stroke="#bcfb66" stroke-width="7"/>
-  <path d="M25 131Q24 111 78 104L128 92Q169 74 214 26Q228 10 237 29L259 54Q279 66 299 54L326 37Q354 23 362 55L376 102L365 136L97 159Z" fill="url(#upper)" stroke="#626674" stroke-width="2"/>
-  <path d="M234 31Q275 79 311 47Q350 13 356 48L314 86L244 81Z" fill="#353945"/>
-  <path d="M233 34Q278 88 318 46Q342 24 355 50" fill="none" stroke="#171b26" stroke-width="9"/>
-  <path d="M196 49L216 26Q223 18 231 27L243 44L222 58Z" fill="#bdff59"/>
-  <path d="M50 121L94 103L126 98L165 118L215 58L259 75Q294 84 321 63L349 109L193 144L99 142Z" fill="url(#mesh)"/>
-  <path d="M320 62L359 49L374 89L331 106L279 105Z" fill="url(#suede)" stroke="#686b88" stroke-width="2"/>
-  <path d="M326 67L356 58M323 75L359 65M319 84L361 73" stroke="#f1f2ff" stroke-width="3"/>
-  <path d="M117 94L206 41Q218 30 231 47L241 61L185 103L159 123Z" fill="url(#suede)" stroke="#63657b" stroke-width="2"/>
-  <path d="M144 96L219 50" fill="none" stroke="#272e39" stroke-width="11" stroke-linecap="round" stroke-dasharray="1 17"/>
-  <path d="M141 95l-10-9m26 0-10-10m26 0-11-10m26 0-11-10m26 0-11-10m26-1-11-9" stroke="#fcfcfa" stroke-width="6" stroke-linecap="round"/>
-  <path d="M111 106L135 100L172 121L208 102L223 112L191 141L127 131Z" fill="url(#upper)" stroke="#686975" stroke-width="1.5"/>
-  <path d="M26 128Q33 111 83 107L118 120Q140 129 199 129Q244 129 277 109L299 88L328 99L291 132L179 153L62 150Z" fill="url(#suede)" stroke="#555772" stroke-width="2"/>
-  <path d="M42 125Q64 111 87 115Q142 146 241 127" fill="none" stroke="#e3e6ff" stroke-width="2" stroke-dasharray="3 3"/>
-  <path d="M165 130L229 66L258 72L223 107L269 84L299 84L246 125Z" fill="#252937" stroke="#747686" stroke-width="2"/>
-  <path d="M184 124L232 72L245 75L208 115L265 91L278 91L238 116Z" fill="#c1fa60"/>
-  <path d="M275 114Q331 109 364 80L376 85L382 114L325 136L264 136Z" fill="#333949"/>
-  <path d="M304 113L374 94L376 104L313 120Z" fill="#bbf75a"/>
-  <path d="M16 125Q53 142 135 137L220 137Q274 134 317 123L377 107Q394 114 382 140L354 151L219 162L185 158L141 170H76Q10 155 16 125Z" fill="url(#rubber)" stroke="#595f6c" stroke-width="2"/>
-  <path d="M23 134Q61 153 150 145L211 143M242 143L373 119" stroke="#828692" stroke-width="2" fill="none"/>
-  <path d="M235 152L274 136L353 125Q369 124 366 134L354 142Z" fill="#292f3b"/>
-  <path d="M271 144L353 131" stroke="#adadf2" stroke-width="5" stroke-linecap="round"/>
-  <path d="M10 116Q18 157 105 160L181 153L195 157L173 170L145 174H77Q12 163 10 116ZM232 158L375 137L367 148L260 165Z" fill="#bdf765"/>
-  <path d="M49 158Q83 176 169 163M261 161L362 147" fill="none" stroke="#282c37" stroke-width="6" stroke-dasharray="8 4"/>
+  <g transform="rotate(-5 210 96)">
+    <use href="#shape" y="10" fill="#6e462f" stroke="#241f1c" stroke-width="2"/>
+    <use href="#shape" y="8" fill="#f3b976"/>
+    <use href="#shape" y="6" fill="#754032"/>
+    <use href="#shape" y="4" fill="#ffdc9d"/>
+    <use href="#shape" y="2" fill="#272939"/>
+    <use href="#shape" fill="url(#deck)"/>
+    <g clip-path="url(#outline)">
+      <path d="M-5 46h74L43 132H-5zM376 46h43v88h-74z" fill="url(#checks)"/>
+      <path d="M74 46l-26 86M370 46l-26 86" stroke="#171c23" stroke-width="4"/>
+      <path d="M95 128l48-80h28l-48 80zM252 128l48-80h32l-48 80z" fill="#6d983b" opacity=".38"/>
+      <path d="M121 116l16-46 139-11 17 48z" fill="#b0a6ff"/>
+      <g transform="translate(208 104) skewX(-14) rotate(-4)">
+        <text text-anchor="middle" font-family="Arial, sans-serif" font-size="62" letter-spacing="-4" font-weight="900" stroke="#131820" stroke-width="2" fill="#131820">soroi</text>
+      </g>
+      <path d="M132 62h21m-28 5h20m124 48h22m-15-5h20" stroke="#181b23" stroke-width="3"/>
+    </g>
+    <use href="#shape" fill="none" stroke="#ffffff" stroke-width="1.4" stroke-opacity=".65"/>
+    <use href="#truck" x="90" y="94"/>
+    <use href="#truck" x="330" y="94"/>
+  </g>
 </svg>
