@@ -16,7 +16,9 @@ supplied reference; they are not independent measurements of Expo's live CSS.
 Adapt the visual system to soroi. Use a Go code window and an explicitly labeled
 example query snapshot in place of Expo's device mockups. Do not copy mobile
 product imagery, commercial pricing, testimonials, adoption counts, or performance
-claims. Preserve the existing soroi logo and English/Chinese documentation.
+claims. Preserve English and Chinese documentation. Use the blue
+ribbon S (`assets/soroi-ribbon.png`) in the header, favicon, and sharing cards.
+Keep the original Gopher (`assets/soroi-logo.png`) as the alternate mark.
 
 ## Single theme
 
@@ -96,7 +98,7 @@ animated backgrounds, or gradients to ordinary UI cards.
 
 ## Homepage composition
 
-1. **Header:** existing soroi logo, default Starlight search, GitHub link, and
+1. **Header:** ribbon S beside the soroi wordmark, default Starlight search, GitHub link, and
    custom language dropdown. Use a borderless, transparent 40px trigger, a white 12px-radius
    popup with 4px gaps between items, and a pale-blue current-language row with a check mark. Preserve the
    equivalent page when switching languages. Support outside click, Escape,
