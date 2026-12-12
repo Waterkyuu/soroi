@@ -28,7 +28,7 @@ independently of the theme attribute.
 
 Dark code panels are fixed product surfaces within this light theme. Syntax
 highlighting uses `github-dark` with Starlight theme switching disabled. The
-installation command uses a bordered pale-gray panel on the white hero.
+installation command uses a bordered pale-gray panel in the hero.
 
 ## Color tokens
 
@@ -52,7 +52,7 @@ installation command uses a bordered pale-gray panel on the white hero.
 Use white text on black actions and muted `#b0b4ba` captions on the dark editor.
 Reserve `#999999` and `#cccccc` for the neutral UI scale rather than reading copy.
 Do not use the former violet action palette. Keep syntax colors separate from
-brand colors. Use the blue gradient only around the homepage product showcase.
+brand colors. Reserve blue gradients for the homepage ribbon and product showcase.
 
 ## Typography
 
@@ -61,16 +61,16 @@ interface text and `"JetBrains Mono", "Fira Code", ui-monospace, SFMono-Regular,
 Consolas, monospace` for code and query data. Use installed fonts with platform
 fallbacks; the site does not require a remote font service.
 
-| Role                                     | Size                          | Line height | Weight  |
-| ---------------------------------------- | ----------------------------- | ----------- | ------- |
-| Hero                                     | `clamp(2.5rem, 5.5vw, 4rem)`  | 1.05        | 600     |
-| Section and CTA headings                 | `clamp(1.75rem, 3.5vw, 3rem)` | 1.1         | 600     |
-| Hero description                         | 1.125rem                      | 1.5         | 400     |
-| Card heading                             | 1.125rem                      | 1.4         | 600     |
-| Documentation body                       | 1rem                          | 1.75        | 400     |
-| Section description                      | 1rem                          | Inherit     | 400     |
-| Action, card description, and navigation | 0.875rem                      | 1.4–1.6     | 400–500 |
-| Code and editor metadata                 | 0.8125rem                     | 1.5         | 400     |
+| Role                                     | Size                            | Line height | Weight  |
+| ---------------------------------------- | ------------------------------- | ----------- | ------- |
+| Hero                                     | `clamp(2.5rem, 4.65vw, 4.5rem)` | 1.05        | 600     |
+| Section and CTA headings                 | `clamp(1.75rem, 3.5vw, 3rem)`   | 1.1         | 600     |
+| Hero description                         | 1.125rem                        | 1.5         | 400     |
+| Card heading                             | 1.125rem                        | 1.4         | 600     |
+| Documentation body                       | 1rem                            | 1.75        | 400     |
+| Section description                      | 1rem                            | Inherit     | 400     |
+| Action, card description, and navigation | 0.875rem                        | 1.4–1.6     | 400–500 |
+| Code and editor metadata                 | 0.8125rem                       | 1.5         | 400     |
 
 Headings use `-0.03em` tracking, reduced to `-0.015em` for card headings. Controls,
 code, and metadata use normal tracking. Balance display headings and retain
@@ -82,7 +82,7 @@ Use a 1200px marketing content limit, a 48rem documentation reading column, and
 a 16rem sidebar. Starlight owns outer gutters and mobile navigation.
 
 - Section rhythm: 96px desktop; 64px narrow screens.
-- Hero top padding: 80px desktop; 48px narrow screens.
+- Hero top padding: `clamp(11rem, 16vw, 16rem)` on desktop and 10rem on narrow screens.
 - Component gaps: 8, 12, 16, 20, 24, 32, 40, and 48px as appropriate.
 - Card padding: 24px; editor and snapshot spacing: 20–24px.
 - Radii: 4px inline code and type badge, 6px sidebar items, 8px buttons and icon
@@ -102,7 +102,11 @@ animated backgrounds, or gradients to ordinary UI cards.
    equivalent page when switching languages. Support outside click, Escape,
    arrow keys, Home/End, and ordinary Tab navigation. Open upward in the mobile
    navigation footer to stay within the viewport.
-2. **Hero:** compact open-source badge, localized H1, a short description,
+2. **Hero:** Layer a tapered sky-blue ribbon over a soft periwinkle wave on
+   a pale blue background. Keep the fine grain at a consistent scale across
+   screen sizes. Draw the curves once from the left, leaving the logo and text
+   stationary. Show the finished artwork immediately for reduced motion.
+   Center a compact open-source badge, localized H1, short description,
    black documentation action, outlined GitHub action, and copyable install
    command. Keep actions and installation visible before the demonstration.
 3. **Product showcase:** a dark code editor with a filename bar over a soft

@@ -102,6 +102,10 @@ html:not([data-has-sidebar]) .sl-container {
 .content-panel:has(> .sl-container:empty) {
 	display: none;
 }
+.content-panel:has(.home) {
+	padding-top: 0;
+	overflow-x: clip;
+}
 .home {
 	width: 100%;
 	margin: 0 auto;
@@ -110,7 +114,9 @@ html:not([data-has-sidebar]) .sl-container {
 	text-decoration: none;
 }
 .home-intro {
-	padding: 80px 24px 24px;
+	position: relative;
+	isolation: isolate;
+	padding: clamp(11rem, 16vw, 16rem) 0 48px;
 	text-align: center;
 	display: flex;
 	flex-direction: column;
@@ -125,25 +131,34 @@ html:not([data-has-sidebar]) .sl-container {
 	margin-bottom: 20px;
 }
 .home-intro > .home-eyebrow {
-	border: 1px solid var(--color-hairline-strong);
+	background: rgb(255 255 255 / 42%);
+	border: 1px solid rgb(255 255 255 / 75%);
+	color: #37485c;
+	margin-top: 0;
+	text-wrap: balance;
 	border-radius: 9999px;
 	padding: 6px 12px;
 	font-size: 0.8125rem;
 }
 .home-intro h1 {
-	max-width: 650px;
-	font-size: clamp(2.5rem, 5.5vw, 4rem);
+	color: #1c2c3e;
+	max-width: 100%;
+	font-size: clamp(2.5rem, 4.65vw, 4.5rem);
 	line-height: 1.05;
 	text-wrap: balance;
 	margin: 0 0 24px;
 }
 .home-intro > p {
-	max-width: 600px;
+	max-width: min(38rem, 62vw);
 	margin: 0 0 24px;
 	font-size: 1.125rem;
 	line-height: 1.5;
-	color: var(--color-body);
-	text-wrap: pretty;
+	color: #425469;
+	text-wrap: balance;
+}
+.home-intro .home-actions,
+.home-actions > a {
+	margin: 0;
 }
 .home-actions {
 	display: flex;
@@ -516,7 +531,11 @@ html:not([data-has-sidebar]) .sl-container {
 }
 @media (max-width: 600px) {
 	.home-intro {
-		padding: 48px 0 12px;
+		padding: 10rem 0 12px;
+	}
+	.home-intro > p {
+		max-width: 100%;
+		font-size: 1rem;
 	}
 	.home-intro > .home-eyebrow {
 		font-size: 0.75rem;

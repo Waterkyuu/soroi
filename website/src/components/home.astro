@@ -1,6 +1,7 @@
 ---
 import { Code } from "@astrojs/starlight/components";
 import { chapters } from "../../scripts/prepare-docs.mts";
+import HeroRibbon from "./hero-ribbon.astro";
 import DotField from "./dot-field.astro";
 import Benchmarks from "./benchmarks.astro";
 
@@ -63,12 +64,13 @@ const features = [
 
 <div class="home">
 	<section class="home-intro" aria-labelledby="_top">
+		<HeroRibbon />
 		<div class="home-eyebrow">{chinese ? "开源 · Go 1.22+ · 核心库零依赖" : "Open source · Go 1.22+ · Zero core dependencies"}</div>
 		<h1 id="_top">{chinese ? "Go 查询，简单一点。" : "Go queries, made simple."}</h1>
 		<p>
 			{chinese
-				? "一个客户端，多种数据类型。共享缓存、合并请求、批量请求、后台刷新与可观测性，让你构建雄心勃勃的应用。"
-				: "One client. Many data types. Shared cache, request deduplication, batching, background refresh, and observability, so you can build ambitious applications."}
+				? "用一个类型安全的 Go 客户端共享缓存、合并重复请求，并在后台刷新数据。"
+				: "Share cached data, deduplicate requests, and refresh in the background with one typed Go client."}
 		</p>
 		<div class="home-actions">
 			<a class="home-button" href={docs}>{chinese ? "开始使用" : "Get started"}</a>
