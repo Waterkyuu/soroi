@@ -178,6 +178,14 @@ go run ./examples/cli
 
 [Watch the 12-second Rex recording (MP4)](assets/soroi-cli-matchday.mp4)
 
+## Wails desktop example
+
+[Disk Inspector](examples/wails/) opens five panels with **one directory scan**. Open a second window and add a 100 MB sample file. Both windows update after a single rescan. Choose **Play demo** to watch cache hits, retries and recovery in a Wails v3 app with React 19.
+
+![Disk Inspector showing five panels sharing a scan and retaining the latest report during retries](assets/soroi-wails.gif)
+
+[Watch the 24-second recording (MP4)](assets/soroi-wails.mp4) · [Run the example](docs/wails.en-US.md)
+
 ## Performance console
 
 [Run the performance console](benchmarks/console/) to visualize throughput, memory allocations, cache hits, and actual loads over a million-record dataset. The tool requires Go 1.26+.
@@ -274,6 +282,7 @@ Read the [documentation website](https://waterkyuu.github.io/soroi/) in English 
 | [Execution budgets](docs/execution.en-US.md) | Shared concurrency limits, bounded FIFO queues, overload handling, and cancellation |
 | [Observability](docs/observability.en-US.md) | Cache hits, shared requests, load outcomes and duration, retries, and cleanup statistics |
 | [Diagnostic events](docs/events.en-US.md) | Per-key load causes and sources, shared operation IDs, joins, retries, discarded results, and bounded subscriptions |
+| [Wails local backend](docs/wails.en-US.md) | Shared folder scans, multi-window updates and failed refreshes |
 | [MCP resource caching](docs/mcp.en-US.md) | Server-side reuse, remaining TTL, change notifications, private scopes, and e2e |
 | [Business workload benchmarks](docs/business-benchmarks.en-US.md) | Reproducible failure and batch scenarios, physical source work, latency populations, success rates, and resource measurements |
 

@@ -147,6 +147,14 @@ go run ./examples/cli
 
 [观看 12 秒 Rex 录屏（MP4）](assets/soroi-cli-matchday.mp4)
 
+## Wails 桌面示例
+
+[Disk Inspector](examples/wails/) 的五个面板只需**一次目录扫描**。打开第二个窗口，添加一个 100 MB 的样本文件，两个窗口只需再扫描一次就能同步更新。点击 **Play demo**，在 Wails v3 和 React 19 桌面应用中观察缓存命中、失败重试和恢复。
+
+![Disk Inspector 的五个面板共享一次扫描，重试期间保留最新报告](assets/soroi-wails.gif)
+
+[观看 24 秒录屏（MP4）](assets/soroi-wails.mp4) · [运行示例](docs/wails.zh-CN.md)
+
 ## 性能压测终端
 
 [运行性能压测终端](benchmarks/console/)，使用百万条记录展示吞吐量、内存分配、缓存命中和实际加载次数。压测工具需要 Go 1.26+。
@@ -236,6 +244,7 @@ go test -run '^$' -bench '^BenchmarkCacheBenefit$' -benchmem -count=3 -cpu=1
 | [执行并发预算](docs/execution.zh-CN.md) | 共享并发限制、有界 FIFO 队列、过载处理和取消 |
 | [可观测性](docs/observability.zh-CN.md) | 缓存命中、请求合并、加载结果与耗时、重试和清理统计 |
 | [诊断事件](docs/events.zh-CN.md) | 按 key 记录加载原因与来源、共享加载编号、合并次数、重试、结果丢弃和有界订阅 |
+| [Wails 本地后端](docs/wails.zh-CN.md) | 共享目录扫描、跨窗口更新和刷新失败处理 |
 | [MCP 资源缓存](docs/mcp.zh-CN.md) | 服务端资源复用、剩余 TTL、变化通知、授权隔离和 e2e |
 | [业务场景基准](docs/business-benchmarks.zh-CN.md) | 可复现的故障与批量场景、实际回源、延迟总体、成功率和资源测量 |
 
