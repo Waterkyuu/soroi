@@ -121,6 +121,16 @@ export const chapters: Chapter[] = [
 		},
 	},
 	{
+		id: "wails",
+		zh: "Wails 本地后端",
+		en: "Wails local backend",
+		description: {
+			en: "Run a Wails desktop app with React and soroi. Share one directory scan across five panels, refresh two windows after a write, and keep the last report during retries.",
+			"zh-CN":
+				"运行基于 React 和 soroi 的 Wails 桌面应用。让五个面板共享一次目录扫描，写入后同步刷新两个窗口，重试期间保留上次的报告。",
+		},
+	},
+	{
 		id: "mcp",
 		zh: "MCP 资源缓存",
 		en: "MCP resource caching",

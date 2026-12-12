@@ -28,7 +28,7 @@ const { chinese = false } = Astro.props;
 const base = import.meta.env.BASE_URL;
 const docs = `${base}${chinese ? "zh-CN/" : ""}docs/`;
 const guides = chapters.filter((chapter) =>
-	["queries", "cache", "shared-cache", "invalidation", "mutations", "service-integrations"].includes(chapter.id),
+	["queries", "cache", "shared-cache", "invalidation", "mutations", "wails", "service-integrations"].includes(chapter.id),
 );
 const features = [
 	{

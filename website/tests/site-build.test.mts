@@ -6,6 +6,7 @@ import { gunzipSync } from "node:zlib";
 import { chapters } from "../scripts/prepare-docs.mts";
 
 const build = path.resolve("build");
+const pagesPerLanguage = chapters.length + 1;
 
 async function htmlFiles(directory: string): Promise<string[]> {
 	const files: string[] = [];
@@ -45,11 +46,13 @@ test("every published page has server-rendered content and working internal link
 	const chinese = await readFile(path.join(build, "zh-CN/index.html"), "utf8");
 	assert.match(chinese, /<html\b[^>]*lang="zh-CN"/);
 	assert.ok(chinese.includes("Go 查询，简单一点。"));
+	assert.ok(english.includes('href="/soroi/docs/wails/"'));
+	assert.ok(chinese.includes('href="/soroi/zh-CN/docs/wails/"'));
 	const files = await htmlFiles(build);
 	assert.equal(
 		files.filter((file) => file.endsWith("index.html")).length,
-		42,
-		"Each language must publish one homepage and twenty guides without fallback duplicates",
+		2 * pagesPerLanguage,
+		"Each language must publish one homepage and all guides without fallback duplicates",
 	);
 	for (const file of files) {
 		const html = await readFile(file, "utf8");
@@ -86,6 +89,7 @@ test("content pages publish distinct localized metadata and a usable sharing ima
 			"docs/mutations/",
 			"docs/execution/",
 			"docs/performance-console/",
+			"docs/wails/",
 			"docs/mcp/",
 			"docs/versioning/",
 		]) {
@@ -117,7 +121,7 @@ test("content pages publish distinct localized metadata and a usable sharing ima
 			}
 		}
 	}
-	assert.equal(descriptions.size, 42);
+	assert.equal(descriptions.size, 2 * pagesPerLanguage);
 	assert.ok((await readFile(path.join(build, "soroi-logo.png"))).length > 0);
 });
 
@@ -125,8 +129,8 @@ test("Pagefind publishes localized documentation search without a Go source inde
 	const { languages } = JSON.parse(
 		await readFile(path.join(build, "pagefind/pagefind-entry.json"), "utf8"),
 	);
-	assert.equal(languages.en.page_count, 21);
-	assert.equal(languages["zh-cn"].page_count, 21);
+	assert.equal(languages.en.page_count, pagesPerLanguage);
+	assert.equal(languages["zh-cn"].page_count, pagesPerLanguage);
 	assert.ok((await readFile(path.join(build, "pagefind/pagefind.js"))).length > 0);
 	const fragments = await Promise.all(
 		(await readdir(path.join(build, "pagefind/fragment"))).map(async (file) => {
@@ -140,7 +144,7 @@ test("Pagefind publishes localized documentation search without a Go source inde
 			};
 		}),
 	);
-	assert.equal(fragments.length, 42);
+	assert.equal(fragments.length, 2 * pagesPerLanguage);
 	for (const fragment of fragments) {
 		assert.ok(fragment.url.startsWith("/") && !fragment.url.includes("business-benchmarks"));
 		assert.ok(fragment.content.length > 0);
@@ -244,6 +248,7 @@ test("feature guides are discoverable in the sidebar and render the maintained A
 			["execution", ["NewExecutor", "MaxConcurrent", "ErrQueueFull"]],
 			["batching", ["NewBatcher", "LoadMany", "MaxBatchSize", "ErrBatchResultMissing"]],
 			["service-integrations", ["OpenTelemetry", "Prometheus", "otelgrpc", "ErrQueueFull"]],
+			["wails", ["QueriesWithCombine", "InvalidateAndWait", "React 19", "804 MB"]],
 			["performance-console", ["B/op", "benchmarks/console", "Fetch"]],
 		] as const) {
 			const route = `/soroi/${prefix}docs/${slug}/`;
