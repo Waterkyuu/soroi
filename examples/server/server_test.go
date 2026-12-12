@@ -11,8 +11,8 @@ import (
 	"time"
 )
 
-// TestLastPair checks that a rejected checkout cannot change either the cached or authoritative count.
-func TestLastPair(t *testing.T) {
+// TestLastBoard checks that a rejected checkout cannot change either the cached or authoritative count.
+func TestLastBoard(t *testing.T) {
 	s, err := newSale()
 	if err != nil {
 		t.Fatal(err)
@@ -21,7 +21,7 @@ func TestLastPair(t *testing.T) {
 	s.products["retro"].left = 1
 	h := s.routes(readStock)
 	for _, tc := range []struct {
-		// method selects a lookup or a one-pair checkout.
+		// method selects a lookup or a single-board checkout.
 		method string
 		// path identifies the SKU under test.
 		path string
@@ -97,6 +97,7 @@ func TestReplay(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, want := range []string{
+		"SKATEBOARD SALE",
 		"100 requests   99 merged   1 source read",
 		"2/2 slots busy",
 		"HTTP 503   retry 200",

@@ -13,11 +13,11 @@ import (
 	"github.com/Waterkyuu/soroi"
 )
 
-// product is the authoritative inventory record for one shoe.
+// product is the authoritative inventory record for one skateboard model.
 type product struct {
 	// mu serializes checkout through publication so an earlier sale cannot overwrite a later count.
 	mu sync.Mutex
-	// left counts pairs available for purchase, independently of cache freshness.
+	// left counts boards available for purchase, independently of cache freshness.
 	left int
 }
 

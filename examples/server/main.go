@@ -1,4 +1,4 @@
-// Command server replays a sneaker sale or serves the same stock API on localhost.
+// Command server replays a skateboard sale or serves the same stock API on localhost.
 package main
 
 import (
@@ -40,7 +40,7 @@ func run(port uint) error {
 		ReadHeaderTimeout: 5 * time.Second,
 	}
 	fmt.Printf(
-		"Open the sneaker sale replay at http://%s/\nGET /stock/retro   POST /buy/retro   GET /stats\n",
+		"Open the skateboard sale replay at http://%s/\nGET /stock/retro   POST /buy/retro   GET /stats\n",
 		server.Addr,
 	)
 	return server.ListenAndServe()

@@ -113,7 +113,7 @@ func replay(ctx context.Context, out io.Writer) error {
 	}
 	_, err = fmt.Fprintf(
 		out,
-		`soroi  /  SNEAKER SALE                                    LOCAL HTTP
+		`soroi  /  SKATEBOARD SALE                                 LOCAL HTTP
 --------------------------------------------------------------------
 RETRO     %d requests   %d merged   %d source read
 RUNNER    Second SKU admitted   %d/2 slots busy
