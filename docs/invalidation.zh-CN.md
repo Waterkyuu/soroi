@@ -1,10 +1,12 @@
-# 保存后，怎样等到新值
+# 查询失效与刷新
 
 [English](invalidation.en-US.md)
 
 一条消息可以缓存一小时，但用户刚读完就改了内容。确认页需要等新文字显示出来才能关闭。
 
-## 让旧值仍在新鲜期内
+## 缓存新鲜期与活跃订阅
+
+将消息的新鲜期设为一小时，确保后续刷新由失效操作触发。
 
 ```go
 client := soroi.NewClient(soroi.Options{StaleTime: time.Hour})
@@ -34,7 +36,9 @@ if err != nil {
 fmt.Println("before:", before)
 ```
 
-## 标记失效并等到刷新完成
+## InvalidateAndWait 的执行流程
+
+保存新消息后，确认页调用 `InvalidateAndWait`，等活跃订阅完成刷新再读取快照。
 
 ```go
 backend.Store("updated")
@@ -101,7 +105,7 @@ func main() {
 
 </details>
 
-## 关闭页面前逐键检查
+## 逐键刷新结果
 
 用下面的代码替换上面的等待部分，可以区分跳过、成功和失败。多个键可传入 `[]any{"message", "summary"}`。
 
@@ -117,7 +121,7 @@ if err != nil {
 
 `Refreshed == false` 且错误为空，表示没有符合条件的订阅者，或 `RefetchNone` 跳过了刷新。之前只有 `Fetch` 时，需要下一次显式读取才会重新加载。取消等待会释放当前调用方，其他订阅者仍能继续加载。
 
-## 修改时恰好有请求在途
+## 加载期间的失效与后续刷新
 
 9 点开始读取，9 点 01 分用户保存并标记失效，9 点 02 分旧响应才到。默认情况下，这份响应可以作为陈旧数据出现。仅凭它返回，无法确认刚才的改动已经生效。
 
@@ -136,7 +140,7 @@ if err := client.Invalidate("message", soroi.InvalidateOptions{
 | `RefetchObserved` | 零值和默认模式；刷新有启用查询对象的键 |
 | `RefetchNone` | 只标记过期，本次不启动请求 |
 
-## 错误
+## 错误处理
 
 | 错误 | 条件 |
 | --- | --- |

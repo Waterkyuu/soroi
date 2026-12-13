@@ -1,10 +1,12 @@
-# Refresh a profile and its list with one tag
+# Query tags and related invalidation
 
 [简体中文](query-tags.zh-CN.md)
 
 Alice belongs to tenant 42. Changing her name should refresh her profile and the tenant directory. Tenant 99 has a user with the same ID. That user must remain Carol.
 
-## Keep identity in the key
+## Query keys and tag scope
+
+Query keys identify individual resources. Tags group queries that need to refresh together within a tenant.
 
 ```go
 // User is the user data returned by detail and list queries.
@@ -25,7 +27,9 @@ tags := []string{"tenant:42:users"}
 
 The sample source stores one immutable profile. Put the tenant in the keys themselves. A tag is a label for later operations and cannot isolate tenants that accidentally use the same key.
 
-## Give two types the same label
+## Tag assignment across query types
+
+The detail and list definitions use distinct keys and share the tag `tenant:42:users`.
 
 ```go
 detailDefinition, err := soroi.QueryDefinition("tenant:42:user:7", func(context.Context) (User, error) {
@@ -46,7 +50,9 @@ listDefinition.Tags = tags
 
 The detail returns `User`. The list returns `[]User`. The two `Definition.Tags` fields use the same label. Register the definitions by using them with a client. Constructing a definition alone does not register a key.
 
-## Keep a second tenant as a control
+## Tenant isolation and tag registration
+
+Tenant 99 also has a user with ID 7. Give this query a separate tag to verify the refresh scope.
 
 ```go
 otherDefinition, err := soroi.QueryDefinition("tenant:99:user:7", func(context.Context) (User, error) {
@@ -76,7 +82,9 @@ defer list.Close()
 
 All three values are warm. Only the two views from tenant 42 are open. Prefetching also registers tags, so a cached entry can be selected without an open view.
 
-## Rename once and inspect both views
+## Refresh and removal by tag
+
+After saving Bob, refresh by the tag for tenant 42. Check both subscriptions and the cached value for tenant 99.
 
 ```go
 backend.Store(User{Name: "Bob"})
@@ -201,11 +209,11 @@ func main() {
 
 </details>
 
-## Why did a label still match?
+## Tag retention
 
 Opening another view of the same key can add labels. Closing that view alone does not undo registration. `Set` and `Update` preserve existing labels. For a request that must stop, use `Cancel`. To drop data, use `Remove`.
 
-## Matching rules
+## Tag matching rules
 
 - Multiple requested tags use OR: `Tags: []string{"users", "orders"}` selects queries containing `"users"` or `"orders"`.
 - `Keys`, `Tags`, and `Predicate` use AND. A key must satisfy every configured restriction.
@@ -227,7 +235,7 @@ filter := soroi.QueryFilter{
 
 Only registered queries still retained by the Client participate. Unused definitions, missing keys, and queries without a requested label are excluded. Predicates receive only candidates already satisfying key and tag restrictions. Other [query selection rules](query-filters.en-US.md) remain unchanged.
 
-## Same-key merging and lifetime
+## Tag merging and lifecycle for a shared key
 
 When several definitions or consumers use the same key, registered labels are combined rather than replaced by the latest call. Closing a handle does not unregister its labels. Reading the same key through an entry point without tags also preserves them.
 
@@ -242,7 +250,7 @@ Reaching `MaxAge` makes data unavailable but does not necessarily remove the ent
 
 Declaring new labels adds relationships without deleting previous labels. To replace a key's label set, close all subscriptions for that key, call `Remove(key)` to release its old state, then use the new definition. See [cache and lifecycle](cache.en-US.md) for retention policies.
 
-## Validation, concurrency, and scope
+## Tag validation and concurrency safety
 
 Invalid keys, result-type conflicts, a nil Fetcher that cannot satisfy the operation, and contexts canceled before invocation do not register tags. Backend failures or wait cancellation after registration do not roll it back.
 

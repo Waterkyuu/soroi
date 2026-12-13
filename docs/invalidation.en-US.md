@@ -1,10 +1,12 @@
-# Wait for the value written after an edit
+# Query invalidation and refresh
 
 [简体中文](invalidation.zh-CN.md)
 
 The message is cached for an hour. An editor changes it immediately. The confirmation screen must display the new text before it closes.
 
-## Make the old value fresh on purpose
+## Cache freshness and active subscriptions
+
+Set the freshness window to one hour so that invalidation triggers the refresh.
 
 ```go
 client := soroi.NewClient(soroi.Options{StaleTime: time.Hour})
@@ -34,7 +36,9 @@ if err != nil {
 fmt.Println("before:", before)
 ```
 
-## Mark the result stale and wait
+## InvalidateAndWait behavior
+
+After saving the message, the confirmation view uses `InvalidateAndWait` to wait for the active subscription to refresh before reading its snapshot.
 
 ```go
 backend.Store("updated")
@@ -101,7 +105,7 @@ func main() {
 
 </details>
 
-## Inspect each key before closing the screen
+## Per-key refresh results
 
 Replace the wait above with this version to distinguish skipped, completed and failed refreshes. For a list of keys, pass `[]any{"message", "summary"}` as the target.
 
@@ -117,7 +121,7 @@ if err != nil {
 
 `Refreshed == false` with a nil error means there was no eligible observer or `RefetchNone` suppressed the refresh. With only a previous `Fetch`, a later explicit read will reload the stale value. Canceling the wait releases this caller. Other observers can keep the load alive.
 
-## If a request was already in flight
+## Invalidation during a load and follow-up refreshes
 
 A read starts at 9:00. At 9:01 the editor commits a change and invalidates the key. The original response arrives at 9:02. By default it can appear as stale data. Its arrival alone cannot confirm the edit.
 
@@ -136,7 +140,7 @@ Use this alternative for a background update. Repeated invalidations in the same
 | `RefetchObserved` | Default and zero value: refresh keys with enabled handles |
 | `RefetchNone` | Mark stale without starting new work |
 
-## Errors
+## Error handling
 
 | Error | Condition |
 | --- | --- |

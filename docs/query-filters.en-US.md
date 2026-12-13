@@ -1,10 +1,12 @@
-# Clear one tenant without touching another
+# Query filters and bulk operations
 
 [简体中文](query-filters.zh-CN.md)
 
 A user signs out of tenant 42. Clear its profile and directory while keeping tenant 99’s profile warm. The two profiles use the same resource name.
 
-## Make the boundary visible in the key
+## Query keys and tenant isolation
+
+Both tenants have profiles. A struct key containing the tenant ID and resource name keeps their entries separate.
 
 ```go
 // ResourceKey identifies a resource within a tenant.
@@ -36,7 +38,9 @@ if err := soroi.Set(client, otherKey, "Carol"); err != nil {
 
 Every field is comparable. The tenant determines who owns the data, the resource determines what it represents. The list and detail can have different result types.
 
-## Match only keys you recognize
+## Custom filter predicates
+
+The predicate matches only `ResourceKey` values belonging to tenant 42.
 
 ```go
 filter := soroi.QueryFilter{
@@ -49,7 +53,9 @@ filter := soroi.QueryFilter{
 
 `Predicate` receives `any`. The checked assertion leaves unrelated string keys alone. A zero `QueryFilter{}` selects **all existing queries**. Use a non-nil empty `Keys` slice to select none.
 
-## Compare making stale with removing
+## Bulk invalidation and removal
+
+Invalidate and then remove the same set of entries. Compare the snapshots after each operation.
 
 ```go
 if err := client.Invalidate(filter, soroi.InvalidateOptions{
@@ -147,7 +153,7 @@ func main() {
 
 </details>
 
-## Narrow the selection
+## Filter composition
 
 `Keys`, `Tags` and `Predicate` must all match when supplied. Inside `Tags`, one matching tag is enough. For example, add `Keys: []any{detailKey, otherKey}` to the filter above. Only tenant 42’s profile now qualifies.
 
@@ -165,7 +171,7 @@ func main() {
 | `soroi.QueryFilter{Keys: []any{"users"}}` | The existing `"users"` query |
 | `soroi.QueryFilter{Predicate: func(key any) bool { return key == "users" }}` | The existing `"users"` query |
 
-## Choose the operation
+## Bulk operations and return values
 
 | Method | Return value | Effect on selected queries |
 | --- | --- | --- |
@@ -176,7 +182,7 @@ func main() {
 
 The selection itself never creates missing queries. A predicate sees a snapshot of candidates and runs outside the lock. A key created after selection begins may require a later pass. Close old views before switching accounts so they cannot request data again.
 
-## Errors and context
+## Errors and context cancellation
 
 `InvalidateAndWait` requires a non-nil `context.Context` as `ctx`.
 

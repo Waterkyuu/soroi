@@ -1,10 +1,12 @@
-# 切换租户，只清理上一家的数据
+# 查询筛选与批量操作
 
 [English](query-filters.en-US.md)
 
 用户退出租户 42。需要移除该租户的个人资料和通讯录，同时保留租户 99 的个人资料。两家使用相同的资源名称。
 
-## 把隔离范围写进键
+## 查询键与租户隔离
+
+两个租户都有个人资料。使用包含租户 ID 和资源名的结构体作为查询键，就能分别管理这些条目。
 
 ```go
 // ResourceKey identifies a resource within a tenant.
@@ -36,7 +38,9 @@ if err := soroi.Set(client, otherKey, "Carol"); err != nil {
 
 结构体字段都可比较。租户标识数据归属，资源名标识内容。列表和详情的结果类型可以不同。
 
-## 只匹配认识的键
+## 自定义筛选条件
+
+筛选函数只接受 `ResourceKey` 类型且属于租户 42 的键。
 
 ```go
 filter := soroi.QueryFilter{
@@ -49,7 +53,9 @@ filter := soroi.QueryFilter{
 
 `Predicate` 接收 `any`。带 `ok` 的断言会放过无关的字符串键。零值 `QueryFilter{}` 选中**全部已有查询**。若候选集为空，传非 nil 的空 `Keys` 切片。
 
-## 对照失效和移除
+## 批量失效与移除
+
+对同一组键先标记失效，再移除缓存，对比两次操作后的查询快照。
 
 ```go
 if err := client.Invalidate(filter, soroi.InvalidateOptions{
@@ -147,7 +153,7 @@ func main() {
 
 </details>
 
-## 缩小选择范围
+## 筛选条件组合
 
 同时指定 `Keys`、`Tags` 和 `Predicate` 时，各条件都要满足。`Tags` 内部只需命中一个标签。例如给上面的筛选器增加 `Keys: []any{detailKey, otherKey}`，就只会选出租户 42 的个人资料。
 
@@ -165,7 +171,7 @@ func main() {
 | `soroi.QueryFilter{Keys: []any{"users"}}` | 已有的 `"users"` 查询 |
 | `soroi.QueryFilter{Predicate: func(key any) bool { return key == "users" }}` | 已有的 `"users"` 查询 |
 
-## 选择操作
+## 批量操作与返回值
 
 | 方法 | 返回值 | 对选中查询的影响 |
 | --- | --- | --- |
@@ -176,7 +182,7 @@ func main() {
 
 筛选本身不会创建缺失的查询。条件函数在锁外处理一份候选快照。筛选开始后新建的键可能需要下一次操作才能匹配。切换账号前关闭旧视图，以免再次发起请求。
 
-## 错误与 context
+## 错误处理与上下文取消
 
 `InvalidateAndWait` 的 `ctx` 必须是非 nil 的 `context.Context`。
 
