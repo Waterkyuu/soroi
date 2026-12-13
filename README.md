@@ -190,7 +190,7 @@ The skateboard sale merges 100 stock checks into one read and handles every purc
 
 If you’re a frontend developer and you like Next.js, you can use soroi in Next.js 16.5. Here’s an example.
 
-<sub>This example pairs a Next.js 16.5.1 page written in TypeScript with a Go route.</sub>
+<sub>This example pairs a Next.js 16.5.1 page written in TypeScript with a Go route. · <a href="https://nextjs.org/blog/native-languages-in-nextjs">Native Languages in Next.js</a></sub>
 
 In Fractal lab, ten concurrent requests for the same Julia set trigger **one PNG render** in the experimental Go route. Send ten more within a minute to see ten cache hits.
 
