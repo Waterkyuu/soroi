@@ -71,7 +71,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        module: [examples/tui, examples/mcp, examples/service, benchmarks/scenarios]
+        module: [examples/tui, examples/mcp, benchmarks/scenarios]
     defaults:
       run:
         working-directory: ${{ matrix.module }}
