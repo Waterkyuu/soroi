@@ -1,18 +1,119 @@
-# 查询标签
+# 用一个标签刷新详情和列表
 
-[English](query-tags.en-US.md) · [统一查询筛选](query-filters.zh-CN.md) · [查询定义](query-options.zh-CN.md)
+[English](query-tags.en-US.md)
 
-查询标签用于声明查询之间的关联关系。详情、列表和统计等查询可以使用不同的查询键及结果类型，同时声明相同标签，以便通过 `QueryFilter` 一起失效、等待刷新、取消加载或删除缓存。
+Alice 属于租户 42。改名后要刷新个人资料和公司通讯录。租户 99 恰好也有同一编号的用户，名字仍应是 Carol。
 
-`Key` 标识具体查询，`Tags` 用于分组。相同标签不会合并不同查询键的缓存，也不改变类型约束或加载策略。
+## 用键区分身份
 
-本指南规定本地标签登记和 QueryFilter 匹配。通过 `ShareTags` 可选登记远端关系，以及通过 `WatchShared` 接收跨实例失效，参见[共享失效通知与标签](shared-invalidation.zh-CN.md)。
+```go
+// User is the user data returned by detail and list queries.
+type User struct {
+	// Name contains the user's display name.
+	Name string
+}
+```
 
-## 快速开始
+```go
+client := soroi.NewClient(soroi.Options{StaleTime: time.Hour})
+defer client.Close()
+ctx := context.Background()
+var backend atomic.Value
+backend.Store(User{Name: "Alice"})
+tags := []string{"tenant:42:users"}
+```
 
-以下完整程序为租户 42 的用户详情和列表声明同一个标签。预加载后创建已启用的订阅，修改模拟后端数据，再按标签等待两项查询刷新。租户 99 的数据不受影响。
+示例数据源保存一份不可变的资料。租户标识必须进入键本身。标签用于之后的分组操作，两个租户误用了同一个键时，标签无法隔离结果。
 
-在已添加 soroi 依赖的 Go 模块中，将程序保存为 `main.go`，运行 `go run .`。示例通过 `atomic.Value` 同步后台加载读取的数据，无需外部服务。
+## 不同类型，共用标签
+
+```go
+detailDefinition, err := soroi.QueryDefinition("tenant:42:user:7", func(context.Context) (User, error) {
+	return backend.Load().(User), nil
+})
+if err != nil {
+	panic(err)
+}
+detailDefinition.Tags = tags
+listDefinition, err := soroi.QueryDefinition("tenant:42:users", func(context.Context) ([]User, error) {
+	return []User{backend.Load().(User)}, nil
+})
+if err != nil {
+	panic(err)
+}
+listDefinition.Tags = tags
+```
+
+详情返回 `User`，列表返回 `[]User`。两份 `Definition.Tags` 包含同一标签。定义与客户端一起使用时才登记标签，仅创建定义不会登记键。
+
+## 用另一个租户做对照
+
+```go
+otherDefinition, err := soroi.QueryDefinition("tenant:99:user:7", func(context.Context) (User, error) {
+	return User{Name: "Carol"}, nil
+})
+if err != nil {
+	panic(err)
+}
+otherDefinition.Tags = []string{"tenant:99:users"}
+```
+
+```go
+if err := detailDefinition.Prefetch(ctx, client); err != nil {
+	panic(err)
+}
+if err := listDefinition.Prefetch(ctx, client); err != nil {
+	panic(err)
+}
+if err := otherDefinition.Prefetch(ctx, client); err != nil {
+	panic(err)
+}
+detail := detailDefinition.Query(client)
+list := listDefinition.Query(client)
+defer detail.Close()
+defer list.Close()
+```
+
+三份数据都已预热，当前只打开租户 42 的两个视图。预取也会登记标签，所以没有打开视图的缓存仍然能被选中。
+
+## 改一次名字，检查两个视图
+
+```go
+backend.Store(User{Name: "Bob"})
+filter := soroi.QueryFilter{Tags: []string{"tenant:42:users"}}
+results, err := client.InvalidateAndWait(ctx, filter)
+if err != nil {
+	panic(err)
+}
+fmt.Println("refreshed:", len(results))
+fmt.Println("detail:", detail.Snapshot().Data.Name)
+fmt.Println("list:", list.Snapshot().Data[0].Name)
+otherUser, ok := soroi.Get[User](client, otherDefinition.Key)
+if !ok {
+	panic("missing other tenant")
+}
+fmt.Println("other tenant:", otherUser.Name)
+```
+
+`QueryFilter.Tags` 选中两个键。`InvalidateAndWait` 等待已启用的订阅刷新。退出登录时复用同一个筛选条件即可移除这两份缓存。
+
+```go
+if err := client.Remove(filter); err != nil {
+	panic(err)
+}
+fmt.Println("selected removed:", !detail.Snapshot().HasData && !list.Snapshot().HasData)
+```
+
+```text
+refreshed: 2
+detail: Bob
+list: Bob
+other tenant: Carol
+selected removed: true
+```
+
+<details>
+<summary>完整示例 · main.go</summary>
 
 ```go
 package main
@@ -98,30 +199,11 @@ func main() {
 }
 ```
 
-预期输出：
+</details>
 
-```text
-refreshed: 2
-detail: Bob
-list: Bob
-other tenant: Carol
-selected removed: true
-```
+## 标签为什么还匹配？
 
-`Prefetch` 登记标签并初始化缓存，`Query` 建立启用的订阅。`InvalidateAndWait` 只刷新存在已启用订阅的查询，因此本次刷新返回两个结果。`Remove` 清除选中查询的数据，现有订阅仍由调用者负责关闭。
-
-## 声明与登记
-
-| 字段 | 类型 | 默认值 | 职责 |
-| --- | --- | --- | --- |
-| `Definition.Tags` | `[]string` | nil | 声明该查询键的标签；nil 和空切片均表示不声明标签 |
-| `QueryFilter.Tags` | `[]string` | nil | 选择至少命中一个指定标签的已有查询；nil 不限制标签，非 nil 的空切片选择零个查询 |
-
-调用 `QueryDefinition` 不登记标签。调用返回定义的 `Fetch`、`Prefetch` 或 `Query` 时，在成功通过校验并复用缓存、开始或加入加载、或者创建订阅时登记标签。命中新鲜缓存和创建禁用的订阅也会登记，不要求实际发起请求。
-
-标签在操作开始时复制。后续修改定义的 `Tags` 切片不会改变已经登记的标签；使用修改后的定义发起新操作时，新增标签会合并到同一查询键。标签保存于对应 Client，使用同一份定义的另一个 Client 需要独立登记。
-
-标签由查询定义声明，不属于 `QueryOptions` 的加载策略。直接调用 `Fetch`、`Query` 或 `Prefetch` 不增加标签，也不会清除该键已登记的标签。`Set` 和 `Update` 保留已有标签。
+同键的新视图可以补充标签。仅关闭该视图不会撤销登记，`Set` 和 `Update` 也会保留已有标签。要停止请求用 `Cancel`，要移除数据用 `Remove`。
 
 ## 筛选规则
 
@@ -144,17 +226,6 @@ filter := soroi.QueryFilter{
 ```
 
 只有已登记且仍由 Client 持有的查询参与筛选。未使用的定义、缺失键和未登记目标标签的查询不会被选中。条件函数只接收已满足键和标签条件的候选键，其他[统一筛选规则](query-filters.zh-CN.md)保持一致。
-
-## 按标签执行操作
-
-| 操作 | 行为 |
-| --- | --- |
-| `client.Invalidate(filter, options...)` | 保留数据并标记为过期，按配置安排刷新，不等待完成 |
-| `client.InvalidateAndWait(ctx, filter, options...)` | 等待选中查询的失效后刷新结果 |
-| `client.Cancel(filter)` | 取消选中的共享加载，保留已完成的数据和订阅 |
-| `client.Remove(filter)` | 取消选中的共享加载并删除缓存数据，保留订阅 |
-
-标签只改变选中范围，不启动未订阅的加载函数，也不修改 `QueryOptions.Disable`。自动刷新继续使用已有的订阅选择规则。某个查询的加载失败不会使其他已完成的结果回滚；逐键结果及错误处理见[失效与刷新](invalidation.zh-CN.md)。
 
 ## 同键合并与生命周期
 
@@ -179,10 +250,4 @@ filter := soroi.QueryFilter{
 
 调用者需要同步对定义切片及条件函数捕获数据的并发修改。查询键仍需包含影响结果的参数和身份范围；多租户共享一个 Client 时，使用包含租户范围的标签，例如 `"tenant:42:users"`，或结合键条件限制目标。
 
-## 相关文档
-
-- [统一查询筛选](query-filters.zh-CN.md)：目标参数、交集规则和操作返回值。
-- [查询定义与配置](query-options.zh-CN.md)：定义复用、加载配置和 Client 所有权。
-- [失效与刷新](invalidation.zh-CN.md)：等待刷新、逐键错误和有界补刷。
-
-标签行为由[单元测试](../query_tags_test.go)和 [HTTP 端到端测试](../e2e/query_tags_test.go)验证。
+[组合键、标签和条件](query-filters.zh-CN.md) · [通知其他进程](shared-invalidation.zh-CN.md)
