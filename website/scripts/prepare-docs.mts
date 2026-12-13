@@ -15,19 +15,19 @@ export const chapters: Chapter[] = [
 		zh: "开始使用",
 		en: "Getting started",
 		description: {
-			en: "Install soroi for Go 1.22+ and create your first typed query. Learn how one client shares cached data, deduplicates requests, and refreshes stale results.",
+			en: "Read the same stock count from a product page and a cart. Count source calls to see how soroi reuses a fresh result in Go.",
 			"zh-CN":
-				"安装适用于 Go 1.22 及以上版本的 soroi，创建第一个类型安全查询，了解如何通过一个客户端共享缓存、合并请求并在后台刷新过期数据。",
+				"让商品页和购物车共用一个 soroi 客户端。通过数据源计数器观察两次读取如何复用同一份库存。",
 		},
 	},
 	{
 		id: "queries",
-		zh: "查询与条件请求",
-		en: "Queries & conditions",
+		zh: "查询与组合订阅",
+		en: "Query subscriptions",
 		description: {
-			en: "Use typed queries in Go with soroi. Subscribe to ordered independent states with Queries, define typed projections with QueriesWithCombine, and control loading and refreshes.",
+			en: "Watch a cart update when stock reaches zero. Combine independent soroi subscriptions into a typed view with QueriesWithCombine.",
 			"zh-CN":
-				"使用 soroi 在 Go 中创建类型安全查询，通过 Queries 按顺序订阅独立状态，通过 QueriesWithCombine 自定义类型化组合结果，并控制加载与刷新。",
+				"让购物车在库存变成零时收到更新，用 soroi 的 QueriesWithCombine 把商品名和库存组合成一份视图。",
 		},
 	},
 	{
@@ -67,12 +67,12 @@ export const chapters: Chapter[] = [
 		description: {
 			en: "Configure optional Redis result caching for typed soroi queries. Preserve source freshness, invalidate shared keys, fence obsolete writes, and handle cache failures.",
 			"zh-CN":
-				"为 soroi 类型化查询配置可选 Redis 结果缓存，保留数据源新鲜期，按 key 共享失效，拒绝旧值回填并处理缓存故障。",
+				"为 soroi 类型化轮询、重试与超时可选 Redis 结果缓存，保留数据源新鲜期，按 key 共享失效，拒绝旧值回填并处理缓存故障。",
 		},
 	},
 	{
 		id: "query-filters",
-		zh: "统一查询筛选",
+		zh: "查询筛选",
 		en: "Query filters",
 		description: {
 			en: "Reuse soroi QueryFilter selections across invalidation, awaited refresh, cancellation, and removal in Go. Combine exact keys and predicates with tenant-scoped query keys.",
@@ -121,38 +121,28 @@ export const chapters: Chapter[] = [
 		},
 	},
 	{
-		id: "wails",
-		zh: "Wails 本地后端",
-		en: "Wails local backend",
-		description: {
-			en: "Run a Wails desktop app with React and soroi. Share one directory scan across five panels, refresh two windows after a write, and keep the last report during retries.",
-			"zh-CN":
-				"运行基于 React 和 soroi 的 Wails 桌面应用。让五个面板共享一次目录扫描，写入后同步刷新两个窗口，重试期间保留上次的报告。",
-		},
-	},
-	{
 		id: "versioning",
-		zh: "版本与升级规则",
+		zh: "版本与迁移",
 		en: "Versioning & upgrades",
 		description: {
 			en: "Understand soroi's version policy: public API compatibility, v0 and stable release rules, deprecations, supported Go versions, and upgrade guidance.",
 			"zh-CN":
-				"了解 soroi 的版本与升级规则：公开 API 兼容性、v0 与稳定版本的发布规则、弃用策略、Go 版本支持和升级方式。",
+				"了解 soroi 的版本与迁移：公开 API 兼容性、v0 与稳定版本的发布规则、弃用策略、Go 版本支持和升级方式。",
 		},
 	},
 	{
 		id: "query-options",
-		zh: "查询配置",
-		en: "Query options",
+		zh: "轮询、重试与超时",
+		en: "Polling, retries & timeouts",
 		description: {
-			en: "Create reusable typed queries with soroi QueryDefinition and shared QueryOptions across reading, subscribing, and prefetching in Go. Configure freshness, retries, timeouts, and automatic loading.",
+			en: "Create reusable typed queries with soroi QueryDefinition and shared QueryOptions across reading, subscribing, and prefetching in Go. Configure polling, retries, timeouts and freshness.",
 			"zh-CN":
-				"在 Go 中通过 soroi QueryDefinition 创建可复用的类型化查询，并在读取、订阅和预加载间共享 QueryOptions，配置新鲜期、重试、超时和自动加载。",
+				"在 Go 中通过 soroi QueryDefinition 创建可复用的类型化查询，并在读取、订阅和预加载间共享 QueryOptions，配置轮询、重试、超时和新鲜期。",
 		},
 	},
 	{
 		id: "batching",
-		zh: "自动批量加载",
+		zh: "自动批处理",
 		en: "Automatic batch loading",
 		description: {
 			en: "Group concurrent soroi loads or load known keys with LoadMany in Go. Configure bounded bulk callbacks, handle ordered per-key outcomes, and integrate batching with cached queries.",
@@ -165,9 +155,9 @@ export const chapters: Chapter[] = [
 		zh: "性能压测终端",
 		en: "Performance console",
 		description: {
-			en: "Run soroi stress workloads over a million-record dataset. Compare throughput, allocations, cache hits, and actual loads for cache reads, shared loads, batching, and mixed traffic.",
+			en: "Interpret four soroi workloads over a million records. Compare throughput, allocations, cache hits, and actual loads for cache reads, shared loads, batching, and mixed traffic.",
 			"zh-CN":
-				"使用百万条记录运行 soroi 性能压测终端，按缓存读取、请求合并、批量读取和混合读写比较吞吐量、内存分配、缓存命中及实际加载次数。",
+				"读懂 soroi 百万条记录的压测结果，按缓存读取、请求合并、批量读取和混合读写比较吞吐量、内存分配、缓存命中及实际加载次数。",
 		},
 	},
 	{
@@ -191,61 +181,11 @@ export const chapters: Chapter[] = [
 	},
 	{
 		id: "execution",
-		zh: "执行并发预算",
-		en: "Execution budgets",
+		zh: "并发与排队限制",
+		en: "Concurrency & queue limits",
 		description: {
 			en: "Bound soroi loader, mutation, and batch concurrency with reusable execution budgets, FIFO queues, and cancellation.",
 			"zh-CN": "通过 soroi 可共享的执行预算限制查询、写入和批次并发，管理 FIFO 排队、过载与取消。",
-		},
-	},
-	{
-		id: "server",
-		zh: "秒杀库存 API",
-		en: "Flash sale inventory API",
-		description: {
-			en: "Run a Go HTTP server with soroi. Share one stock read across 100 requests, limit concurrent loads and publish the remaining inventory after checkout.",
-			"zh-CN":
-				"用 soroi 运行 Go HTTP 服务，让 100 次同款查询共享一次库存读取，限制回源并发，并在成交后发布剩余库存。",
-		},
-	},
-	{
-		id: "next",
-		zh: "Next.js Go 路由",
-		en: "Next.js Go routes",
-		description: {
-			en: "Use soroi in a Next.js Go route to share a single PNG render across ten requests and inspect cache hits in the browser.",
-			"zh-CN":
-				"在 Next.js Go 路由中使用 soroi，让 10 个请求共享一次 PNG 渲染，在浏览器中查看请求合并与缓存命中次数。",
-		},
-	},
-	{
-		id: "tui",
-		zh: "Bubble Tea 终端界面",
-		en: "Bubble Tea TUI",
-		description: {
-			en: "Run a Bubble Tea light show with 10,000 soroi subscriptions, keep the last formation through an outage and inspect a discarded response.",
-			"zh-CN":
-				"用 Bubble Tea 和 soroi 的 10,000 个订阅运行终端灯光秀，观察断源时保留的队形与迟到响应的处理。",
-		},
-	},
-	{
-		id: "mcp",
-		zh: "MCP 服务端与客户端",
-		en: "MCP server and client",
-		description: {
-			en: "Share one CI report across two MCP tools with soroi, then refresh 100 local watchers when a pull request's checks pass.",
-			"zh-CN":
-				"用 soroi 让两个 MCP 工具共享一份 CI 报告，检查通过后用一条资源通知刷新 100 个本地订阅。",
-		},
-	},
-	{
-		id: "service-integrations",
-		zh: "HTTP、gRPC 与遥测接入",
-		en: "HTTP, gRPC & telemetry",
-		description: {
-			en: "Integrate soroi into HTTP and gRPC services with injected OpenTelemetry tracing and Prometheus query metrics, without adding dependencies to the core library.",
-			"zh-CN":
-				"将 soroi 接入 HTTP 与 gRPC 服务，注入 OpenTelemetry 链路追踪并暴露 Prometheus 查询指标，保持核心库零依赖。",
 		},
 	},
 ];
@@ -273,6 +213,7 @@ export function prepareMarkdown(
 	// Keep repository-only benchmark references out of the published guides.
 	const body = source
 		.replace(/^- \[[^\n]+\]\(business-benchmarks\.(?:en-US|zh-CN)\.md\)[^\n]*(?:\n|$)/gm, "")
+		.replace(/\]\(\.\.\/assets\/([a-z0-9-]+\.gif)\)/g, "](/soroi/$1)")
 		.replace(/^# .+\n*/, "")
 		.replace(/^\[(?:English|简体中文)\].*$/gm, "")
 		.replace(/\]\(([^)]+)\.(?:en-US|zh-CN)\.md(#[^)]*)?\)/g, (_, name, anchor) => {
@@ -293,7 +234,7 @@ export function prepareMarkdown(
 
 // Regenerate only the ignored directories owned by this build step.
 export async function prepareDocs(root: string) {
-	const branch = process.env.DOCS_REF || "waterkyuu/feat/docs-site";
+	const branch = process.env.DOCS_REF || "main";
 	const generated = path.join(root, "src/content/docs");
 	await rm(generated, { recursive: true, force: true });
 	for (const locale of ["en", "zh-CN"]) {

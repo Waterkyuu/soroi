@@ -29,7 +29,7 @@ const { chinese = false } = Astro.props;
 const base = import.meta.env.BASE_URL;
 const docs = `${base}${chinese ? "zh-CN/" : ""}docs/`;
 const guides = chapters.filter((chapter) =>
-	["queries", "cache", "shared-cache", "invalidation", "mutations", "wails", "server", "next", "tui", "mcp", "service-integrations"].includes(chapter.id),
+	["queries", "query-options", "batching", "cache", "shared-cache", "invalidation", "mutations", "execution", "observability"].includes(chapter.id),
 );
 const features = [
 	{
@@ -77,7 +77,7 @@ const features = [
 			<a class="home-secondary" href="https://github.com/Waterkyuu/soroi">{chinese ? "查看 GitHub" : "View on GitHub"}</a>
 		</div>
 		<div class="install-snippet">
-			<Code code="go get github.com/Waterkyuu/soroi" lang="bash" frame="none" />
+			<Code code={'import "github.com/Waterkyuu/soroi"'} lang="go" frame="none" />
 		</div>
 	</section>
 
@@ -109,9 +109,9 @@ const features = [
 			</aside>
 		</div>
 		<p class="home-showcase-note">
-			{chinese ? "片段使用调用方的 ctx，以及应用的加载函数：" : "This fragment uses your caller context ctx and application loaders:"}
+			{chinese ? "片段沿用调用方的 ctx 和两个加载函数。" : "The snippet uses the caller’s ctx and two application loaders."}
 			<code>loadUser → (User, error)</code> · <code>loadOrders → ([]Order, error)</code>
-			<a href={docs + "queries/"}>{chinese ? "查看完整示例" : "Explore the complete example"}</a>
+			<a href={docs}>{chinese ? "从第一次读取开始" : "Start with one read"}</a>
 		</p>
 	</section>
 

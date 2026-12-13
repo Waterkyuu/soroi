@@ -46,7 +46,7 @@ test("every published page has server-rendered content and working internal link
 	const chinese = await readFile(path.join(build, "zh-CN/index.html"), "utf8");
 	assert.match(chinese, /<html\b[^>]*lang="zh-CN"/);
 	assert.ok(chinese.includes("Go 查询，简单一点。"));
-	for (const slug of ["wails", "server", "next", "tui", "mcp"]) {
+	for (const slug of ["queries", "query-options", "batching", "execution", "observability"]) {
 		assert.ok(english.includes(`href="/soroi/docs/${slug}/"`));
 		assert.ok(chinese.includes(`href="/soroi/zh-CN/docs/${slug}/"`));
 	}
@@ -82,11 +82,6 @@ test("content pages publish distinct localized metadata and a usable sharing ima
 			"docs/cache/",
 			"docs/shared-cache/",
 			"docs/shared-invalidation/",
-			"docs/server/",
-			"docs/next/",
-			"docs/tui/",
-			"docs/mcp/",
-			"docs/service-integrations/",
 			"docs/invalidation/",
 			"docs/observability/",
 			"docs/events/",
@@ -95,7 +90,6 @@ test("content pages publish distinct localized metadata and a usable sharing ima
 			"docs/mutations/",
 			"docs/execution/",
 			"docs/performance-console/",
-			"docs/wails/",
 			"docs/versioning/",
 		]) {
 			const html = await readFile(path.join(build, prefix, route, "index.html"), "utf8");
@@ -255,20 +249,16 @@ test("feature guides are discoverable in the sidebar and render the maintained A
 			["invalidation", ["InvalidateAndWait", "RefetchAfterLoad", "ErrRefreshInvalidated"]],
 			["execution", ["NewExecutor", "MaxConcurrent", "ErrQueueFull"]],
 			["batching", ["NewBatcher", "LoadMany", "MaxBatchSize", "ErrBatchResultMissing"]],
-			["server", ["99 merged", "ErrQueueFull", "MaxConcurrent", "soroi.Get", "/buy/retro"]],
-			["next", ["route.go", "experimental.goRoutes", "soroi.Fetch", "X-Soroi-Merged"]],
-			["tui", ["Bubble Tea", "tea.Cmd", "Updates()", "EventResultDiscarded", "ReasonSet"]],
-			["mcp", ["get_pr_checks", "get_failed_jobs", "resources/read", "ResourceUpdatedHandler"]],
-			["service-integrations", ["OpenTelemetry", "Prometheus", "otelgrpc", "ErrQueueFull"]],
-			["wails", ["QueriesWithCombine", "InvalidateAndWait", "React 19", "804 MB"]],
 			["performance-console", ["B/op", "benchmarks/console", "Fetch"]],
 		] as const) {
 			const route = `/soroi/${prefix}docs/${slug}/`;
 			assert.ok(queries.includes(`href="${route}"`), `Missing ${locale} ${slug} sidebar link`);
 			const guide = await readFile(path.join(build, prefix, `docs/${slug}/index.html`), "utf8");
-			for (const declaration of declarations) assert.ok(guide.includes(declaration));
+			for (const declaration of declarations)
+				assert.ok(guide.includes(declaration), `${slug} missing ${declaration}`);
 			assert.ok(guide.includes(`docs/${slug}.${locale === "en" ? "en-US" : "zh-CN"}.md`));
 			if (slug === "performance-console") {
+				assert.ok(guide.includes('src="/soroi/soroi-benchmark-console.gif"'));
 				assert.match(
 					guide,
 					/href="https:\/\/github.com\/Waterkyuu\/soroi\/tree\/[^" ]+\/benchmarks\/console\/"/,
@@ -278,12 +268,14 @@ test("feature guides are discoverable in the sidebar and render the maintained A
 	}
 });
 
-test("the website hides benchmark guides and places HTTP and gRPC last in both sidebars", async () => {
+test("both sidebars group feature guides and exclude example and command tutorials", async () => {
 	const files = await htmlFiles(build);
 	assert.ok(!files.some((file) => file.includes("business-benchmarks")));
 	for (const file of files) {
 		const html = await readFile(file, "utf8");
 		assert.ok(!html.includes("business-benchmarks"), `Benchmark link remains in ${file}`);
+		assert.doesNotMatch(html, /\/docs\/(?:server|wails|next|tui|mcp)\//);
+		assert.doesNotMatch(html, /go (?:run|get|test) |data-language="(?:bash|sh|shell)"/);
 	}
 	for (const prefix of ["", "zh-CN/"]) {
 		const html = await readFile(path.join(build, prefix, "docs/index.html"), "utf8");
@@ -298,7 +290,22 @@ test("the website hides benchmark guides and places HTTP and gRPC last in both s
 		const links = [...sidebar[1].matchAll(/href="([^" ]+)"/g)]
 			.map((match) => match[1])
 			.filter((href) => href.startsWith(`/soroi/${prefix}docs/`));
-		assert.equal(links.at(-1), `/soroi/${prefix}docs/service-integrations/`);
+		assert.equal(links.length, chapters.length);
+		for (const chapter of chapters) {
+			const slug = chapter.id === "getting-started" ? "" : `${chapter.id}/`;
+			assert.ok(links.includes(`/soroi/${prefix}docs/${slug}`));
+		}
+		const groups = prefix
+			? ["查询与订阅", "缓存与写入", "失效与刷新", "跨实例共享", "并发控制与可观测性"]
+			: [
+					"Queries & subscriptions",
+					"Cache & writes",
+					"Invalidation & refresh",
+					"Shared cache",
+					"Concurrency & observability",
+				];
+		for (const label of groups)
+			assert.ok(sidebar[1].replaceAll("&amp;", "&").includes(label), label);
 		const suffix = prefix ? "zh-CN" : "en-US";
 		assert.ok(
 			(await readFile(path.resolve(`../docs/business-benchmarks.${suffix}.md`), "utf8")).length > 0,
