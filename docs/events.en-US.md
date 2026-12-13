@@ -1,10 +1,12 @@
-# Trace one request by key
+# Diagnostic events and request tracing
 
 [简体中文](events.zh-CN.md)
 
 A product card reads twice. Counters show one load. Find out who started it, why it was needed and whether the second read joined it or hit the cache.
 
-## Start listening before the read
+## Event subscriptions and key filters
+
+Subscribe to events for `product:42` before the first read to capture the load from its start.
 
 ```go
 client := soroi.NewClient(soroi.Options{StaleTime: time.Minute})
@@ -22,7 +24,9 @@ defer events.Close()
 
 `SubscribeEvents` observes future decisions. The key filter keeps unrelated products out. A buffer of 16 is enough for this small trace. In a service, consume the channel concurrently and avoid logging sensitive keys.
 
-## Trigger one load and one hit
+## Load events and cache hits
+
+Read twice within the freshness window to compare the initial load with a cache hit.
 
 ```go
 load := func(context.Context) (string, error) { return "product 42", nil }
@@ -33,7 +37,7 @@ for range 2 {
 }
 ```
 
-## Correlate the events
+## Event correlation and load IDs
 
 Closing the example client lets the loop drain and terminate. To end only a diagnostic session on a long-lived client, close the subscription instead.
 
@@ -103,7 +107,7 @@ func main() {
 
 </details>
 
-## A response arrived but the screen did not change
+## Late responses and discarded results
 
 A refresh starts, then a push calls `Set` with a newer price. When the older response arrives, look for `EventResultDiscarded` and `ReasonSet` on that load. Counting successful callbacks alone would miss this distinction.
 

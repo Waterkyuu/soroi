@@ -1,10 +1,12 @@
-# Count reads that reached the loader
+# Client statistics and observability
 
 [简体中文](observability.zh-CN.md)
 
 A page opens twice and displays the same greeting. A request log shows two reads. Use the client counters to find out how much work the second one caused.
 
-## Repeat one read
+## Repeated queries and cache reuse
+
+Both reads use one client and one key to isolate the effect of a cache hit on load counts.
 
 ```go
 client := soroi.NewClient(soroi.Options{StaleTime: time.Minute})
@@ -26,7 +28,9 @@ for i := 0; i < 2; i++ {
 
 The minute of freshness keeps the second read on the local path. Both callers still get a result.
 
-## Read the counters together
+## Cache hit and load statistics
+
+The snapshot from `client.Stats()` shows hits, misses, loads and retained entries. Together these counters distinguish reads from loads.
 
 ```go
 state := client.Stats()
@@ -89,7 +93,7 @@ func main() {
 
 </details>
 
-## Measure a time window
+## Interval statistics and hit rates
 
 Take a snapshot at the start and end of the operation. With the same client and loader, the following extra read should add one hit if the minute has not elapsed. Avoid dividing by zero in an idle window.
 
@@ -108,7 +112,7 @@ if total := hits + misses; total > 0 {
 
 These counters cover all callers sharing the client. `CacheEntries` is a current size, so read its absolute value. To measure actual SQL or HTTP requests, instrument the callback that performs the I/O. A batch may serve many keys with one backend call.
 
-## Which number explains the symptom?
+## Metric interpretation and troubleshooting
 
 | Symptom | First check |
 | --- | --- |
@@ -134,7 +138,7 @@ These counters cover all callers sharing the client. `CacheEntries` is a current
 | `GCCollections` | Keys removed by inactive-cache timers |
 | `AgeExpirations` | Values cleared when cache operations discover they have reached `MaxAge`, once per installed value |
 
-## Counting boundaries
+## Measurement scope and counting rules
 
 `Get`, `GetState`, handle `Snapshot()`, disabled query construction, and invalid or already-canceled calls do not count as cache decisions. A fresh fallback containing an error is still a cache hit. Creating an enabled query over stale data counts as a miss even if the old value remains visible. Explicit `Refetch` and invalidation refreshes count as loads but do not add hits or misses.
 

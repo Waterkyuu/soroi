@@ -1,10 +1,12 @@
-# Protect a backend with one free connection
+# Executors and concurrency control
 
 [简体中文](execution.zh-CN.md)
 
-Product 42 is loading. Product 43 arrives before the connection is free. Reject the second request immediately and show that its loader never enters the database.
+The backend has one available connection. While product 42 occupies it, the executor rejects the load for product 43 before it reaches the database.
 
-## Reserve one slot and no queue
+## Concurrency limits and queue capacity
+
+Set `MaxConcurrent` to one and disable queuing with `MaxQueued: 0`.
 
 ```go
 budget, err := soroi.NewExecutor(soroi.ExecutionOptions{
@@ -23,7 +25,9 @@ defer client.Close()
 
 `NewExecutor` validates the limits before any requests start. Pass the same object to every client sharing the constrained backend. Two separately constructed executors each have their own allowance.
 
-## Hold the first read open
+## Execution slot allocation
+
+The loader for product 42 waits for a signal on `release`, holding the only execution slot.
 
 ```go
 started := make(chan struct{})
@@ -44,7 +48,9 @@ defer first.Close()
 
 `started` signals that the callback actually acquired capacity. `release` stands in for the database response. Channels let the example reproduce contention without guessing how long a query takes.
 
-## Try a different key
+## Queue saturation and request rejection
+
+Product 43 has a different key and requires its own execution slot.
 
 ```go
 _, err = soroi.Fetch(
@@ -59,7 +65,9 @@ fmt.Println("active:", budget.Stats().Active)
 
 A second reader of 42 would join the first load. The different key needs its own slot. With `MaxQueued: 0`, admission fails with `ErrQueueFull`. An HTTP handler can translate it to 503. The library does not retry that rejection.
 
-## Release the slot and read the counters
+## Execution slot release
+
+Closing `release` allows the first load to finish. Check the active, queued and rejected counts after it completes.
 
 ```go
 close(release)
@@ -146,7 +154,7 @@ func main() {
 
 </details>
 
-## Where to put the limit
+## Executor scope
 
 Use the budget at the boundary that actually contacts the constrained service. With ten keys in one bulk call, attach it to `BatchOptions.Executor`. If the client already uses that executor, set `QueryOptions{DisableExecutor: true}` on the batched queries so keys can collect before a slot is acquired.
 
@@ -160,7 +168,7 @@ Use the budget at the boundary that actually contacts the constrained service. W
 
 Never acquire the same budget again inside a callback holding it. Pass the supplied context through nested calls so soroi can detect `ErrExecutionReentry`. A queue is FIFO. Queue time consumes the timeout, and a canceled callback keeps its slot until it returns.
 
-## `Stats`: active and queued work
+## Execution and queue statistics
 
 `budget.Stats()` reports the entire shared budget rather than one Client's usage.
 
@@ -170,7 +178,7 @@ Never acquire the same budget again inside a callback holding it. Pass the suppl
 | `Queued` | Current waiters; briefly includes canceled work until cleanup finishes |
 | `Rejected` | Cumulative arrivals rejected with `ErrQueueFull` because capacity was full |
 
-A slot handed to a waiter already counts as `Active`. In the quick start, `Active` is 1 while the first load is running and 0 after it finishes.
+A slot handed to a waiter already counts as `Active`. In this example, `Active` is 1 while the first load is running and 0 after it finishes.
 
 Client `Stats().Loads` counts logical per-key loads, including waiting or rejected loads. `Retries` and diagnostic `Attempts` count Client loader callbacks actually entered; rejection before the first invocation has zero attempts. Per-key Fetcher calls do not equal bulk backend calls. Mutations are not included in Client query statistics.
 

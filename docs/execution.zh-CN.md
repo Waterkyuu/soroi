@@ -1,10 +1,12 @@
-# 后端只剩一个连接时怎么办
+# 执行器与并发控制
 
 [English](execution.en-US.md)
 
-商品 42 正在加载，连接尚未释放，商品 43 的请求就到了。让第二个请求立即返回，观察它为什么没有进入数据库。
+后端只剩一个可用连接。商品 42 占用连接期间，执行器会拒绝商品 43 的加载请求，避免额外的数据库调用。
 
-## 只留一个执行名额
+## 并发上限与队列容量
+
+将 `MaxConcurrent` 设为 1，并通过 `MaxQueued: 0` 禁用排队。
 
 ```go
 budget, err := soroi.NewExecutor(soroi.ExecutionOptions{
@@ -23,7 +25,9 @@ defer client.Close()
 
 `NewExecutor` 在请求开始前校验上限。访问同一个受限后端的客户端要传入同一个对象。分别创建两个执行器，就会有两份互相独立的额度。
 
-## 让第一笔读取保持进行中
+## 执行名额分配
+
+商品 42 的加载函数等待 `release` 信号。在此期间，唯一的执行名额处于占用状态。
 
 ```go
 started := make(chan struct{})
@@ -44,7 +48,9 @@ defer first.Close()
 
 `started` 表示回调确实拿到了执行名额。`release` 模拟数据库响应。用通道控制先后顺序，无需猜测一条查询要耗时多久。
 
-## 换一个键再请求
+## 队列饱和与请求拒绝
+
+商品 43 使用不同的键，需要单独申请执行名额。
 
 ```go
 _, err = soroi.Fetch(
@@ -59,7 +65,9 @@ fmt.Println("active:", budget.Stats().Active)
 
 若再查 42，会加入已有加载。不同的键需要独立名额。`MaxQueued: 0` 时无法排队，立即返回 `ErrQueueFull`。HTTP 处理函数可以把它映射为 503。库不会自动重试这次拒绝。
 
-## 释放名额，再看计数器
+## 执行名额释放
+
+关闭 `release` 通道后，第一笔加载可以完成。此时检查活动数、排队数和累计拒绝数。
 
 ```go
 close(release)
@@ -146,7 +154,7 @@ func main() {
 
 </details>
 
-## 限制应该放在哪一层
+## 执行器的作用范围
 
 限制应放在实际访问受限服务的位置。十个键合成一次请求时，给 `BatchOptions.Executor` 配置执行器。若客户端也使用了它，在批处理查询上设置 `QueryOptions{DisableExecutor: true}`，让键先收集，再由批次获取名额。
 
@@ -160,7 +168,7 @@ func main() {
 
 持有名额的回调内部不要再次申请同一执行器。嵌套调用继续传递收到的上下文，便于 soroi 检测 `ErrExecutionReentry`。队列先进先出，排队时间计入超时。回调收到取消信号后，要等它返回才释放名额。
 
-## `Stats`：查看执行与排队情况
+## 执行与排队统计
 
 `budget.Stats()` 返回整个共享预算的统计，而不是某一个 Client 的统计。
 
@@ -170,7 +178,7 @@ func main() {
 | `Queued` | 当前等待数量；取消清理完成前可能短暂包含已取消任务 |
 | `Rejected` | 因容量已满而返回 `ErrQueueFull` 的累计次数 |
 
-名额移交给等待者后即计入 `Active`。快速开始中，第一个加载未结束时 `Active` 为 1；结束后为 0。
+名额移交给等待者后即计入 `Active`。示例中，第一个加载未结束时 `Active` 为 1；结束后为 0。
 
 Client 的 `Stats().Loads` 统计逐键逻辑加载，包括排队或被拒绝的加载。`Retries` 和诊断事件的 `Attempts` 统计实际进入的 Client 加载函数；首次调用前就被拒绝时，尝试数为 0。逐键 Fetcher 次数不等于批量后端调用次数，Mutation 也不计入 Client 查询统计。
 
