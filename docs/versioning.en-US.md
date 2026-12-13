@@ -1,10 +1,95 @@
-# Versioning and upgrades
+# Upgrade a cache read without losing state
 
 [简体中文](versioning.zh-CN.md)
 
-This guide defines release compatibility, deprecation, and upgrade requirements.
-soroi follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html) and is
-currently in the `v0` development phase.
+Start with a sold-out product. A missing entry and a cached quantity of zero both produce the Go zero value. How did the old call site tell them apart?
+
+## Migrating cache reads
+
+If the caller only needs the quantity, check the second result of `Get[int]`. A cached zero returns `0, true`. A missing entry returns `0, false`.
+
+```go
+client := soroi.NewClient(soroi.Options{StaleTime: time.Minute})
+defer client.Close()
+if err := soroi.Set(client, "stock:retro", 0); err != nil {
+	panic(err)
+}
+n, ok := soroi.Get[int](client, "stock:retro")
+fmt.Println(n, ok)
+```
+
+If the old code inspected snapshot fields on the result of `Get`, switch to `GetState`. A view can keep showing the quantity while `Fetching` is true and surface a refresh error separately.
+
+```go
+state := soroi.GetState[int](client, "stock:retro")
+fmt.Println(state.HasData, state.Fetching, state.Err)
+```
+
+```text
+0 true
+true false <nil>
+```
+
+<details>
+<summary>Complete example · main.go</summary>
+
+```go
+package main
+
+import (
+	"fmt"
+	"time"
+
+	"github.com/Waterkyuu/soroi"
+)
+
+// main compares the value and snapshot APIs for a sold-out item.
+func main() {
+	client := soroi.NewClient(soroi.Options{StaleTime: time.Minute})
+	defer client.Close()
+	if err := soroi.Set(client, "stock:retro", 0); err != nil {
+		panic(err)
+	}
+	n, ok := soroi.Get[int](client, "stock:retro")
+	fmt.Println(n, ok)
+
+	state := soroi.GetState[int](client, "stock:retro")
+	fmt.Println(state.HasData, state.Fetching, state.Err)
+}
+```
+
+</details>
+
+The untyped methods are `client.Get(key)` and `client.GetState(key)`. Both read the [local cache](cache.en-US.md). Neither starts a load.
+
+## Migrating from cacheq to soroi
+
+`v0.3.0` is the last release under the old name. The rename in `v0.3.1` changed module paths, package names and the default Redis namespace. This was an explicit exception to the patch compatibility policy.
+
+| Before | After |
+| --- | --- |
+| `github.com/Waterkyuu/cacheq` | `github.com/Waterkyuu/soroi` |
+| `github.com/Waterkyuu/cacheq/store/redis` | `github.com/Waterkyuu/soroi/store/redis` |
+| `cacheq.` | `soroi.` |
+
+Migrate the core and adapter together. An import alias can retain the spelling `cacheq`, but types and error values from the two module paths remain distinct. GitHub redirects cannot change the module declaration.
+
+### Keep rolling deployments on the same Redis keys
+
+The new default prefix is `soroi`. For a rolling upgrade from the old default, configure new instances with the previous prefix until all instances share a compatible format and namespace.
+
+```go
+store, err := redistore.New(remote, redistore.Options{Prefix: "cacheq"})
+if err != nil {
+	return err
+}
+```
+
+Keep any custom prefix unchanged. A prefix change separates results, tags and notifications. Cold keys can raise source traffic. Old records and invalidation metadata remain in the previous namespace. Verify [cross-instance invalidation](shared-invalidation.en-US.md) before retiring it.
+
+## Choose a target release
+
+Check the release notes and guides at the target tag, especially across `v0` minor versions. Verify the application's cache misses, zero values, cancellation and refresh behavior. The website and `main` may describe changes outside the pinned release.
 
 ## Version numbers
 
@@ -47,75 +132,6 @@ The core library currently requires Go 1.22; CI tests Go 1.22 and the latest
 stable Go on Linux, macOS, and Windows. Raising the minimum Go version requires
 a `v0` minor or, from `v1`, a major release and release notes. Example modules
 may require newer Go versions independently.
-
-## Upgrade procedure
-
-Read the target release notes before upgrading, especially across `v0` minor
-versions. Pin a published target version, for example v0.3.1:
-
-```sh
-go get github.com/Waterkyuu/soroi@v0.3.1
-```
-
-After upgrading, run your application's tests. Read source comments and guides
-at the installed version's Git tag; `main` and the website may contain unreleased
-changes.
-
-## Migrating cache reads
-
-Use `soroi.GetState[V](client, key)` or `client.GetState(key)` wherever older
-code reads fields from a `Get` result. These APIs return the same snapshots.
-For a value-only read, use `value, ok := soroi.Get[V](client, key)` or
-`value, ok := client.Get(key)`, and check `ok` before using the value.
-
-## Migrating from cacheq to soroi
-
-Version `v0.3.1` renames the project to `soroi`. This release intentionally changes
-module paths, the Go package name, and the Redis default namespace despite its
-patch version. It is an explicit exception to the patch compatibility policy.
-
-Existing releases and tags retain their original contents. Applications staying
-on the old module can pin the last release under that name:
-
-```sh
-go get github.com/Waterkyuu/cacheq@v0.3.0
-```
-
-To migrate, replace `github.com/Waterkyuu/cacheq` with
-`github.com/Waterkyuu/soroi` in imports, including the `/store/redis` adapter
-path. Replace `cacheq.` qualifiers with `soroi.`, then install the new release:
-
-```sh
-go get github.com/Waterkyuu/soroi@v0.3.1
-# Only for applications using the Redis adapter:
-go get github.com/Waterkyuu/soroi/store/redis@v0.3.1
-go mod tidy
-go test ./...
-```
-
-Migrate the core and adapter together. Types and error values from the old and
-new module paths are distinct; do not mix them in one integration. An import
-alias can retain a local `cacheq` qualifier, but it does not preserve module or
-type identity. Do not depend on the old module path's `@latest` to follow future
-releases; GitHub redirects do not rewrite Go module declarations.
-
-The Redis adapter now defaults to `Prefix: "soroi"`. Existing `cacheq` records
-are not renamed, deleted, or read by the new default. To keep using the old
-namespace during a rolling migration, configure every new instance explicitly:
-
-```go
-store, err := redistore.New(remote, redistore.Options{Prefix: "cacheq"})
-```
-
-Retain any other application-defined prefix. All instances sharing results,
-tags, and invalidation notifications must use the same prefix and compatible
-cache formats. Switching to `soroi` starts a separate namespace and can increase
-source loads until it warms; old invalidation metadata requires separate cleanup.
-
-GitHub redirects old repository and release links after the repository rename.
-Do not recreate a repository at `Waterkyuu/cacheq`, which would replace that
-redirect. GitHub Pages project URLs do not receive this redirect; use
-<https://waterkyuu.github.io/soroi/> for the documentation site.
 
 ## Published releases
 

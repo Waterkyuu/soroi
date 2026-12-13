@@ -1,9 +1,95 @@
-# 版本与升级规则
+# 升级缓存读取，保留原有状态判断
 
 [English](versioning.en-US.md)
 
-本文规定版本兼容性、弃用流程和升级要求。
-soroi 遵循[语义化版本](https://semver.org/spec/v2.0.0.html)，目前处于 `v0` 开发阶段。
+先看一件刚刚售罄的商品。缓存缺失和库存为零都会得到 Go 的零值。原来的调用方靠什么区分这两种情况？
+
+## 迁移缓存读取
+
+如果只展示数量，检查 `Get[int]` 的第二个返回值即可。库存为零时得到 `0, true`，没有缓存时得到 `0, false`。
+
+```go
+client := soroi.NewClient(soroi.Options{StaleTime: time.Minute})
+defer client.Close()
+if err := soroi.Set(client, "stock:retro", 0); err != nil {
+	panic(err)
+}
+n, ok := soroi.Get[int](client, "stock:retro")
+fmt.Println(n, ok)
+```
+
+如果旧代码从 `Get` 的结果中读取快照字段，改用 `GetState`。这样页面在 `Fetching` 为真时仍能展示原来的库存，还能单独提示刷新错误。
+
+```go
+state := soroi.GetState[int](client, "stock:retro")
+fmt.Println(state.HasData, state.Fetching, state.Err)
+```
+
+```text
+0 true
+true false <nil>
+```
+
+<details>
+<summary>完整示例 · main.go</summary>
+
+```go
+package main
+
+import (
+	"fmt"
+	"time"
+
+	"github.com/Waterkyuu/soroi"
+)
+
+// main compares the value and snapshot APIs for a sold-out item.
+func main() {
+	client := soroi.NewClient(soroi.Options{StaleTime: time.Minute})
+	defer client.Close()
+	if err := soroi.Set(client, "stock:retro", 0); err != nil {
+		panic(err)
+	}
+	n, ok := soroi.Get[int](client, "stock:retro")
+	fmt.Println(n, ok)
+
+	state := soroi.GetState[int](client, "stock:retro")
+	fmt.Println(state.HasData, state.Fetching, state.Err)
+}
+```
+
+</details>
+
+不指定结果类型时可用 `client.Get(key)` 和 `client.GetState(key)`。两者都只读取[本地缓存](cache.zh-CN.md)，不会发起加载。
+
+## 从 cacheq 迁移到 soroi
+
+`v0.3.0` 是旧名称下的最后一个版本。`v0.3.1` 更名时修改了模块路径、包名和 Redis 默认命名空间。这是补丁版本兼容规则的一次明确例外。
+
+| 迁移前 | 迁移后 |
+| --- | --- |
+| `github.com/Waterkyuu/cacheq` | `github.com/Waterkyuu/soroi` |
+| `github.com/Waterkyuu/cacheq/store/redis` | `github.com/Waterkyuu/soroi/store/redis` |
+| `cacheq.` | `soroi.` |
+
+核心库和适配器要一起迁移。导入别名可以保留 `cacheq` 的写法，但新旧模块的类型与错误值身份依然不同。GitHub 重定向不会改变模块声明。
+
+### 滚动升级时让新旧实例访问同一批 Redis 键
+
+新默认前缀是 `soroi`。从旧默认值滚动升级时，先让新实例沿用旧前缀，确保所有实例使用相同的命名空间和兼容的数据格式。
+
+```go
+store, err := redistore.New(remote, redistore.Options{Prefix: "cacheq"})
+if err != nil {
+	return err
+}
+```
+
+已经自定义前缀的应用继续使用原值。切换前缀会隔离结果、标签和通知，冷缓存可能增加回源压力。旧记录与失效元数据仍留在原命名空间。清理前先验证[跨实例失效](shared-invalidation.zh-CN.md)。
+
+## 选择升级版本
+
+跨 `v0` 次版本时，先查看目标标签对应的发布说明和文档。验证应用对缓存缺失、零值、取消和刷新行为的处理。在线文档与 `main` 可能包含目标版本尚未发布的变化。
 
 ## 版本号
 
@@ -40,66 +126,6 @@ soroi 遵循[语义化版本](https://semver.org/spec/v2.0.0.html)，目前处�
 核心库目前要求 Go 1.22；CI 在 Linux、macOS 和 Windows 上测试 Go 1.22 和最新
 稳定版 Go。提高最低 Go 版本必须发布 `v0` 次版本，或从 `v1` 起发布新主版本，
 并在发布说明中记录。示例模块可以独立要求更高的 Go 版本。
-
-## 升级流程
-
-升级前阅读目标版本的发布说明，尤其是跨 `v0` 次版本升级。固定目标的已发布版本，例如 v0.3.1：
-
-```sh
-go get github.com/Waterkyuu/soroi@v0.3.1
-```
-
-升级后运行应用自身的测试。参考已安装版本对应 Git tag 下的源码注释和功能文档；`main` 和在线文档站可能包含
-尚未发布的改动。
-
-## 迁移缓存读取
-
-原来从 `Get` 返回值读取快照字段的代码，请改用 `soroi.GetState[V](client, key)`
-或 `client.GetState(key)`。这两个入口返回原来的快照。只需要读取值时，使用
-`value, ok := soroi.Get[V](client, key)` 或 `value, ok := client.Get(key)`，
-并在使用值前检查 `ok`。
-
-## 从 cacheq 迁移到 soroi
-
-`v0.3.1` 将项目改名为 `soroi`。虽然版本号是 patch，本次发布仍会修改模块路径、
-Go 包名和 Redis 默认命名空间，是 patch 兼容性规则的一次明确例外。
-
-已有 Release 和 tag 保持原始内容。继续使用旧模块的应用可以固定旧名称下的最后版本：
-
-```sh
-go get github.com/Waterkyuu/cacheq@v0.3.0
-```
-
-迁移时，将导入路径中的 `github.com/Waterkyuu/cacheq` 替换为
-`github.com/Waterkyuu/soroi`，包括 `/store/redis` 适配器路径；将 `cacheq.`
-限定符替换为 `soroi.`，然后安装新版本：
-
-```sh
-go get github.com/Waterkyuu/soroi@v0.3.1
-# Only for applications using the Redis adapter:
-go get github.com/Waterkyuu/soroi/store/redis@v0.3.1
-go mod tidy
-go test ./...
-```
-
-核心库和适配器必须一起迁移。新旧模块路径中的类型和错误值身份不同，不能在同一套
-集成中混用。导入别名可以保留本地的 `cacheq` 限定符，但不能保持模块或类型身份。
-不要依赖旧模块路径的 `@latest` 跟随后续发布；GitHub 重定向不会改写 Go 模块声明。
-
-Redis 适配器现在默认使用 `Prefix: "soroi"`。已有的 `cacheq` 记录不会被改名、
-删除，也不会被新默认值读取。滚动迁移期间需要继续使用旧命名空间时，为所有新实例显式配置：
-
-```go
-store, err := redistore.New(remote, redistore.Options{Prefix: "cacheq"})
-```
-
-已自定义前缀的应用应继续使用原值。共享结果、标签和失效通知的所有实例必须使用
-相同前缀和兼容的缓存格式。切换到 `soroi` 会启用独立命名空间，预热前可能增加
-回源请求；旧的失效元数据需要单独清理。
-
-仓库改名后，GitHub 会重定向旧仓库及 Release 链接。不要重新创建
-`Waterkyuu/cacheq` 仓库，否则会覆盖重定向。GitHub Pages 项目地址不提供该重定向；
-文档站使用 <https://waterkyuu.github.io/soroi/>。
 
 ## 已发布版本
 
