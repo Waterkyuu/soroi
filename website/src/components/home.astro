@@ -45,9 +45,9 @@ const features = [
 		api: "StaleTime",
 		title: chinese ? "保留数据，后台刷新。" : "Fresh data. Less waiting.",
 		body: chinese
-			? "明确数据的新鲜期。查询过期后，已启用的订阅可以在后台刷新，已有数据仍可读取。"
-			: "Define how long data stays fresh. Enabled subscriptions can refresh stale queries in the background while cached data remains available.",
-		href: "query-options/",
+			? "设置结果可复用多久。创建订阅时若数据已过期，页面可以先显示已有值，等待后台刷新。"
+			: "Set how long results stay fresh. When a view subscribes to stale data, it can display the cached value during the background refresh.",
+		href: chinese ? "cache/#新鲜期闲置回收与最大数据年龄" : "cache/#freshness-idle-eviction-and-maximum-age",
 		icon: "M20 7v5h-5M4 17v-5h5M6 7a7 7 0 0 1 11-2l3 3M4 16l3 3a7 7 0 0 0 11-2",
 	},
 	{
@@ -141,7 +141,9 @@ const features = [
 				<span class="home-eyebrow">{chinese ? "文档与指南" : "Documentation & guides"}</span>
 				<h2 id="guides-title">{chinese ? "下一步，由你定义。" : "Build what comes next."}</h2>
 			</div>
-			<a class="home-secondary" href={docs}>{chinese ? "浏览文档" : "Browse documentation"}</a>
+			<a class="home-secondary" href={docs + (chinese ? "#按任务选择-api" : "#choosing-an-api-by-task")}>
+				{chinese ? "按任务选择 API" : "Choose an API"}
+			</a>
 		</div>
 		<div class="home-guide-grid">
 			{guides.map((chapter) => (

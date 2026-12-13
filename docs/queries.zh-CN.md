@@ -167,13 +167,64 @@ for value := range label.Updates() {
 
 ## 同键请求合并
 
-购物车正在加载库存时，商品页对同一个键调用 `Fetch`，两个页面会共享在途请求，只有先发起的加载函数会执行。稍晚到达的请求则可能直接命中新鲜结果。
+[快速入门](getting-started.zh-CN.md#缓存复用条件)中的购物车在商品页加载完成后才读取库存。下面的独立程序让两个页面在同一次加载期间订阅 `stock:retro`。用通道暂缓返回库存，直到两份订阅都已建立，因此无需依靠网络延迟来复现请求合并。
+
+```go
+package main
+
+import (
+	"context"
+	"fmt"
+
+	"github.com/Waterkyuu/soroi"
+)
+
+// main keeps one stock request active until the second view joins it.
+func main() {
+	client := soroi.NewClient(soroi.Options{})
+	defer client.Close()
+
+	release := make(chan struct{})
+	stock := func(ctx context.Context) (int, error) {
+		select {
+		case <-release:
+			return 10, nil
+		case <-ctx.Done():
+			return 0, ctx.Err()
+		}
+	}
+	product := soroi.Query(client, "stock:retro", stock)
+	defer product.Close()
+	cart := soroi.Query(client, "stock:retro", stock)
+	defer cart.Close()
+	close(release)
+
+	for state := range cart.Updates() {
+		if state.Err != nil {
+			panic(state.Err)
+		}
+		if state.HasData {
+			fmt.Println("cart", state.Data)
+			break
+		}
+	}
+	stats := client.Stats()
+	fmt.Printf("loads=%d hits=%d merged=%d\n", stats.Loads, stats.CacheHits, stats.MergedRequests)
+}
+```
+
+```text
+cart 10
+loads=1 hits=0 merged=1
+```
+
+购物车加入商品页发起的加载，因此 `MergedRequests` 增加一次。两次订阅时都没有新鲜缓存，`CacheHits` 保持为零。默认的 `StaleTime` 为零，结果返回后再调用 `Fetch` 会重新加载。
 
 若结账时旧请求还在运行，默认的 `Invalidate` 会让该请求的结果变旧。在它结束前调用 `Fetch` 或 `Refetch` 仍可能拿到结账前的库存。若页面必须等到写入后发起的刷新完成，保持订阅启用，调用 [`InvalidateAndWait`](invalidation.zh-CN.md#逐键刷新结果) 并检查每个键的 `Refreshed`。
 
 ## 订阅释放与请求取消
 
-关闭页面会释放这份订阅，其他页面仍能继续工作。加入已有请求的调用方可以取消自己的等待。主动发起 `Fetch` 或 `Refetch` 的调用方提供加载上下文，自动加载由客户端持有。把收到的上下文传给数据库或 HTTP 客户端。`client.Cancel(key)` 作用于整个共享加载。
+页面退出时调用 `cart.Close()` 释放订阅。若页面持续读取 `Updates()`，应由退出事件关闭句柄，避免循环一直等待、无法执行循环后的清理。其他页面仍能继续工作。加入已有请求的调用方可以取消自己的等待。主动发起 `Fetch` 或 `Refetch` 的调用方提供加载上下文，自动加载由客户端持有。把收到的上下文传给数据库或 HTTP 客户端。`client.Cancel(key)` 作用于整个共享加载。
 
 关闭购物车的句柄后，再调用 `cart.Refetch(ctx)` 会返回 `ErrQueryClosed`。重新打开页面时应创建新句柄。
 

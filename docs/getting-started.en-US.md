@@ -14,20 +14,17 @@ package main
 import (
 	"context"
 	"fmt"
-	"sync/atomic"
 	"time"
 
 	"github.com/Waterkyuu/soroi"
 )
 
-// main counts source reads across two views sharing one stock key.
+// main shows how a cart reuses the product page’s fresh stock count.
 func main() {
 	client := soroi.NewClient(soroi.Options{StaleTime: time.Minute})
 	defer client.Close()
 
-	var reads atomic.Int32
 	stock := func(context.Context) (int, error) {
-		reads.Add(1)
 		return 10, nil
 	}
 
@@ -38,17 +35,18 @@ func main() {
 		}
 		fmt.Println(page, n)
 	}
-	fmt.Println("source reads", reads.Load())
+	stats := client.Stats()
+	fmt.Printf("loads=%d hits=%d merged=%d\n", stats.Loads, stats.CacheHits, stats.MergedRequests)
 }
 ```
 
 ```text
 product 10
 cart 10
-source reads 1
+loads=1 hits=1 merged=0
 ```
 
-Both calls return 10. The line `source reads 1` shows that only the product page reached the source. The cart reads after the first call returns, so this demonstrates a cache hit.
+The product page starts one load (`loads=1`). The cart finds fresh data (`hits=1`). The two reads run in sequence, so neither joins an active request (`merged=0`).
 
 ## Client initialization and reuse
 
@@ -66,15 +64,15 @@ Both views identify the same inventory with `stock:retro` on one client. Each ke
 
 ## Cache reuse conditions
 
-Make one change at a time and compare the last line of output.
+Start from the original example for each change. Compare the [client statistics](observability.en-US.md#cache-hit-and-load-statistics) on the last line.
 
 | Change | Output | Reason |
 | --- | --- | --- |
-| Replace `time.Minute` with `0 * time.Minute` | `source reads 2` | With the default freshness window, the first result is immediately stale. |
-| Replace the key with `"stock:retro:" + page` | `source reads 2` | The views now load the same inventory under different keys. |
-| Return `0, nil` | `source reads 1` | Both views can use the cached zero count. |
+| Replace `time.Minute` with `0 * time.Minute` | `loads=2 hits=0 merged=0` | With the default freshness window, the first result is immediately stale. |
+| Replace the key with `"stock:retro:" + page` | `loads=2 hits=0 merged=0` | The views now load the same inventory under different keys. |
+| Return `0, nil` | `loads=1 hits=1 merged=0` | Both views can use the cached zero count. |
 
-Even with zero freshness, a second request that arrives before the first finishes can [share the active load](queries.en-US.md#request-deduplication-by-key).
+A second request that arrives before the first finishes can [share the active load](queries.en-US.md#request-deduplication-by-key) even with zero freshness. The counters then read `loads=1 hits=0 merged=1`.
 
 <a id="subscriptions-and-batching"></a>
 
@@ -82,15 +80,15 @@ Even with zero freshness, a second request that arrives before the first finishe
 
 | Task | API |
 | --- | --- |
-| Wait for a single query result | [`Fetch`](#complete-example) |
+| Read once, reusing fresh data when available | [`Fetch`](#complete-example) |
 | Inspect a local value or check freshness | [`Get` and `GetState`](cache.en-US.md#local-cache-reads-and-writes) |
 | Warm the cache before the view opens | [`Prefetch`](query-options.en-US.md#conditional-loading-and-prefetching) |
-| Keep the cart updated as stock changes | [`Query` and `Updates`](queries.en-US.md) |
+| Keep the cart updated as stock changes | [`Query` and `Updates`](queries.en-US.md#initial-cache-state-and-subscriptions) |
 | Store a known stock count locally | [`Set`](cache.en-US.md#local-cache-reads-and-writes) |
-| Compute a new value from cached data | [`Update`](updates.en-US.md) |
-| Submit a write and handle cache synchronization failures | [`Mutation`](mutations.en-US.md) |
-| Mark data stale or wait for active subscriptions to refresh | [`Invalidate` and `InvalidateAndWait`](invalidation.en-US.md) |
-| Batch reads for different products | [`Batcher` and `LoadMany`](batching.en-US.md) |
-| Append the next page by cursor | [`InfiniteQuery`](infinite-queries.en-US.md) |
+| Compute a new value from cached data | [`Update`](updates.en-US.md#immutable-updates) |
+| Submit a write and handle cache synchronization failures | [`Mutation`](mutations.en-US.md#mutation-and-synchronization-errors) |
+| Mark data stale or wait for active subscriptions to refresh | [`Invalidate` and `InvalidateAndWait`](invalidation.en-US.md#invalidation-during-a-load-and-follow-up-refreshes) |
+| Load known product IDs in input order | [`Batcher` and `LoadMany`](batching.en-US.md#bulk-requests-and-result-ordering) |
+| Append the next page by cursor | [`InfiniteQuery`](infinite-queries.en-US.md#page-appends-and-accumulated-results) |
 
 This example also works with `v0.3.2`. For examples using `GetState` or two return values from `Get`, check the [cache read API changes](versioning.en-US.md#cache-read-api-migration).

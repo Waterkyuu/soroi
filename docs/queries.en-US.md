@@ -167,13 +167,64 @@ For periodic refreshes, set a positive `QueryOptions.RefetchInterval`. Polling r
 
 ## Request deduplication by key
 
-If the product page calls `Fetch` while the cart is loading the same key, both share the active load. Only the first loader runs. A later read can hit fresh data instead.
+In [Getting started](getting-started.en-US.md#cache-reuse-conditions), the cart reads after the product page finishes loading. This standalone program subscribes both views to `stock:retro` during a single load. A channel holds back the result until both subscriptions exist, so the example works independently of network timing.
+
+```go
+package main
+
+import (
+	"context"
+	"fmt"
+
+	"github.com/Waterkyuu/soroi"
+)
+
+// main keeps one stock request active until the second view joins it.
+func main() {
+	client := soroi.NewClient(soroi.Options{})
+	defer client.Close()
+
+	release := make(chan struct{})
+	stock := func(ctx context.Context) (int, error) {
+		select {
+		case <-release:
+			return 10, nil
+		case <-ctx.Done():
+			return 0, ctx.Err()
+		}
+	}
+	product := soroi.Query(client, "stock:retro", stock)
+	defer product.Close()
+	cart := soroi.Query(client, "stock:retro", stock)
+	defer cart.Close()
+	close(release)
+
+	for state := range cart.Updates() {
+		if state.Err != nil {
+			panic(state.Err)
+		}
+		if state.HasData {
+			fmt.Println("cart", state.Data)
+			break
+		}
+	}
+	stats := client.Stats()
+	fmt.Printf("loads=%d hits=%d merged=%d\n", stats.Loads, stats.CacheHits, stats.MergedRequests)
+}
+```
+
+```text
+cart 10
+loads=1 hits=0 merged=1
+```
+
+The cart joins the product page’s load, incrementing `MergedRequests`. Neither subscription finds fresh data, so `CacheHits` stays at zero. With the default zero `StaleTime`, a subsequent `Fetch` after completion starts a new load.
 
 If checkout invalidates the key during a load, the default `Invalidate` marks that load’s result stale. A `Fetch` or `Refetch` that joins it can still return the pre-checkout count. To wait for a refresh started after the write, keep the subscription enabled, call [`InvalidateAndWait`](invalidation.en-US.md#per-key-refresh-results), and check `Refreshed` for each key.
 
 ## Subscription cleanup and request cancellation
 
-Closing a view releases its subscription. Other views can still finish their work. A caller joining an in-flight request can cancel its own wait. The initiating `Fetch` or `Refetch` supplies the load context, while the client owns automatic loads. Pass the received context to the database or HTTP client. `client.Cancel(key)` targets the shared load.
+Call `cart.Close()` when the view exits. For a continuous `Updates()` loop, close the handle from the exit handler so the loop can finish. Other views can still finish their work. A caller joining an in-flight request can cancel its own wait. The initiating `Fetch` or `Refetch` supplies the load context, while the client owns automatic loads. Pass the received context to the database or HTTP client. `client.Cancel(key)` targets the shared load.
 
 After closing the cart, `cart.Refetch(ctx)` returns `ErrQueryClosed`. Open a new handle when the view returns.
 
