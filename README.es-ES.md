@@ -190,7 +190,7 @@ La venta de monopatines agrupa 100 consultas de existencias en una lectura y pro
 
 Si te dedicas al desarrollo frontend y te gusta Next.js, puedes usar soroi en Next.js 16.5. Aquí tienes un ejemplo.
 
-<sub>La página utiliza Next.js 16.5.1 y TypeScript, y la ruta está escrita en Go.</sub>
+<sub>La página utiliza Next.js 16.5.1 y TypeScript, y la ruta está escrita en Go. · <a href="https://nextjs.org/blog/native-languages-in-nextjs">Native Languages in Next.js</a></sub>
 
 Fractal lab conecta una página en TypeScript con una ruta experimental en Go. Ante diez solicitudes simultáneas del mismo conjunto de Julia, Go **genera el PNG una sola vez**. Otras diez solicitudes durante el minuto siguiente se sirven desde la caché.
 

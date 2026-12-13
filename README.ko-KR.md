@@ -190,7 +190,7 @@ Swarm의 불빛 10,000개는 각자 구독을 갖지만 처음에 데이터를 *
 
 프런트엔드 개발자이고 Next.js를 좋아한다면 Next.js 16.5에서 soroi를 사용할 수 있습니다. 아래 예제를 살펴보세요.
 
-<sub>Next.js 16.5.1과 TypeScript로 화면을 만들고 Go로 라우트를 구현했습니다.</sub>
+<sub>Next.js 16.5.1과 TypeScript로 화면을 만들고 Go로 라우트를 구현했습니다. · <a href="https://nextjs.org/blog/native-languages-in-nextjs">Native Languages in Next.js</a></sub>
 
 Fractal lab에서 같은 줄리아 집합을 동시에 10번 요청해도 실험적 Go 라우트가 **PNG를 한 번만 생성**합니다. 1분 안에 다시 10번 요청하면 모두 캐시에 적중합니다.
 

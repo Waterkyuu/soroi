@@ -190,7 +190,7 @@ Bubble Tea で作った Swarm では、10,000 個の光点がそれぞれ独立�
 
 フロントエンド開発者で Next.js が好きな方は、Next.js 16.5 でも soroi を使えます。こちらがその例です。
 
-<sub>Next.js 16.5.1 と TypeScript でページを、Go でルートを実装しています。</sub>
+<sub>Next.js 16.5.1 と TypeScript でページを、Go でルートを実装しています。 · <a href="https://nextjs.org/blog/native-languages-in-nextjs">Native Languages in Next.js</a></sub>
 
 Fractal lab では、TypeScript のページから実験的な Go ルートを呼び出します。同じジュリア集合に 10 件のリクエストが同時に届いても、Go が **PNG を生成するのは 1 回**です。1 分以内にもう 10 件送ると、すべてキャッシュにヒットします。
 

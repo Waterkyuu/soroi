@@ -27,7 +27,7 @@ go get github.com/Waterkyuu/soroi
 
 ## 为什么用 soroi？
 
-如果你喜欢 TanStack Query 的查询状态管理、singleflight 的请求合并、Otter 的内存缓存、dataloadgen 的批量加载、retry-go 的重试退避，或 semaphore 的并发控制，你也会喜欢 soroi。
+如果你喜欢 TanStack Query 的查询状态管理、singleflight 的请求合并、Otter 的内存缓存、dataloadgen 的批量加载、retry-go 的重试退避，或 semaphore 的并发控制，你也会喜欢 soroi❤️。
 
 它是一个快速、强大且轻量的一体化 Go 查询库，提供丰富的工具，帮你管理应用中的数据查询、失败重试、请求合并、轮询和自动刷新。
 
@@ -190,7 +190,7 @@ Swarm 把 10,000 个独立订阅画成 10,000 个光点。启动时只加载**�
 
 如果你是前端开发者，也喜欢 Next.js，那么你可以在 Next.js 16.5 中使用 soroi。下面就是一个例子。
 
-<sub>本示例使用 Next.js 16.5.1 和 TypeScript 构建页面，使用 Go 编写路由。</sub>
+<sub>本示例使用 Next.js 16.5.1 和 TypeScript 构建页面，使用 Go 编写路由。 · <a href="https://nextjs.org/blog/native-languages-in-nextjs">Native Languages in Next.js</a></sub>
 
 在 Fractal lab 中，同时向实验性的 Go 路由请求同一幅 Julia 集图像 10 次，后端只需**计算并生成一张 PNG**。一分钟内再发 10 个请求，全部命中缓存。
 
