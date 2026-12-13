@@ -1,10 +1,10 @@
-# Upgrade a cache read without losing state
+# Versioning and migration
 
 [简体中文](versioning.zh-CN.md)
 
-Start with a sold-out product. A missing entry and a cached quantity of zero both produce the Go zero value. How did the old call site tell them apart?
+A cache API migration must preserve the distinction between a miss and a valid zero value. For inventory, zero means sold out, while a miss means the quantity is unknown.
 
-## Migrating cache reads
+## Cache read API migration
 
 If the caller only needs the quantity, check the second result of `Get[int]`. A cached zero returns `0, true`. A missing entry returns `0, false`.
 
@@ -74,7 +74,7 @@ The untyped methods are `client.Get(key)` and `client.GetState(key)`. Both read 
 
 Migrate the core and adapter together. An import alias can retain the spelling `cacheq`, but types and error values from the two module paths remain distinct. GitHub redirects cannot change the module declaration.
 
-### Keep rolling deployments on the same Redis keys
+### Rolling upgrades and Redis namespaces
 
 The new default prefix is `soroi`. For a rolling upgrade from the old default, configure new instances with the previous prefix until all instances share a compatible format and namespace.
 
@@ -87,7 +87,7 @@ if err != nil {
 
 Keep any custom prefix unchanged. A prefix change separates results, tags and notifications. Cold keys can raise source traffic. Old records and invalidation metadata remain in the previous namespace. Verify [cross-instance invalidation](shared-invalidation.en-US.md) before retiring it.
 
-## Choose a target release
+## Target version selection
 
 Check the release notes and guides at the target tag, especially across `v0` minor versions. Verify the application's cache misses, zero values, cancellation and refresh behavior. The website and `main` may describe changes outside the pinned release.
 
