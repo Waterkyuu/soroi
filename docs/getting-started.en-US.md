@@ -1,22 +1,53 @@
-# Getting started with soroi
+# Read twice, load once
 
 [简体中文](getting-started.zh-CN.md)
 
-soroi is a typed query client for Go. It provides in-process caching, same-key request sharing, and subscriptions to query state. It supports server handlers, background jobs, and interactive applications.
+A shopper opens a product page and then the cart. Both need the stock of the Retro skateboard. Put a counter next to the data source. What should it read after two requests?
 
-## Installation
+## Give the two pages one client
 
-Requires Go 1.22 or later. The soroi core library has no external dependencies.
-
-```sh
-go get github.com/Waterkyuu/soroi
+```go
+client := soroi.NewClient(soroi.Options{StaleTime: time.Minute})
+defer client.Close()
 ```
 
-Create a client at the application boundary, inject it into consumers, and close it when the application stops. The cache is in process memory; it does not synchronize across services.
+The core package is `github.com/Waterkyuu/soroi` for Go 1.22+. These snippets form one `main` function. Create the client when the application starts and pass it to both pages. Its owner closes it at shutdown. Creating one per request would give each page an empty cache.
 
-## Quick start
+## Put the counter inside the loader
 
-Save this complete program as `main.go` in a module importing soroi, then run `go run .`. The local loader requires no network service.
+```go
+var reads atomic.Int32
+stock := func(context.Context) (int, error) {
+	reads.Add(1)
+	return 10, nil
+}
+```
+
+Defining `stock` does no work. Its return type tells soroi that this query produces an `int`. In an application the body would read inventory using the supplied context.
+
+## Ask for the same key twice
+
+```go
+for _, page := range []string{"product", "cart"} {
+	n, err := soroi.Fetch(context.Background(), client, "stock:retro", stock)
+	if err != nil {
+		panic(err)
+	}
+	fmt.Println(page, n)
+}
+fmt.Println("source reads", reads.Load())
+```
+
+```text
+product 10
+cart 10
+source reads 1
+```
+
+The first `Fetch` waits for the loader. The cart arrives within the minute specified by `StaleTime`, so the second call returns the stored 10. That minute starts when the value is stored. Reading it leaves the deadline unchanged.
+
+<details>
+<summary>Complete example · main.go</summary>
 
 ```go
 package main
@@ -30,63 +61,38 @@ import (
 	"github.com/Waterkyuu/soroi"
 )
 
-// User contains the profile fields required by this application.
-type User struct {
-	// Name contains the user's display name.
-	Name string
-}
-
-// main shares one cached result between a subscription and an imperative read.
+// main counts source reads across two views sharing one stock key.
 func main() {
 	client := soroi.NewClient(soroi.Options{StaleTime: time.Minute})
 	defer client.Close()
 
-	var calls atomic.Int32
-	loadUser := func(context.Context) (User, error) {
-		calls.Add(1)
-		return User{Name: "Alice"}, nil
+	var reads atomic.Int32
+	stock := func(context.Context) (int, error) {
+		reads.Add(1)
+		return 10, nil
 	}
-	profile := soroi.Query(client, "user:42", loadUser)
-	defer profile.Close()
 
-	user, err := soroi.Fetch(
-		context.Background(),
-		client,
-		"user:42",
-		loadUser,
-	)
-	if err != nil {
-		panic(err)
+	for _, page := range []string{"product", "cart"} {
+		n, err := soroi.Fetch(context.Background(), client, "stock:retro", stock)
+		if err != nil {
+			panic(err)
+		}
+		fmt.Println(page, n)
 	}
-	fmt.Println(user.Name)
-	fmt.Printf("loader calls: %d\n", calls.Load())
+	fmt.Println("source reads", reads.Load())
 }
 ```
 
-Expected output:
+</details>
 
-```text
-Alice
-loader calls: 1
-```
+## Change one thing at a time
 
-`Query` returns a handle immediately and loads in the background. `Fetch` waits for fresh data: it joins an active same-key load or reuses its completed fresh result. The one-minute freshness window makes both calls use one loader invocation.
-
-## Query lifecycle
-
-| Cache state | When you use `Query` |
+| Change | What to expect |
 | --- | --- |
-| No data yet | Load in the background and notify consumers |
-| Fresh data | Reuse cached data immediately |
-| Stale data | Keep previous data while refreshing |
-| Refresh failed | Retain available data and report the error |
+| Set `StaleTime` to zero | The two sequential calls load twice. Calls that overlap can still share work. |
+| Give the cart the key `stock:runner` | Another product gets its own cache entry. Include the shop or tenant when it affects stock. |
+| Return `0, nil` | Both pages show zero stock. Zero is a valid result. |
 
-Read current state through `Snapshot()` and receive later updates through `Updates()`. A snapshot is a value, so it does not update itself.
+## When the cart stays open
 
-## Related guides
-
-- [Queries & conditions](queries.en-US.md): shared clients with different result types, conditional loading, updates, and manual refresh.
-- [Cache & lifecycle](cache.en-US.md): reads, writes, prefetch, expiry, automatic cleanup, cancellation, and closing.
-- [Invalidation](invalidation.en-US.md): invalidate related data together, select keys with predicates, and choose immediate or deferred refresh.
-
-Each key has one static result type. Include parameters, tenant identity, and user identity that affect the result in your keys to avoid sharing unrelated data.
+`Fetch` answers once. For an open cart, [subscribe to stock changes](queries.en-US.md). When checkout already knows the remaining stock, [publish it directly](cache.en-US.md). For a list of products, [batch the keys](batching.en-US.md).
