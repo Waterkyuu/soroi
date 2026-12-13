@@ -1,14 +1,66 @@
-# 原子缓存更新
+# 只改列表里的一个名字
 
-[English](updates.en-US.md) · [缓存与生命周期](cache.zh-CN.md) · [写入与关联失效](mutations.zh-CN.md)
+[English](updates.en-US.md)
 
-`Update` 根据已有缓存计算新值，适用于修改列表中的一项、合并局部数据等操作。计算期间如果同一个键被其他操作修改，`Update` 返回冲突错误，保留其他操作的结果。
+保存资料后，服务端返回 Bob，已打开的列表却还显示 Alice。只修改第 42 号用户，同时让界面手里的旧快照保持原样。
 
-它只修改当前 Client 的缓存，不发送后端请求。需要先提交业务修改、再同步缓存时，使用 [Mutation](mutations.zh-CN.md)。
+## 保留一份旧快照作对照
 
-## 快速开始
+```go
+// User contains the fields displayed in a user list.
+type User struct {
+	// ID identifies the user within the list.
+	ID int
+	// Name contains the user's display name.
+	Name string
+}
+```
 
-以下示例将缓存列表中用户 42 的姓名改为 Bob，并保留之前读取的列表。将代码保存为已导入 soroi 的 Go 模块中的 `main.go`，运行 `go run .`。
+```go
+client := soroi.NewClient(soroi.Options{StaleTime: time.Minute})
+defer client.Close()
+if err := soroi.Set(client, "users", []User{{ID: 42, Name: "Alice"}}); err != nil {
+	panic(err)
+}
+before := soroi.GetState[[]User](client, "users")
+```
+
+`before` 持有原来的切片。复制快照只会复制切片描述符。直接修改 `before.Data[0]` 会改变其他读者看到的内容。
+
+## 复制后再修改
+
+```go
+err := soroi.Update(client, "users", func(users []User) ([]User, error) {
+	next := slices.Clone(users)
+	for i := range next {
+		if next[i].ID == 42 {
+			next[i].Name = "Bob"
+		}
+	}
+	return next, nil
+})
+if err != nil {
+	panic(err)
+}
+```
+
+这行数据只有整数和字符串，`slices.Clone` 已经足够。若要改嵌套的映射、切片或指针指向的对象，那一层也要复制。有可用值时，回调在缓存锁外执行一次。数据库写入放在回调外。
+
+## 比较更新前后
+
+```go
+after := soroi.GetState[[]User](client, "users")
+fmt.Println("before:", before.Data[0].Name)
+fmt.Println("after:", after.Data[0].Name)
+```
+
+```text
+before: Alice
+after: Bob
+```
+
+<details>
+<summary>完整示例 · main.go</summary>
 
 ```go
 package main
@@ -56,73 +108,17 @@ func main() {
 }
 ```
 
-预期输出：
+</details>
 
-```text
-before: Alice
-after: Bob
-```
+## 如果服务端抢先推送了 Carol
 
-`Update` 把当前的 `[]User` 传给回调，并尝试写入回调返回的新列表。`slices.Clone` 复制切片的底层数组，因此修改新列表不会改变 `before.Data`。写入成功后，这个键的查询对象会收到更新通知。
+假设回调读到 Alice，随后推送写入 Carol，最后回调返回 Bob。此时 `Update` 返回 `ErrUpdateConflict`，界面保留 Carol。重新读取状态，判断改名是否仍然合适。回调自己返回错误也不会提交计算结果。
 
-## 选择 `Set`、`Update` 或 `Invalidate`
-
-| 已有信息 | 使用方式 |
+| 已知信息 | 选择 |
 | --- | --- |
-| 已拿到该键完整的新数据，或需要初始化缓存 | `Set(client, key, value)` |
-| 需要基于该键当前数据计算新值 | `Update(client, key, update)` |
-| 只知道数据已经变化，需要重新查询 | `client.Invalidate(key)` |
-
-分别调用 `Get` 和 `Set` 时，两次调用之间可能发生其他写入，最后的 `Set` 会覆盖它。`Update` 会检查计算期间的数据是否变化，避免基于旧值覆盖新结果。
-
-## `Update`：读取、计算与写入
-
-`Update[V]` 接收 Client、查询键和 `func(V) (V, error)` 回调。结果类型由回调推断，并且必须与该键已有的类型一致。
-
-调用时先读取已有数据；没有数据或数据已超过 `MaxAge` 时，返回 `ErrNoData`，不调用回调。已经变旧但仍未超过 `MaxAge` 的数据可以参与更新。
-
-回调在 Client 锁外执行，可以调用其他 Client API。回调返回错误时，直接返回该错误，不写入计算结果。回调成功后，再检查同一个键的版本；版本没有变化才写入。一次 `Update` 最多调用回调一次，不会在冲突时自动重新计算。
-
-成功写入采用 `Set` 的行为：按 Client 默认配置重新计算新鲜期，更新 `UpdatedAt` 和 `MaxAge` 的计时起点，清除旧错误，取消旧加载并通知查询对象。`StaleTime` 为零时，新值立即变旧。原子性仅限同一个 Client 中的单个键，不包含后端事务或多个键的共同提交。
-
-## 切片、映射和指针
-
-缓存值由多个读取者共享，回调收到的值没有经过深拷贝。直接修改共享切片、映射或指针指向的数据，会在版本检查之前改变缓存内容，也可能产生数据竞争。
-
-快速开始中的 `User` 只有整数和字符串字段，复制切片即可。如果元素还包含映射、切片或指针，需要继续复制将要修改的嵌套数据。`slices.Clone` 和 `maps.Clone` 都只执行浅拷贝。
-
-回调应只计算新值。版本冲突只能阻止结果写入缓存，不能撤销回调已经发出的 HTTP 请求、数据库写入或其他外部副作用。
-
-## 处理缺失与并发冲突
-
-以下片段使用快速开始中的 `client` 和 `User`，放在返回 `error` 的函数中，并导入 `errors` 和 `slices`。它将列表同步作为可选操作：缓存不存在时跳过，发生冲突时使列表失效，让后续查询读取后端数据。
-
-```go
-err := soroi.Update(client, "users", func(users []User) ([]User, error) {
-	next := slices.Clone(users)
-	for i := range next {
-		if next[i].ID == 42 {
-			next[i].Name = "Bob"
-		}
-	}
-	return next, nil
-})
-switch {
-case errors.Is(err, soroi.ErrNoData):
-	return nil
-case errors.Is(err, soroi.ErrUpdateConflict):
-	return client.Invalidate("users")
-default:
-	return err
-}
-
-```
-
-`ErrUpdateConflict` 表示本次计算结果没有写入。示例中的 `Invalidate` 保留当前数据，并按默认规则刷新有启用查询对象的列表；没有订阅时只标记过期。详见[缓存失效](invalidation.zh-CN.md)。
-
-如果业务操作必须在当前缓存值上重新计算，可以在捕获冲突后重新调用整个 `Update`，并限制尝试次数。Client 的 `Retry` 配置不作用于本地更新。
-
-同键的 `Set`、其他 `Update`、加载完成（包括失败）、显式失效、强制刷新、删除、容量淘汰或 `MaxAge` 到期，都可能使正在计算的更新产生冲突。删除后重建同一个键也会被识别，即使重建后的值相等。其他键的变化不产生冲突。
+| 服务端给出了完整结果 | `Set` 发布新值，取代更早的加载。 |
+| 只知道某一行的改动 | `Update` 在该键未被并发修改时提交。 |
+| 修改可能影响排序、成员或总数 | [使列表失效](invalidation.zh-CN.md)，由数据源重新计算。 |
 
 ## 错误处理
 
@@ -144,8 +140,4 @@ default:
 
 成功更新产生 `EventLocalWrite`，原因为 `ReasonSet`。冲突不会产生成功写入事件。事件字段见[诊断事件](events.zh-CN.md)。
 
-## 相关文档
-
-- [缓存与生命周期](cache.zh-CN.md)：直接写入缓存、数据新鲜期、最长可用时间和取消。
-- [写入与关联失效](mutations.zh-CN.md)：业务写入成功后同步详情和列表。
-- [缓存失效](invalidation.zh-CN.md)：更新冲突后让关联查询重新加载。
+[把这一步接到写入之后](mutations.zh-CN.md)
