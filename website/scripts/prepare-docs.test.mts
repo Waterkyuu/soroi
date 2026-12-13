@@ -39,12 +39,12 @@ test("edit links point to maintained documentation rather than generated content
 	assert.ok(prepareMarkdown("# Cache", cache, "zh-CN", 3, "main").includes("docs/cache.zh-CN.md"));
 });
 
-test("benchmark artifacts resolve to source files for both locales", () => {
+test("benchmark sources resolve to source files for both locales", () => {
 	const chapter = chapters.find((chapter) => chapter.id === "performance-console");
 	assert.ok(chapter);
 	for (const locale of ["en", "zh-CN"]) {
 		const output = prepareMarkdown(
-			"# Benchmark\n\n[Raw records](../benchmarks/business-darwin-arm64.jsonl)",
+			"# Benchmark\n\n[Workloads](../benchmarks/scenarios/scenarios.go)",
 			chapter,
 			locale,
 			1,
@@ -52,7 +52,7 @@ test("benchmark artifacts resolve to source files for both locales", () => {
 		);
 		assert.ok(
 			output.includes(
-				"https://github.com/Waterkyuu/soroi/blob/main/benchmarks/business-darwin-arm64.jsonl",
+				"https://github.com/Waterkyuu/soroi/blob/main/benchmarks/scenarios/scenarios.go",
 			),
 		);
 	}
