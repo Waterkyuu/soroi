@@ -1,0 +1,253 @@
+<div align="center">
+  <img src="./assets/soroi-ribbon.png" alt="soroi" width="160" />
+
+  <h1>soroi</h1>
+
+  <p><strong>Gestion des requêtes, déduplication, lecture et écriture du cache, nouvelles tentatives et traitement automatique par lots</strong></p>
+  <p>Un client de requêtes typé, sans dépendances externes, pour Go 1.22 et versions ultérieures</p>
+  <p>Partagez les données entre composants, regroupez les requêtes identiques et suivez leur état.</p>
+
+  <p>
+    <a href="https://waterkyuu.github.io/soroi/"><img src="https://img.shields.io/badge/Docs-soroi-ff8c1a.svg" alt="Docs"/></a>
+    <a href="./LICENSE"><img src="https://img.shields.io/badge/License-MIT-blue.svg" alt="MIT License"/></a>
+    <a href="https://pkg.go.dev/github.com/Waterkyuu/soroi"><img src="https://pkg.go.dev/badge/github.com/Waterkyuu/soroi.svg" alt="Go Reference"/></a>
+  </p>
+  <p><a href="./README.md">English</a> · <a href="./README.zh-CN.md">简体中文</a> · <a href="./README.ja-JP.md">日本語</a> · <a href="./README.ko-KR.md">한국어</a> · <a href="./README.es-ES.md">Español</a> · <strong>Français</strong></p>
+  <p><a href="#fonctionnalités">Fonctionnalités</a> · <a href="#installation">Installation</a></p>
+</div>
+
+![Console de mesure des performances](./assets/soroi-benchmark-console.gif)
+
+## Installation
+
+```sh
+go get github.com/Waterkyuu/soroi
+```
+
+## Pourquoi utiliser soroi ?
+
+Si vous aimez TanStack Query, singleflight ou Otter, vous aimerez soroi. Cette bibliothèque de requêtes tout-en-un pour Go est rapide, puissante et légère. Elle fournit les outils pour gérer les requêtes de votre application, relancer celles qui échouent, regrouper les doublons, interroger vos sources à intervalles réguliers et actualiser les données automatiquement.
+
+Imaginez 100 personnes qui consultent simultanément le stock du même skateboard. Si les gestionnaires partagent le client et la clé, une seule lecture suffit pour les 100 demandes. Dès que la vente est confirmée et le stock restant publié, le prochain acheteur voit la nouvelle quantité.
+
+## Fonctionnalités
+
+### Requêtes et abonnements
+
+- [Requêtes typées partagées](./docs/queries.en-US.md) — Un client gère plusieurs types de résultats. Les appels simultanés sur une même clé partagent un chargement et chaque appelant peut annuler son attente avec `context`.
+- [État des requêtes](./docs/queries.en-US.md) — Consultez `Snapshot()` ou abonnez-vous à `Updates()` pour suivre les chargements, les actualisations et les erreurs. Les données disponibles restent visibles en cas d’échec.
+- [Abonnements multiples](./docs/queries.en-US.md) — `Queries` respecte l’ordre des entrées et `QueriesWithCombine` combine les états dans un résultat du type de votre choix.
+- [Interrogation périodique](./docs/query-options.en-US.md#subscription-polling) — Pour chaque clé, les abonnements partagent le plus court `RefetchInterval` positif. Un cycle est ignoré si un chargement est en cours. Le dernier désabonnement actif à cette fonction arrête le minuteur.
+- [Requêtes infinies](./docs/infinite-queries.en-US.md) — `InfiniteQuery` ajoute des pages par curseur et actualise les pages chargées. En cas d’échec, les pages existantes restent disponibles.
+- [Définitions réutilisables](./docs/query-options.en-US.md) — Partagez clés, fonctions et options avec `QueryDefinition`. Contrôlez le chargement automatique avec `Disable` et `SetEnabled`.
+- [Relances et délais](./docs/query-options.en-US.md) — `QueryOptions` configure les conditions de relance, l’attente entre essais et le délai maximal pour chaque appelant.
+- [Traitement par lots](./docs/batching.en-US.md) — `Batcher` regroupe les demandes sur des clés distinctes. `LoadMany` accepte une liste de clés et restitue les résultats dans l’ordre initial.
+
+### Cache et synchronisation
+
+- [Lecture et préchargement](./docs/cache.en-US.md) — `Fetch` attend des données fraîches, `Prefetch` précharge le cache et `FetchWithExpiry` conserve une échéance absolue.
+- [Accès au cache](./docs/cache.en-US.md) — `Get` lit la valeur conservée, `GetState` renvoie l’état complet et `Set` publie une nouvelle valeur.
+- [Capacité et cycle de vie](./docs/cache.en-US.md) — `MaxEntries` limite le cache par éviction LRU. `StaleTime` règle la fraîcheur, `MaxAge` l’âge maximal et `GCTime` le nettoyage des états inactifs.
+- [Mises à jour atomiques](./docs/updates.en-US.md) — `Update` transforme une valeur en cache. Si elle change entre-temps, la fonction renvoie `ErrUpdateConflict` et préserve la valeur la plus récente.
+- [Mutations](./docs/mutations.en-US.md) — `Mutation` permet de suivre l’écriture, de synchroniser le cache et d’attendre les actualisations associées. Les erreurs d’écriture et de synchronisation sont distinctes.
+- [Invalidation et actualisation](./docs/invalidation.en-US.md) — `Invalidate` marque les données comme périmées et actualise les requêtes avec des abonnements actifs. `InvalidateAndWait` attend le résultat de chaque clé.
+- [Étiquettes](./docs/query-tags.en-US.md) — Associez fiches, listes et totaux à une étiquette pour les actualiser ensemble tout en conservant des entrées de cache indépendantes.
+- [Filtres](./docs/query-filters.en-US.md) — `QueryFilter` sélectionne les requêtes par clé, étiquette ou prédicat pour les invalider, attendre leur actualisation, annuler les chargements ou supprimer les résultats.
+- [Cache partagé](./docs/shared-cache.en-US.md) — L’adaptateur Redis gère le partage entre processus, les codecs, les écritures conditionnelles et le recours à la source si le cache échoue.
+- [Invalidation entre instances](./docs/shared-invalidation.en-US.md) — Invalidez les clés ou étiquettes distantes. Les autres instances reçoivent une notification via `WatchShared` et actualisent leurs requêtes locales.
+
+### Concurrence et observabilité
+
+- [Limites d’exécution](./docs/execution.en-US.md) — Requêtes, mutations et lots peuvent partager un `Executor`. `MaxConcurrent` limite les tâches actives et `MaxQueued` la file FIFO. Tout dépassement renvoie `ErrQueueFull`.
+- [Observabilité](./docs/observability.en-US.md) — `client.Stats()` indique les accès réussis au cache, les requêtes regroupées, les durées de chargement, les échecs, les relances et les nettoyages.
+- [Événements de diagnostic](./docs/events.en-US.md) — `SubscribeEvents` permet de suivre par clé les déclencheurs, les sources, les requêtes regroupées et les résultats écartés.
+
+## Performances
+
+[Résultats des mesures](./benchmarks/cache_matrix/results/2026-12-09-reusable-value-slot/report.md) · Apple M3 Pro · Go 1.27.1 · 8 tâches en parallèle · 1 024 clés préchargées · Médiane de 4 mesures
+
+| Opération | Politique | Débit (M ops/s) | ns/op | B/op | allocs/op |
+| --- | --- | ---: | ---: | ---: | ---: |
+| `Get` | Par défaut | **185.37** | 5.3945 | 0 | 0 |
+| `Get` | `MaxAge` (1h) | **102.31** | 9.7745 | 0 | 0 |
+| `Get` | `GCTime` (1h) | **119.96** | 8.336 | 0 | 0 |
+| `Get` | `MaxEntries` (1,024) | **3.42** | 292.25 | 0 | 0 |
+| `Set` | Par défaut | **25.05** | 39.915 | 0 | 0 |
+| `Set` | `MaxAge` (1h) | **22.30** | 44.84 | 0 | 0 |
+| `Set` | `GCTime` (1h) | **21.08** | 47.44 | 0 | 0 |
+| `Set` | `MaxEntries` (1,024) | **3.72** | 269.15 | 0 | 0 |
+
+<sub>Le débit cumule les huit tâches. Chaque politique a été mesurée séparément, sans expiration ni éviction.</sub>
+
+## Premiers pas
+
+```go
+package main
+
+import (
+	"context"
+	"fmt"
+	"log"
+	"time"
+
+	"github.com/Waterkyuu/soroi"
+)
+
+// main shares one client across two queries with different result types.
+func main() {
+	ctx := context.Background()
+	client := soroi.NewClient(soroi.Options{StaleTime: time.Minute})
+	defer client.Close()
+
+	loadName := func(context.Context) (string, error) {
+		fmt.Println("loading name")
+		return "Retro", nil
+	}
+	loadStock := func(context.Context) (int, error) {
+		fmt.Println("loading stock")
+		return 10, nil
+	}
+
+	for range 2 {
+		name, err := soroi.Fetch(ctx, client, "retro:name", loadName)
+		if err != nil {
+			log.Fatal(err)
+		}
+		stock, err := soroi.Fetch(ctx, client, "retro:stock", loadStock)
+		if err != nil {
+			log.Fatal(err)
+		}
+		fmt.Printf("%s · %d in stock\n", name, stock)
+	}
+}
+```
+
+```text
+loading name
+loading stock
+Retro · 10 in stock
+Retro · 10 in stock
+```
+
+Le même client gère les résultats `string` et `int`. Chaque clé a son propre type, que `Fetch` déduit de la fonction de chargement. Au second passage, les deux lectures sont servies par le cache.
+
+## Où utiliser soroi ? Partout !
+
+Tous les exemples ci-dessous se trouvent dans le répertoire [`examples`](./examples/).
+
+### Application de bureau
+
+<sub>Cette application de bureau utilise MyGo v1.0.0-beta.10.</sub>
+
+#### Pagination avec mise en cache
+
+Chaque page possède une clé, par exemple `projects/page/1`. L’ouverture des pages 1 et 2 entraîne deux lectures à la source. Au retour sur la première page ou à la réouverture de la liste, `Snapshot()` affiche les lignes immédiatement et **Source requests** reste à **2**.
+
+![Pagination avec mise en cache](./assets/soroi-mygo-cache.gif)
+
+#### Actualisation automatique par étiquette
+
+La fiche du projet et le nombre de validations en attente utilisent deux clés et une étiquette commune, `project:northstar`. **Approve project** invalide cette étiquette une seule fois. Les deux cartes restent lisibles pendant le chargement, puis le statut passe à **Approved** et le compteur de **1 à 0**.
+
+![Actualisation automatique par étiquette](./assets/soroi-mygo-auto-refresh.gif)
+
+#### Déduplication entre les vues
+
+La vue d’ensemble, le sélecteur de projets et l’aperçu s’abonnent à `projects/page/1`. La première vue lance la requête, les deux autres la rejoignent. Les trois reçoivent le même résultat et `client.Stats()` indique **2 requêtes regroupées et 1 chargement**.
+
+![Déduplication entre les vues](./assets/soroi-mygo-request-merging.gif)
+
+### CLI
+
+<sub>Cet outil en ligne de commande utilise la bibliothèque standard de Go.</sub>
+
+#### Matchday
+
+Matchday diffuse les scores de 100 matchs à 10 000 spectateurs en **un seul appel groupé**. Un but dans le temps additionnel du match 42 met à jour le score des 100 spectateurs de ce match uniquement.
+
+![Seuls les 100 spectateurs du match reçoivent le nouveau score](./assets/soroi-cli-matchday.gif)
+
+#### Recherche de projets par lots
+
+`LoadMany` reçoit six identifiants de projet, dont deux doublons. Une **seule requête HTTP** envoie les quatre identifiants distincts et les six résultats sont restitués dans l’ordre initial.
+
+![Recherche de projets par lots](./assets/soroi-cli-batching.gif)
+
+### TUI
+
+<sub>Cette interface de terminal utilise Bubble Tea v2.3.0.</sub>
+
+Chacun des 10 000 points lumineux de Swarm a son propre abonnement. Tous partagent **un seul chargement initial**. La touche Espace change la formation. La touche `R` montre comment soroi écarte une réponse tardive.
+
+![Swarm conserve la nouvelle formation à l’arrivée d’une ancienne réponse](./assets/soroi-tui-swarm.gif)
+
+### Serveur web
+
+<sub>Ce serveur utilise le paquet net/http de Go.</sub>
+
+La vente de skateboards regroupe 100 consultations du stock en une lecture et traite chaque achat séparément. Une fois le dernier skateboard vendu, le cache répond aux 100 consultations suivantes.
+
+![Une lecture pour 100 demandes puis 100 réponses du cache](./assets/soroi-server.gif)
+
+#### Next.js 16.5
+
+Si vous faites du développement frontend et que vous aimez Next.js, vous pouvez utiliser soroi dans Next.js 16.5. En voici un exemple.
+
+<sub>Cette page Next.js 16.5.1 écrite en TypeScript appelle une route Go.</sub>
+
+Dans Fractal lab, dix demandes simultanées pour le même ensemble de Julia déclenchent **un seul rendu PNG** dans la route Go expérimentale. Les dix demandes suivantes, envoyées dans la minute, sont servies par le cache.
+
+![Un seul rendu et dix réponses du cache dans Fractal lab](./assets/soroi-next.gif)
+
+### Service Go local
+
+<sub>Wails v3.1.0 relie une interface React 19 au service Go local.</sub>
+
+Les cinq panneaux de Disk Inspector partagent le résultat d’un seul parcours du dossier. Ouvrez une deuxième fenêtre et ajoutez un fichier de 100 Mo. Un nouveau parcours suffit pour actualiser les deux fenêtres.
+
+![Disk Inspector actualise les deux fenêtres en un seul passage](./assets/soroi-wails.gif)
+
+### MCP
+
+<sub>Le serveur et le client utilisent le SDK Go de MCP v1.8.0.</sub>
+
+PR Mission Control exécute en mémoire un serveur et un client Model Context Protocol avec des données d’intégration continue simulées. Aucun identifiant n’est nécessaire.
+
+#### Serveur MCP
+
+Le serveur répond à 40 appels à `get_pr_checks` et `get_failed_jobs` avec une seule lecture du rapport de CI de la PR #42.
+
+#### Client MCP
+
+Quand la PR #42 passe les contrôles, le client relit la ressource une fois pour les 100 abonnés. La PR #43 reste inchangée.
+
+```text
+SERVER  PR #42   40 calls across 2 tools   1 CI read
+CHECKS  PR #42   FAILED   lint, unit
+CLIENT  PR #42   100 watchers   1 resources/read
+UPDATE  PR #42   PASSED   1 refresh   100 watchers updated
+OTHER   PR #43   0 refreshes
+```
+
+### Redis
+
+<sub>Cet exemple se connecte à Redis avec go-redis v9.23.0.</sub>
+
+soroi conserve ses résultats dans la mémoire du processus. L’adaptateur Redis facultatif permet à deux clients de partager le même profil utilisateur.
+
+```text
+source: loading user 7
+A first: Alice, shared hits: 0
+B first: Alice, shared hits: 1
+A again: Alice, shared hits: 1
+```
+
+A charge le profil depuis la source. B le retrouve dans Redis. A le relit ensuite en mémoire locale.
+
+## Contribuer
+
+Le [guide de contribution](./CONTRIBUTING.md) décrit la configuration, les tests et la procédure de soumission des modifications.
+
+## Licence
+
+[MIT](./LICENSE)

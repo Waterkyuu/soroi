@@ -1,0 +1,253 @@
+<div align="center">
+  <img src="./assets/soroi-ribbon.png" alt="soroi" width="160" />
+
+  <h1>soroi</h1>
+
+  <p><strong>データ取得、リクエストの重複排除、キャッシュの読み書き、リトライ、自動バッチ処理を管理</strong></p>
+  <p>Go 1.22 以降で使える、外部依存のない型安全なクエリクライアント</p>
+  <p>コンポーネント間でデータを共有し、重複するリクエストをまとめ、クエリの状態を購読できます。</p>
+
+  <p>
+    <a href="https://waterkyuu.github.io/soroi/"><img src="https://img.shields.io/badge/Docs-soroi-ff8c1a.svg" alt="Docs"/></a>
+    <a href="./LICENSE"><img src="https://img.shields.io/badge/License-MIT-blue.svg" alt="MIT License"/></a>
+    <a href="https://pkg.go.dev/github.com/Waterkyuu/soroi"><img src="https://pkg.go.dev/badge/github.com/Waterkyuu/soroi.svg" alt="Go Reference"/></a>
+  </p>
+  <p><a href="./README.md">English</a> · <a href="./README.zh-CN.md">简体中文</a> · <strong>日本語</strong> · <a href="./README.ko-KR.md">한국어</a> · <a href="./README.es-ES.md">Español</a> · <a href="./README.fr-FR.md">Français</a></p>
+  <p><a href="#機能">機能</a> · <a href="#インストール">インストール</a></p>
+</div>
+
+![パフォーマンス測定用のターミナル画面](./assets/soroi-benchmark-console.gif)
+
+## インストール
+
+```sh
+go get github.com/Waterkyuu/soroi
+```
+
+## soroi を使う理由
+
+TanStack Query、singleflight、Otter が好きなら、きっと soroi も気に入るはずです。soroi は高速でパワフル、しかも軽量な Go 向けのオールインワンのクエリライブラリです。アプリのクエリ管理、リトライ、リクエストの集約、ポーリング、自動更新に必要なツールがそろっています。
+
+100 人が同じスケートボードの在庫を同時に確認するとします。各ハンドラーが同じクライアントとキーを使えば、在庫の問い合わせは 1 回で済み、残りの 99 件もその結果を共有できます。決済後に残数を書き込むと、次の人には新しい在庫数が表示されます。
+
+## 機能
+
+### クエリと購読
+
+- [型安全なリクエスト共有](./docs/queries.en-US.md) — 1 つのクライアントで複数の結果型を扱えます。同じキーへの同時リクエストは読み込みを共有し、各呼び出し元は `context` で待機を取り消せます。
+- [クエリの状態](./docs/queries.en-US.md) — `Snapshot()` で現在の状態を読み、`Updates()` で読み込み、更新、エラーを購読します。更新に失敗しても利用可能なデータは残ります。
+- [複数クエリの購読](./docs/queries.en-US.md) — `Queries` は入力順に状態を返し、`QueriesWithCombine` はそれらを任意の型の結果にまとめます。
+- [ポーリング](./docs/query-options.en-US.md#subscription-polling) — 同じキーの購読は正の `RefetchInterval` のうち最短の間隔を共有します。読み込み中の回は飛ばし、有効なポーリング購読がなくなると停止します。
+- [無限クエリ](./docs/infinite-queries.en-US.md) — `InfiniteQuery` でカーソルに沿ってページを追加し、取得済みのページをまとめて更新できます。失敗時は既存のページを保持します。
+- [クエリ定義の再利用](./docs/query-options.en-US.md) — `QueryDefinition` でキー、読み込み関数、設定を共有します。自動読み込みは `Disable` と `SetEnabled` で制御します。
+- [リトライとタイムアウト](./docs/query-options.en-US.md) — `QueryOptions` で呼び出し元ごとに再試行条件、待機時間、タイムアウトを設定します。
+- [自動バッチ処理](./docs/batching.en-US.md) — `Batcher` は異なるキーへのリクエストをまとめます。`LoadMany` はキーの一覧を受け取り、入力順に結果を返します。
+
+### キャッシュと同期
+
+- [読み込みとプリフェッチ](./docs/cache.en-US.md) — `Fetch` は新鮮なデータを待ち、`Prefetch` は事前に読み込み、`FetchWithExpiry` は指定された有効期限を保持します。
+- [キャッシュの読み書き](./docs/cache.en-US.md) — `Get` は値を、`GetState` は状態全体を取得します。`Set` は新しい値を保存して購読者に通知します。
+- [容量とライフサイクル](./docs/cache.en-US.md) — `MaxEntries` は LRU で容量を制限します。`StaleTime` は鮮度、`MaxAge` はデータの最大保持期間、`GCTime` は未使用状態の回収時期を制御します。
+- [アトミック更新](./docs/updates.en-US.md) — `Update` で既存の値を変換します。競合時には `ErrUpdateConflict` が返り、新しい値を保持します。
+- [ミューテーション](./docs/mutations.en-US.md) — `Mutation` で書き込みを監視し、成功後にキャッシュを同期します。更新完了を待つこともでき、書き込みと同期のエラーは別々に報告されます。
+- [無効化と更新](./docs/invalidation.en-US.md) — `Invalidate` でデータを古い状態にし、購読中のクエリを更新します。`InvalidateAndWait` はキーごとの更新結果を待ちます。
+- [クエリタグ](./docs/query-tags.en-US.md) — 詳細、一覧、集計に共通のタグを付け、個別のキャッシュを保ちながら一括更新します。
+- [クエリの絞り込み](./docs/query-filters.en-US.md) — `QueryFilter` でキー、タグ、条件を指定し、無効化、更新待ち、キャンセル、削除をまとめて行えます。
+- [共有キャッシュ](./docs/shared-cache.en-US.md) — Redis アダプターはプロセス間の共有、コーデック、条件付き書き込み、障害時のデータソースへのフォールバックに対応します。
+- [インスタンス間の無効化](./docs/shared-invalidation.en-US.md) — リモートのキーやタグを無効化すると、他のインスタンスが `WatchShared` で通知を受けてローカルのクエリを更新します。
+
+### 並行実行と可観測性
+
+- [Executor の制限](./docs/execution.en-US.md) — クエリ、書き込み、バッチで `Executor` を共有できます。`MaxConcurrent` は実行数、`MaxQueued` は FIFO キュー長を制限し、上限を超えると `ErrQueueFull` が返ります。
+- [可観測性](./docs/observability.en-US.md) — `client.Stats()` でキャッシュヒット、合流件数、読み込み時間、失敗、再試行、回収の統計を確認できます。
+- [診断イベント](./docs/events.en-US.md) — `SubscribeEvents` で読み込みの契機、取得元、合流、結果の破棄をキーごとに追跡します。
+
+## パフォーマンス
+
+[ベンチマーク結果](./benchmarks/cache_matrix/results/2026-12-09-reusable-value-slot/report.md) · Apple M3 Pro · Go 1.27.1 · ワーカー 8 個 · 読み込み済みのキー 1,024 件 · 4 回の中央値
+
+| 操作 | ポリシー | スループット (M ops/s) | ns/op | B/op | allocs/op |
+| --- | --- | ---: | ---: | ---: | ---: |
+| `Get` | デフォルト | **185.37** | 5.3945 | 0 | 0 |
+| `Get` | `MaxAge` (1h) | **102.31** | 9.7745 | 0 | 0 |
+| `Get` | `GCTime` (1h) | **119.96** | 8.336 | 0 | 0 |
+| `Get` | `MaxEntries` (1,024) | **3.42** | 292.25 | 0 | 0 |
+| `Set` | デフォルト | **25.05** | 39.915 | 0 | 0 |
+| `Set` | `MaxAge` (1h) | **22.30** | 44.84 | 0 | 0 |
+| `Set` | `GCTime` (1h) | **21.08** | 47.44 | 0 | 0 |
+| `Set` | `MaxEntries` (1,024) | **3.72** | 269.15 | 0 | 0 |
+
+<sub>スループットはワーカー 8 個の合計です。各ポリシーを個別に測定し、期限切れや追い出しは発生していません。</sub>
+
+## クイックスタート
+
+```go
+package main
+
+import (
+	"context"
+	"fmt"
+	"log"
+	"time"
+
+	"github.com/Waterkyuu/soroi"
+)
+
+// main shares one client across two queries with different result types.
+func main() {
+	ctx := context.Background()
+	client := soroi.NewClient(soroi.Options{StaleTime: time.Minute})
+	defer client.Close()
+
+	loadName := func(context.Context) (string, error) {
+		fmt.Println("loading name")
+		return "Retro", nil
+	}
+	loadStock := func(context.Context) (int, error) {
+		fmt.Println("loading stock")
+		return 10, nil
+	}
+
+	for range 2 {
+		name, err := soroi.Fetch(ctx, client, "retro:name", loadName)
+		if err != nil {
+			log.Fatal(err)
+		}
+		stock, err := soroi.Fetch(ctx, client, "retro:stock", loadStock)
+		if err != nil {
+			log.Fatal(err)
+		}
+		fmt.Printf("%s · %d in stock\n", name, stock)
+	}
+}
+```
+
+```text
+loading name
+loading stock
+Retro · 10 in stock
+Retro · 10 in stock
+```
+
+1 つのクライアントで `string` と `int` の両方を扱えます。結果の型はキーごとに決まり、`Fetch` が読み込み関数から推論します。2 回目はどちらもキャッシュにヒットします。
+
+## soroi はどこで使える？
+
+以下のサンプルはすべて [`examples`](./examples/) ディレクトリにあります。
+
+### デスクトップ
+
+<sub>このデスクトップアプリは MyGo v1.0.0-beta.10 で構築しています。</sub>
+
+#### ページごとのキャッシュ
+
+各ページは `projects/page/1` のように個別のキーを持ちます。1 ページ目と 2 ページ目を開くとデータソースへのリクエストは 2 回です。前のページに戻っても、一覧を開き直しても、`Snapshot()` が行をすぐに表示し、**Source requests** は **2** のままです。
+
+![ページごとのキャッシュ](./assets/soroi-mygo-cache.gif)
+
+#### タグによる自動更新
+
+プロジェクト詳細と承認待ち件数は異なるキーを使い、`project:northstar` タグを共有します。**Approve project** を押すと、そのタグを 1 回だけ無効化します。更新中も両方のカードに前の値が残り、完了すると状態は **Approved** に、承認待ちは **1 件から 0 件**になります。
+
+![タグによる自動更新](./assets/soroi-mygo-auto-refresh.gif)
+
+#### 複数のビューからのリクエストを集約
+
+概要、プロジェクト選択、プレビューがそれぞれ `projects/page/1` を購読します。最初のビューが読み込みを開始し、残りの 2 つが合流します。3 つのビューに同じ結果が届き、`client.Stats()` には **合流 2 回、読み込み 1 回**と記録されます。
+
+![複数のビューからのリクエストを集約](./assets/soroi-mygo-request-merging.gif)
+
+### CLI
+
+<sub>このコマンドラインツールは Go の標準ライブラリを使用しています。</sub>
+
+#### Matchday
+
+Matchday は **1 回の一括取得**で 100 試合のスコアを 10,000 人に配信します。第 42 試合で終了間際にゴールが決まると、その試合を見ている 100 人だけに更新が届きます。
+
+![終了間際のゴールを 100 人だけに通知](./assets/soroi-cli-matchday.gif)
+
+#### プロジェクトの一括取得
+
+`LoadMany` に渡す 6 件のプロジェクト ID のうち、2 件は重複しています。異なる 4 件を **1 回の HTTP リクエスト**で取得し、元の順序で 6 件の結果を返します。
+
+![プロジェクトの一括取得](./assets/soroi-cli-batching.gif)
+
+### TUI
+
+<sub>端末のユーザーインターフェースには Bubble Tea v2.3.0 を使用しています。</sub>
+
+Bubble Tea で作った Swarm では、10,000 個の光点がそれぞれ独立して購読し、初回の読み込みを **1 回**で済ませます。スペースキーで隊形を変え、`R` で遅れて届いた応答が破棄される様子を確認できます。
+
+![古い応答が届いても新しい隊形を維持する Swarm](./assets/soroi-tui-swarm.gif)
+
+### Web サーバー
+
+<sub>この Web サーバーは Go の net/http パッケージを使用しています。</sub>
+
+スケートボードの販売デモでは、100 件の在庫確認を 1 回にまとめ、注文は個別に処理します。完売後の 100 件はすべてキャッシュにヒットします。
+
+![在庫を 1 回読み込み、完売後の 100 件にはキャッシュから応答](./assets/soroi-server.gif)
+
+#### Next.js 16.5
+
+フロントエンド開発者で Next.js が好きな方は、Next.js 16.5 でも soroi を使えます。こちらがその例です。
+
+<sub>Next.js 16.5.1 と TypeScript でページを、Go でルートを実装しています。</sub>
+
+Fractal lab では、TypeScript のページから実験的な Go ルートを呼び出します。同じジュリア集合に 10 件のリクエストが同時に届いても、Go が **PNG を生成するのは 1 回**です。1 分以内にもう 10 件送ると、すべてキャッシュにヒットします。
+
+![PNG を 1 回生成し、続く 10 件はキャッシュから返す様子](./assets/soroi-next.gif)
+
+### ローカルの Go バックエンド
+
+<sub>Wails v3.1.0 で React 19 の画面とローカルの Go サービスを接続しています。</sub>
+
+Disk Inspector では、Wails の 5 つのパネルが 1 回のフォルダースキャン結果を共有します。別のウィンドウを開いて 100 MB のファイルを追加すると、1 回の再スキャンで両方が更新されます。
+
+![再スキャンで 2 つのウィンドウが同時に更新される様子](./assets/soroi-wails.gif)
+
+### MCP
+
+<sub>サーバーとクライアントには MCP Go SDK v1.8.0 を使用しています。</sub>
+
+PR Mission Control は模擬 CI データを使って Model Context Protocol のサーバーとクライアントをメモリ内で実行します。認証情報は不要です。
+
+#### MCP サーバー
+
+サーバーは PR #42 の CI レポートを 1 回だけ読み込み、`get_pr_checks` と `get_failed_jobs` の計 40 回の呼び出しに応答します。
+
+#### MCP クライアント
+
+PR #42 のチェックが通ると、クライアントはリソースを 1 回再取得し、100 人全員に通知します。PR #43 の購読者には通知が届きません。
+
+```text
+SERVER  PR #42   40 calls across 2 tools   1 CI read
+CHECKS  PR #42   FAILED   lint, unit
+CLIENT  PR #42   100 watchers   1 resources/read
+UPDATE  PR #42   PASSED   1 refresh   100 watchers updated
+OTHER   PR #43   0 refreshes
+```
+
+### Redis
+
+<sub>go-redis v9.23.0 で Redis に接続しています。</sub>
+
+soroi はプロセス内のメモリに結果を保持します。2 クライアントの例では、オプションの Redis アダプターで 1 件のユーザー情報を共有します。
+
+```text
+source: loading user 7
+A first: Alice, shared hits: 0
+B first: Alice, shared hits: 1
+A again: Alice, shared hits: 1
+```
+
+A はデータソースから、B は Redis から読み取り、A の 2 回目の読み取りにはローカルメモリを使います。
+
+## 貢献方法
+
+開発環境の構築、テスト、プルリクエストについては[貢献ガイド](./CONTRIBUTING.md)をご覧ください。
+
+## ライセンス
+
+[MIT](./LICENSE)

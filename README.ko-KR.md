@@ -1,0 +1,253 @@
+<div align="center">
+  <img src="./assets/soroi-ribbon.png" alt="soroi" width="160" />
+
+  <h1>soroi</h1>
+
+  <p><strong>데이터 조회, 중복 요청 제거, 캐시 읽기와 쓰기, 재시도, 자동 일괄 처리를 관리합니다</strong></p>
+  <p>Go 1.22 이상에서 사용할 수 있는 외부 의존성 없는 타입 안전 쿼리 클라이언트</p>
+  <p>컴포넌트 간에 데이터를 공유하고 중복 요청을 합치며 쿼리 상태를 구독하세요.</p>
+
+  <p>
+    <a href="https://waterkyuu.github.io/soroi/"><img src="https://img.shields.io/badge/Docs-soroi-ff8c1a.svg" alt="Docs"/></a>
+    <a href="./LICENSE"><img src="https://img.shields.io/badge/License-MIT-blue.svg" alt="MIT License"/></a>
+    <a href="https://pkg.go.dev/github.com/Waterkyuu/soroi"><img src="https://pkg.go.dev/badge/github.com/Waterkyuu/soroi.svg" alt="Go Reference"/></a>
+  </p>
+  <p><a href="./README.md">English</a> · <a href="./README.zh-CN.md">简体中文</a> · <a href="./README.ja-JP.md">日本語</a> · <strong>한국어</strong> · <a href="./README.es-ES.md">Español</a> · <a href="./README.fr-FR.md">Français</a></p>
+  <p><a href="#기능">기능</a> · <a href="#설치">설치</a></p>
+</div>
+
+![터미널에서 실행한 성능 테스트](./assets/soroi-benchmark-console.gif)
+
+## 설치
+
+```sh
+go get github.com/Waterkyuu/soroi
+```
+
+## soroi를 사용하는 이유
+
+TanStack Query, singleflight, Otter를 좋아한다면 soroi도 좋아하실 겁니다. soroi는 빠르고 강력하면서도 가벼운 Go용 올인원 쿼리 라이브러리입니다. 애플리케이션의 쿼리 관리, 실패한 요청 재시도, 중복 요청 병합, 폴링, 자동 새로 고침을 위한 다양한 도구를 제공합니다.
+
+100명이 같은 스케이트보드의 재고를 동시에 확인한다고 가정해 보세요. 각 핸들러가 클라이언트와 키를 공유하면 재고를 한 번만 조회하고 나머지 99개 요청도 결과를 함께 받습니다. 결제 후 남은 수량을 캐시에 쓰면 다음 고객은 바로 새 재고를 확인할 수 있습니다.
+
+## 기능
+
+### 쿼리와 구독
+
+- [타입 안전한 요청 공유](./docs/queries.en-US.md) — 한 클라이언트가 여러 결과 타입을 관리합니다. 같은 키의 동시 요청은 한 번의 조회를 공유하며 각 호출자는 `context`로 대기를 취소할 수 있습니다.
+- [쿼리 상태](./docs/queries.en-US.md) — `Snapshot()`으로 현재 상태를 읽고 `Updates()`로 로딩, 갱신, 오류를 구독합니다. 갱신에 실패해도 사용 가능한 데이터는 유지됩니다.
+- [여러 쿼리 구독](./docs/queries.en-US.md) — `Queries`는 입력 순서대로 상태를 반환하고 `QueriesWithCombine`은 원하는 타입의 결과로 조합합니다.
+- [구독 폴링](./docs/query-options.en-US.md#subscription-polling) — 같은 키의 구독은 양수인 `RefetchInterval` 중 가장 짧은 간격을 공유합니다. 로딩 중이면 해당 주기를 건너뛰고 활성 폴링 구독이 모두 종료되면 멈춥니다.
+- [무한 쿼리](./docs/infinite-queries.en-US.md) — `InfiniteQuery`는 커서로 페이지를 추가하고 이미 읽은 페이지를 갱신합니다. 요청에 실패하면 기존 페이지를 유지합니다.
+- [쿼리 정의 재사용](./docs/query-options.en-US.md) — `QueryDefinition`으로 키, 로더, 옵션을 공유합니다. `Disable`과 `SetEnabled`로 자동 로딩을 제어합니다.
+- [재시도와 시간 제한](./docs/query-options.en-US.md) — `QueryOptions`로 호출자마다 재시도 조건, 대기 간격, 제한 시간을 지정합니다.
+- [자동 일괄 처리](./docs/batching.en-US.md) — `Batcher`는 서로 다른 키의 요청을 묶습니다. `LoadMany`는 키 목록을 받아 입력 순서대로 결과를 반환합니다.
+
+### 캐시와 동기화
+
+- [조회와 미리 가져오기](./docs/cache.en-US.md) — `Fetch`는 최신 데이터를 기다리고 `Prefetch`는 캐시를 미리 채우며 `FetchWithExpiry`는 절대 만료 시각을 유지합니다.
+- [캐시 읽기와 쓰기](./docs/cache.en-US.md) — `Get`은 저장된 값을 읽고 `GetState`는 전체 상태를 반환합니다. `Set`은 새 값을 저장하고 구독자에게 알립니다.
+- [용량과 수명 주기](./docs/cache.en-US.md) — `MaxEntries`는 LRU 방식으로 용량을 제한합니다. `StaleTime`은 최신 상태 유지 시간, `MaxAge`는 데이터의 최대 수명, `GCTime`은 유휴 상태 정리 시점을 제어합니다.
+- [원자적 갱신](./docs/updates.en-US.md) — `Update`는 저장된 값을 변환합니다. 동시에 변경이 발생하면 `ErrUpdateConflict`를 반환하고 더 최근의 값을 보존합니다.
+- [뮤테이션](./docs/mutations.en-US.md) — `Mutation`으로 쓰기 상태를 관찰하고 성공 후 캐시를 동기화하며 관련 갱신을 기다릴 수 있습니다. 쓰기 오류와 동기화 오류는 별도로 보고됩니다.
+- [무효화와 갱신](./docs/invalidation.en-US.md) — `Invalidate`는 데이터를 오래된 상태로 표시하고 활성 구독이 있는 쿼리를 갱신합니다. `InvalidateAndWait`는 각 키의 결과를 기다립니다.
+- [쿼리 태그](./docs/query-tags.en-US.md) — 상세 정보, 목록, 합계에 같은 태그를 붙여 개별 캐시는 유지하면서 함께 갱신합니다.
+- [쿼리 필터](./docs/query-filters.en-US.md) — `QueryFilter`로 키, 태그 또는 조건에 따라 무효화, 갱신 대기, 로딩 취소, 결과 삭제 대상을 선택합니다.
+- [공유 캐시](./docs/shared-cache.en-US.md) — Redis 어댑터는 프로세스 간 공유, 코덱, 조건부 쓰기, 캐시 장애 시 원본 조회를 지원합니다.
+- [인스턴스 간 무효화](./docs/shared-invalidation.en-US.md) — 원격 키나 태그를 무효화하면 다른 인스턴스가 `WatchShared`로 알림을 받고 로컬 쿼리를 갱신합니다.
+
+### 동시성 제어와 관측성
+
+- [Executor 제한](./docs/execution.en-US.md) — 쿼리, 뮤테이션, 일괄 작업이 `Executor`를 공유합니다. `MaxConcurrent`는 실행 수를, `MaxQueued`는 FIFO 대기열 길이를 제한합니다. 한도를 넘으면 `ErrQueueFull`을 반환합니다.
+- [관측성](./docs/observability.en-US.md) — `client.Stats()`로 캐시 적중, 요청 병합, 로딩 시간, 실패, 재시도, 정리 횟수를 확인합니다.
+- [진단 이벤트](./docs/events.en-US.md) — `SubscribeEvents`로 키별 로딩 원인, 데이터 출처, 요청 합류, 결과 폐기를 추적합니다.
+
+## 성능
+
+[벤치마크 결과](./benchmarks/cache_matrix/results/2026-12-09-reusable-value-slot/report.md) · Apple M3 Pro · Go 1.27.1 · 워커 8개 · 미리 적재한 키 1,024개 · 4회 측정 중앙값
+
+| 작업 | 정책 | 처리량 (M ops/s) | ns/op | B/op | allocs/op |
+| --- | --- | ---: | ---: | ---: | ---: |
+| `Get` | 기본값 | **185.37** | 5.3945 | 0 | 0 |
+| `Get` | `MaxAge` (1h) | **102.31** | 9.7745 | 0 | 0 |
+| `Get` | `GCTime` (1h) | **119.96** | 8.336 | 0 | 0 |
+| `Get` | `MaxEntries` (1,024) | **3.42** | 292.25 | 0 | 0 |
+| `Set` | 기본값 | **25.05** | 39.915 | 0 | 0 |
+| `Set` | `MaxAge` (1h) | **22.30** | 44.84 | 0 | 0 |
+| `Set` | `GCTime` (1h) | **21.08** | 47.44 | 0 | 0 |
+| `Set` | `MaxEntries` (1,024) | **3.72** | 269.15 | 0 | 0 |
+
+<sub>처리량은 워커 8개의 합계입니다. 각 정책을 따로 측정했으며 만료나 퇴출은 발생하지 않았습니다.</sub>
+
+## 시작하기
+
+```go
+package main
+
+import (
+	"context"
+	"fmt"
+	"log"
+	"time"
+
+	"github.com/Waterkyuu/soroi"
+)
+
+// main shares one client across two queries with different result types.
+func main() {
+	ctx := context.Background()
+	client := soroi.NewClient(soroi.Options{StaleTime: time.Minute})
+	defer client.Close()
+
+	loadName := func(context.Context) (string, error) {
+		fmt.Println("loading name")
+		return "Retro", nil
+	}
+	loadStock := func(context.Context) (int, error) {
+		fmt.Println("loading stock")
+		return 10, nil
+	}
+
+	for range 2 {
+		name, err := soroi.Fetch(ctx, client, "retro:name", loadName)
+		if err != nil {
+			log.Fatal(err)
+		}
+		stock, err := soroi.Fetch(ctx, client, "retro:stock", loadStock)
+		if err != nil {
+			log.Fatal(err)
+		}
+		fmt.Printf("%s · %d in stock\n", name, stock)
+	}
+}
+```
+
+```text
+loading name
+loading stock
+Retro · 10 in stock
+Retro · 10 in stock
+```
+
+하나의 클라이언트가 `string`과 `int` 결과를 함께 관리합니다. 키마다 결과 타입이 정해지며 `Fetch`가 로더에서 타입을 추론합니다. 두 번째 반복에서는 두 값을 모두 캐시에서 읽습니다.
+
+## soroi는 어디에서 사용할 수 있나요?
+
+아래 예제는 모두 [`examples`](./examples/) 디렉터리에 있습니다.
+
+### 데스크톱 앱
+
+<sub>이 데스크톱 앱은 MyGo v1.0.0-beta.10으로 만들었습니다.</sub>
+
+#### 페이지별 캐시
+
+각 페이지에는 `projects/page/1`과 같은 고유 키가 있습니다. 1페이지와 2페이지를 열면 원본 데이터를 두 번 요청합니다. 1페이지로 돌아가거나 목록을 다시 열면 `Snapshot()`이 행을 즉시 표시하고 **Source requests**는 **2**로 유지됩니다.
+
+![페이지별 캐시](./assets/soroi-mygo-cache.gif)
+
+#### 태그로 자동 갱신
+
+프로젝트 상세 정보와 승인 대기 건수는 서로 다른 키를 쓰지만 `project:northstar` 태그를 공유합니다. **Approve project**를 누르면 태그를 한 번만 무효화합니다. 새 데이터를 받는 동안 두 카드에 이전 값이 남아 있습니다. 이후 상태는 **Approved**로 바뀌고 대기 건수는 **1에서 0으로** 줄어듭니다.
+
+![태그로 자동 갱신](./assets/soroi-mygo-auto-refresh.gif)
+
+#### 여러 화면의 중복 요청 통합
+
+개요, 프로젝트 선택기, 미리보기가 각각 `projects/page/1`을 구독합니다. 첫 화면에서 시작한 요청에 나머지 두 화면이 합류합니다. 세 화면이 같은 결과를 받고 `client.Stats()`에 **요청 병합 2회, 로드 1회**가 기록됩니다.
+
+![여러 화면의 중복 요청 통합](./assets/soroi-mygo-request-merging.gif)
+
+### CLI
+
+<sub>이 명령줄 도구는 Go 표준 라이브러리를 사용합니다.</sub>
+
+#### Matchday
+
+Matchday는 **일괄 호출 한 번**으로 100경기의 점수를 시청자 10,000명에게 전달합니다. 42번 경기에서 추가 시간에 골이 터지면 해당 경기를 보는 100명에게만 새 점수가 전달됩니다.
+
+![해당 경기를 보는 100명만 새 점수를 받는 모습](./assets/soroi-cli-matchday.gif)
+
+#### 프로젝트 일괄 조회
+
+`LoadMany`에 전달한 프로젝트 ID 6개 중 2개가 중복됩니다. 서로 다른 ID 4개를 **HTTP 요청 한 번**으로 조회하고 원래 순서대로 결과 6개를 반환합니다.
+
+![프로젝트 일괄 조회](./assets/soroi-cli-batching.gif)
+
+### TUI
+
+<sub>이 터미널 인터페이스는 Bubble Tea v2.3.0으로 만들었습니다.</sub>
+
+Swarm의 불빛 10,000개는 각자 구독을 갖지만 처음에 데이터를 **한 번만** 불러옵니다. 스페이스바로 대형을 바꾸거나 `R`을 눌러 soroi가 뒤늦게 도착한 응답을 버리는 과정을 확인할 수 있습니다.
+
+![이전 응답이 도착해도 새 대형을 유지하는 Swarm](./assets/soroi-tui-swarm.gif)
+
+### 웹 서버
+
+<sub>이 웹 서버는 Go의 net/http 패키지를 사용합니다.</sub>
+
+스케이트보드 판매 서비스는 재고 조회 100건을 한 번의 읽기로 처리하고 주문은 개별 처리합니다. 마지막 제품이 팔린 뒤 이어지는 조회 100건은 모두 캐시에서 응답합니다.
+
+![재고를 한 번만 조회하고 품절 후 100건은 캐시에서 처리](./assets/soroi-server.gif)
+
+#### Next.js 16.5
+
+프런트엔드 개발자이고 Next.js를 좋아한다면 Next.js 16.5에서 soroi를 사용할 수 있습니다. 아래 예제를 살펴보세요.
+
+<sub>Next.js 16.5.1과 TypeScript로 화면을 만들고 Go로 라우트를 구현했습니다.</sub>
+
+Fractal lab에서 같은 줄리아 집합을 동시에 10번 요청해도 실험적 Go 라우트가 **PNG를 한 번만 생성**합니다. 1분 안에 다시 10번 요청하면 모두 캐시에 적중합니다.
+
+![이미지 렌더링 1회와 캐시 적중 10회](./assets/soroi-next.gif)
+
+### 로컬 Go 서비스
+
+<sub>Wails v3.1.0으로 React 19 화면과 로컬 Go 서비스를 연결했습니다.</sub>
+
+Disk Inspector의 패널 5개가 폴더를 한 번 스캔한 결과를 공유합니다. 두 번째 창을 열고 100MB 파일을 추가하면 한 번만 더 스캔해 두 창을 갱신합니다.
+
+![한 번의 추가 스캔으로 두 창을 갱신하는 Disk Inspector](./assets/soroi-wails.gif)
+
+### MCP
+
+<sub>서버와 클라이언트는 MCP Go SDK v1.8.0으로 구현했습니다.</sub>
+
+PR Mission Control은 모의 CI 데이터로 Model Context Protocol 서버와 클라이언트를 메모리에서 실행합니다. 인증 정보가 필요 없습니다.
+
+#### MCP 서버
+
+서버는 PR #42의 CI 보고서를 한 번만 읽어 `get_pr_checks`와 `get_failed_jobs` 호출 총 40건에 응답합니다.
+
+#### MCP 클라이언트
+
+PR #42가 검사를 통과하면 클라이언트는 리소스를 한 번만 다시 읽어 구독자 100명 모두에게 전달합니다. PR #43은 갱신되지 않습니다.
+
+```text
+SERVER  PR #42   40 calls across 2 tools   1 CI read
+CHECKS  PR #42   FAILED   lint, unit
+CLIENT  PR #42   100 watchers   1 resources/read
+UPDATE  PR #42   PASSED   1 refresh   100 watchers updated
+OTHER   PR #43   0 refreshes
+```
+
+### Redis
+
+<sub>go-redis v9.23.0으로 Redis에 연결합니다.</sub>
+
+soroi는 프로세스 메모리에 결과를 캐시합니다. 이 예제에서는 선택적으로 추가할 수 있는 Redis 어댑터를 사용해 두 클라이언트가 같은 사용자 프로필을 공유합니다.
+
+```text
+source: loading user 7
+A first: Alice, shared hits: 0
+B first: Alice, shared hits: 1
+A again: Alice, shared hits: 1
+```
+
+A는 원본에서 프로필을 읽고 B는 Redis에서 가져옵니다. A가 다시 조회하면 로컬 메모리에서 읽습니다.
+
+## 기여하기
+
+개발 환경 설정, 테스트, 풀 리퀘스트 제출 방법은 [기여 가이드](./CONTRIBUTING.md)를 참고하세요.
+
+## 라이선스
+
+[MIT](./LICENSE)
