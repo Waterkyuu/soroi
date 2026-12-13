@@ -1,7 +1,8 @@
 <div align="center">
-  <img src="./assets/soroi-ribbon.png" alt="soroi" width="160" />
+  <img src="./assets/soroi-ribbon.png" alt="Soroi" width="160" />
 
-  <h1>soroi</h1>
+  <h1>Soroi</h1>
+  <p lang="ja"><em>揃い（そろい）</em></p>
 
   <p><strong>Manage data queries, request deduplication, cache reads and writes, retries, and automatic batching</strong></p>
   <p>A typed, dependency-free query client for Go 1.22 and later</p>
@@ -26,18 +27,20 @@ go get github.com/Waterkyuu/soroi
 
 ## Why use soroi?
 
-If you like how TanStack Query manages query state, singleflight merges duplicate requests, or Otter caches data in memory, you’ll like soroi. It’s a fast, powerful, and lightweight all-in-one query library for Go. It gives you the tools to manage queries, retry failed requests, merge duplicate requests, poll for updates, and refresh data automatically.
+If you like how TanStack Query manages query state, singleflight merges duplicate requests, Otter caches data in memory, dataloadgen batches reads, retry-go backs off between retries, or semaphore limits concurrency, you’ll like soroi.
+
+It’s a fast, powerful, and lightweight all-in-one query library for Go. It gives you the tools to manage queries, retry failed requests, merge duplicate requests, poll for updates, and refresh data automatically.
 
 | Library | What it does | How soroi handles it |
 | --- | --- | --- |
-| [TanStack Query](https://tanstack.com/query/latest/docs/framework/react/overview) | Tracks queries, mutations, and background refreshes | `Query` shares state across subscribers. `Mutation` can refresh related queries after a write. |
-| [singleflight](https://pkg.go.dev/golang.org/x/sync/singleflight) | Shares one in-flight call per key | Concurrent `Fetch` and `Query` calls for the same key share a load. |
-| [Otter v2](https://github.com/maypok86/otter) | Loads, refreshes, and expires cached data | `StaleTime` controls freshness, `MaxAge` limits data age, and `GCTime` removes idle entries. |
-| [Ristretto](https://github.com/dgraph-io/ristretto) | Uses admission and eviction policies to manage a cost budget | `MaxEntries` bounds the number of retained results with LRU eviction. |
-| [dataloadgen](https://github.com/vikstrous/dataloadgen) | Batches lookups with a generic DataLoader | `Batcher` groups distinct keys. `LoadMany` returns results in input order. |
-| [gocache](https://github.com/eko/gocache) | Chains cache stores | `SharedStore` connects the local cache to a shared store such as Redis. |
-| [retry-go](https://github.com/avast/retry-go) | Retries failed operations with backoff | `RetryIf` selects retryable errors and `RetryDelay` controls the delay. |
-| [semaphore](https://pkg.go.dev/golang.org/x/sync/semaphore) | Limits concurrent access to a resource | `Executor` bounds both concurrent work and the waiting queue. |
+| TanStack Query | Tracks queries, mutations, and background refreshes | `Query` shares state across subscribers. `Mutation` can refresh related queries after a write. |
+| singleflight | Shares one in-flight call per key | Concurrent `Fetch` and `Query` calls for the same key share a load. |
+| Otter v2 | Loads, refreshes, and expires cached data | `StaleTime` controls freshness, `MaxAge` limits data age, and `GCTime` removes idle entries. |
+| Ristretto | Uses admission and eviction policies to manage a cost budget | `MaxEntries` bounds the number of retained results with LRU eviction. |
+| dataloadgen | Batches lookups with a generic DataLoader | `Batcher` groups distinct keys. `LoadMany` returns results in input order. |
+| gocache | Chains cache stores | `SharedStore` connects the local cache to a shared store such as Redis. |
+| retry-go | Retries failed operations with backoff | `RetryIf` selects retryable errors and `RetryDelay` controls the delay. |
+| semaphore | Limits concurrent access to a resource | `Executor` bounds both concurrent work and the waiting queue. |
 
 Imagine 100 shoppers checking the same skateboard. Give each handler the same client and stock key. One read reaches the store, 99 requests share the result, and the next shopper sees the updated count as soon as checkout publishes it.
 

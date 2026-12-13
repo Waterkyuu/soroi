@@ -1,7 +1,8 @@
 <div align="center">
-  <img src="./assets/soroi-ribbon.png" alt="soroi" width="160" />
+  <img src="./assets/soroi-ribbon.png" alt="Soroi" width="160" />
 
-  <h1>soroi</h1>
+  <h1>Soroi</h1>
+  <p lang="ja"><em>揃い（そろい）</em></p>
 
   <p><strong>Gestiona consultas, deduplicación de solicitudes, lecturas y escrituras en caché, reintentos y procesamiento automático por lotes</strong></p>
   <p>Un cliente de consultas con seguridad de tipos y sin dependencias externas para Go 1.22 o posterior</p>
@@ -26,18 +27,20 @@ go get github.com/Waterkyuu/soroi
 
 ## ¿Por qué usar soroi?
 
-Si te gustan la gestión del estado de las consultas de TanStack Query, la deduplicación de solicitudes de singleflight o la caché en memoria de Otter, te gustará soroi. Es una biblioteca de consultas todo en uno para Go, rápida, potente y ligera. Te ofrece herramientas para gestionar consultas, reintentar solicitudes fallidas, agrupar solicitudes duplicadas, consultar datos periódicamente y actualizarlos de forma automática.
+Si te gustan la gestión del estado de las consultas de TanStack Query, la deduplicación de solicitudes de singleflight, la caché en memoria de Otter, las cargas por lotes de dataloadgen, las esperas progresivas de retry-go o el control de concurrencia de semaphore, te gustará soroi.
+
+Es una biblioteca de consultas todo en uno para Go, rápida, potente y ligera. Te ofrece herramientas para gestionar consultas, reintentar solicitudes fallidas, agrupar solicitudes duplicadas, consultar datos periódicamente y actualizarlos de forma automática.
 
 | Biblioteca | Función principal | Cómo lo hace soroi |
 | --- | --- | --- |
-| [TanStack Query](https://tanstack.com/query/latest/docs/framework/react/overview) | Gestiona consultas, mutaciones y actualizaciones en segundo plano | `Query` comparte el estado y `Mutation` puede actualizar consultas relacionadas después de escribir. |
-| [singleflight](https://pkg.go.dev/golang.org/x/sync/singleflight) | Agrupa llamadas simultáneas con la misma clave | `Fetch` y `Query` comparten una carga en curso para la misma clave. |
-| [Otter v2](https://github.com/maypok86/otter) | Carga, actualiza y caduca datos en caché | `StaleTime` controla la vigencia, `MaxAge` limita la antigüedad y `GCTime` elimina entradas inactivas. |
-| [Ristretto](https://github.com/dgraph-io/ristretto) | Gestiona la admisión y expulsión según un presupuesto de coste | `MaxEntries` limita el número de entradas con expulsión LRU. |
-| [dataloadgen](https://github.com/vikstrous/dataloadgen) | Agrupa lecturas con un DataLoader genérico | `Batcher` agrupa claves distintas y `LoadMany` devuelve los resultados en el orden original. |
-| [gocache](https://github.com/eko/gocache) | Encadena varios almacenes de caché | `SharedStore` combina la caché local con un almacén compartido como Redis. |
-| [retry-go](https://github.com/avast/retry-go) | Reintenta operaciones con esperas progresivas | `RetryIf` elige los errores y `RetryDelay` controla la espera. |
-| [semaphore](https://pkg.go.dev/golang.org/x/sync/semaphore) | Limita el acceso simultáneo a un recurso | `Executor` limita las tareas activas y en cola. |
+| TanStack Query | Gestiona consultas, mutaciones y actualizaciones en segundo plano | `Query` comparte el estado y `Mutation` puede actualizar consultas relacionadas después de escribir. |
+| singleflight | Agrupa llamadas simultáneas con la misma clave | `Fetch` y `Query` comparten una carga en curso para la misma clave. |
+| Otter v2 | Carga, actualiza y caduca datos en caché | `StaleTime` controla la vigencia, `MaxAge` limita la antigüedad y `GCTime` elimina entradas inactivas. |
+| Ristretto | Gestiona la admisión y expulsión según un presupuesto de coste | `MaxEntries` limita el número de entradas con expulsión LRU. |
+| dataloadgen | Agrupa lecturas con un DataLoader genérico | `Batcher` agrupa claves distintas y `LoadMany` devuelve los resultados en el orden original. |
+| gocache | Encadena varios almacenes de caché | `SharedStore` combina la caché local con un almacén compartido como Redis. |
+| retry-go | Reintenta operaciones con esperas progresivas | `RetryIf` elige los errores y `RetryDelay` controla la espera. |
+| semaphore | Limita el acceso simultáneo a un recurso | `Executor` limita las tareas activas y en cola. |
 
 Imagina que 100 personas consultan a la vez las existencias del mismo monopatín. Si los controladores comparten cliente y clave, una sola lectura sirve a las 100 solicitudes. Cuando se confirma una compra y se publica la cantidad restante, el siguiente comprador ya ve el dato actualizado.
 

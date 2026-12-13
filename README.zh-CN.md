@@ -1,7 +1,8 @@
 <div align="center">
-  <img src="./assets/soroi-ribbon.png" alt="soroi" width="160" />
+  <img src="./assets/soroi-ribbon.png" alt="Soroi" width="160" />
 
-  <h1>soroi</h1>
+  <h1>Soroi</h1>
+  <p lang="ja"><em>[揃い（そろい）]</em></p>
 
   <p><strong>管理数据查询、请求去重、缓存读写、重试与自动批处理</strong></p>
   <p>面向 Go 1.22 及以上版本的类型安全查询客户端，核心库零外部依赖</p>
@@ -26,18 +27,20 @@ go get github.com/Waterkyuu/soroi
 
 ## 为什么用 soroi？
 
-如果你喜欢 TanStack Query 的查询状态管理、singleflight 的请求合并，或 Otter 的内存缓存，你也会喜欢 soroi。它是一个快速、强大且轻量的一体化 Go 查询库，提供丰富的工具，帮你管理应用中的数据查询、失败重试、请求合并、轮询和自动刷新。
+如果你喜欢 TanStack Query 的查询状态管理、singleflight 的请求合并、Otter 的内存缓存、dataloadgen 的批量加载、retry-go 的重试退避，或 semaphore 的并发控制，你也会喜欢 soroi。
+
+它是一个快速、强大且轻量的一体化 Go 查询库，提供丰富的工具，帮你管理应用中的数据查询、失败重试、请求合并、轮询和自动刷新。
 
 | 库 | 主要做法 | soroi 中的对应能力 |
 | --- | --- | --- |
-| [TanStack Query](https://tanstack.com/query/latest/docs/framework/react/overview) | 管理查询、写入和后台刷新 | `Query` 让多个订阅者共享状态，`Mutation` 可在写入成功后刷新关联查询。 |
-| [singleflight](https://pkg.go.dev/golang.org/x/sync/singleflight) | 同一个键的并发调用共享一次执行 | `Fetch` 和 `Query` 同时请求同一个键时，只触发一次加载。 |
-| [Otter v2](https://github.com/maypok86/otter) | 自动加载、刷新和清理过期数据 | `StaleTime` 控制新鲜期，`MaxAge` 限制数据年龄，`GCTime` 清理闲置条目。 |
-| [Ristretto](https://github.com/dgraph-io/ristretto) | 按成本预算管理缓存准入和淘汰 | `MaxEntries` 按条目数限制容量，使用 LRU 淘汰。 |
-| [dataloadgen](https://github.com/vikstrous/dataloadgen) | 用泛型 DataLoader 批量加载数据 | `Batcher` 合并不同键的请求，`LoadMany` 按输入顺序返回结果。 |
-| [gocache](https://github.com/eko/gocache) | 将多个缓存存储串联起来 | 通过 `SharedStore` 将本地缓存与 Redis 等共享存储配合使用。 |
-| [retry-go](https://github.com/avast/retry-go) | 为失败的操作设置重试和退避策略 | `RetryIf` 指定哪些错误可以重试，`RetryDelay` 控制重试间隔。 |
-| [semaphore](https://pkg.go.dev/golang.org/x/sync/semaphore) | 限制同时访问资源的任务数 | `Executor` 同时限制并发数和排队数。 |
+| TanStack Query | 管理查询、写入和后台刷新 | `Query` 让多个订阅者共享状态，`Mutation` 可在写入成功后刷新关联查询。 |
+| singleflight | 同一个键的并发调用共享一次执行 | `Fetch` 和 `Query` 同时请求同一个键时，只触发一次加载。 |
+| Otter v2 | 自动加载、刷新和清理过期数据 | `StaleTime` 控制新鲜期，`MaxAge` 限制数据年龄，`GCTime` 清理闲置条目。 |
+| Ristretto | 按成本预算管理缓存准入和淘汰 | `MaxEntries` 按条目数限制容量，使用 LRU 淘汰。 |
+| dataloadgen | 用泛型 DataLoader 批量加载数据 | `Batcher` 合并不同键的请求，`LoadMany` 按输入顺序返回结果。 |
+| gocache | 将多个缓存存储串联起来 | 通过 `SharedStore` 将本地缓存与 Redis 等共享存储配合使用。 |
+| retry-go | 为失败的操作设置重试和退避策略 | `RetryIf` 指定哪些错误可以重试，`RetryDelay` 控制重试间隔。 |
+| semaphore | 限制同时访问资源的任务数 | `Executor` 同时限制并发数和排队数。 |
 
 假设 100 位顾客同时查看同一款滑板的库存。只要各个请求共用一个客户端和同一个库存键，就只需查一次库存，另外 99 个请求共享结果。结账后把剩余数量写入缓存，下一位顾客就能看到最新库存。
 
