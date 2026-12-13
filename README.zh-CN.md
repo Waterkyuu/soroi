@@ -27,7 +27,7 @@ go get github.com/Waterkyuu/soroi
 
 ## 为什么用 soroi？
 
-如果你喜欢 TanStack Query 的查询状态管理、singleflight 的请求合并、Otter 的内存缓存、dataloadgen 的批量加载、retry-go 的重试退避，或 semaphore 的并发控制，你也会喜欢 soroi。❤️
+如果你喜欢 TanStack Query 的查询状态管理、singleflight 的请求合并、Otter 的内存缓存、dataloadgen 的批量加载、retry-go 的重试退避，或 semaphore 的并发控制，你也会喜欢 soroi❤️。
 
 它是一个快速、强大且轻量的一体化 Go 查询库，提供丰富的工具，帮你管理应用中的数据查询、失败重试、请求合并、轮询和自动刷新。
 
