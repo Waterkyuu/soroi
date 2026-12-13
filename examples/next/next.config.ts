@@ -1,3 +1,4 @@
+import type { NextConfig } from "next"
 import { fileURLToPath } from "node:url"
 
 export default {
@@ -5,4 +6,4 @@ export default {
   // Include the local soroi module referenced by go.mod.
   turbopack: { root: fileURLToPath(new URL("../../", import.meta.url)) },
   devIndicators: false,
-}
+} satisfies NextConfig
