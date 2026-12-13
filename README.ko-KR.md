@@ -27,7 +27,7 @@ go get github.com/Waterkyuu/soroi
 
 ## soroi를 사용하는 이유
 
-TanStack Query의 쿼리 상태 관리, singleflight의 중복 요청 병합, Otter의 인메모리 캐시, dataloadgen의 일괄 조회, retry-go의 재시도 백오프, semaphore의 동시성 제어를 좋아한다면 soroi도 좋아하실 겁니다.
+TanStack Query의 쿼리 상태 관리, singleflight의 중복 요청 병합, Otter의 인메모리 캐시, dataloadgen의 일괄 조회, retry-go의 재시도 백오프, semaphore의 동시성 제어를 좋아한다면 soroi도 좋아하실 겁니다 ❤️.
 
 soroi는 빠르고 강력하면서도 가벼운 Go용 올인원 쿼리 라이브러리입니다. 애플리케이션의 쿼리 관리, 실패한 요청 재시도, 중복 요청 병합, 폴링, 자동 새로 고침을 위한 다양한 도구를 제공합니다.
 

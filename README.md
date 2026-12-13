@@ -27,7 +27,7 @@ go get github.com/Waterkyuu/soroi
 
 ## Why use soroi?
 
-If you like how TanStack Query manages query state, singleflight merges duplicate requests, Otter caches data in memory, dataloadgen batches reads, retry-go backs off between retries, or semaphore limits concurrency, you’ll like soroi.
+If you like how TanStack Query manages query state, singleflight merges duplicate requests, Otter caches data in memory, dataloadgen batches reads, retry-go backs off between retries, or semaphore limits concurrency, you’ll like soroi ❤️.
 
 It’s a fast, powerful, and lightweight all-in-one query library for Go. It gives you the tools to manage queries, retry failed requests, merge duplicate requests, poll for updates, and refresh data automatically.
 
