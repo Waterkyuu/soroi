@@ -1,14 +1,12 @@
-# 分页追加查询
+# 追加下一页，保留已有列表
 
 [English](infinite-queries.en-US.md)
 
-`InfiniteQuery` 用于任务列表的“加载更多”：每次请求追加一页，保留已经展示的页。返回的 Handle 提供累积数据、加载状态、错误，以及是否还有下一页。
+任务列表只有一行。用户再点一次「加载更多」，应该添上一行，保留第一行。服务端不再给出游标时，按钮消失。
 
-## 使用方式
+## 从一页响应中取出游标
 
-### 创建分页查询
-
-先定义一次取页请求返回的数据类型：
+在包级别定义响应类型。即使这一页只有一行，也可能还有下一页。判断依据是游标。
 
 ```go
 // TaskPage is one response from the task service.
@@ -20,9 +18,7 @@ type TaskPage struct {
 }
 ```
 
-以下片段放在导入 `context`、`fmt` 和 `soroi` 的 `main` 函数内。这里创建 Client，并用两个固定响应定义 `fetchPage`；接入业务时，将函数体替换为实际后端请求。
-
-`InfiniteQuery` 返回 `*InfiniteQueryHandle[TaskPage, string]`，两个类型均从参数推断。示例传入 `Disable: true`，创建时只订阅、不加载，再通过 `FetchNextPage` 显式加载第一页。省略该配置时，会在后台加载缺失或过期的数据。
+在 `main` 中，第一次请求传入空游标。示例服务只返回一次 `"next"`。对接真实接口时替换这个函数，传递游标和上下文。
 
 ```go
 client := soroi.NewClient(soroi.Options{})
@@ -35,7 +31,11 @@ fetchPage := func(_ context.Context, cursor string) (TaskPage, error) {
 	}
 	return TaskPage{Items: []string{"Fix tests"}}, nil
 }
+```
 
+## 整张列表用一个键
+
+```go
 tasks := soroi.InfiniteQuery(
 	client,
 	"tasks",
@@ -49,147 +49,34 @@ tasks := soroi.InfiniteQuery(
 defer tasks.Close()
 ```
 
-各参数的用途如下：
+键标识整张列表，应包含筛选条件。第三个参数是首页游标。回调返回下一个游标和是否还有下一页。设置 `Disable` 后，首次点击才会加载第一页。
 
-| 参数 | 使用方式 |
-| --- | --- |
-| `client` | 在使用方之间共享缓存页和进行中的请求；复用应用拥有的 Client |
-| `key` | 标识完整列表；筛选条件、每页条数和身份范围影响结果时，应包含在 key 中 |
-| `initialPageParam` | 第一次请求的参数；这里用 `""` 表示第一页 |
-| `fetchPage` | `func(context.Context, Param) (Page, error)`，使用传入参数获取一页 |
-| `getNextPageParam` | `func(PageContext[Page, Param]) (Param, bool)`，根据页和请求参数计算下一次参数；false 表示分页结束 |
-| `options` | 零个或一个现有 `QueryOptions`，省略的配置继承 Client 策略 |
-
-变化的游标由分页序列管理，不放入列表 key。每页条数在后端请求中配置，并包含在 key 中，不需要单独的分页配置项。继续加载标记为 true 时，零值也可以作为有效分页参数。
-
-### 计算下一页参数
-
-继续加载回调接收一个 `PageContext[Page, Param]` 值。`Page` 是响应类型，`Param` 是请求参数类型。根据分页规则读取所需字段：
-
-| 字段 | 含义 |
-| --- | --- |
-| `LastPage` | 最后一个成功加载的响应 |
-| `AllPages` | 按请求顺序排列的所有成功加载的响应，包含 `LastPage` |
-| `LastPageParam` | 加载 `LastPage` 时使用的请求参数 |
-| `AllPageParams` | 与 `AllPages` 一一对应、顺序一致的参数，包含 `LastPageParam` |
-
-追加或读取状态时，上下文描述保留的序列。刷新时，它只描述本次已成功重新加载的前缀，不包含旧页及其参数。所有字段均应只读，包括切片及其嵌套值。回调必须为纯函数，可能被并发调用。
-
-后端只返回数组、不返回游标时，可以根据 `LastPageParam` 计算下一次 offset。以下片段复用创建步骤中的 `client` 和 `ctx`，模拟响应不足 `pageSize` 条即结束分页的后端：
+## 观察连续两次点击
 
 ```go
-pageSize := 2
-titles := []string{"Write docs", "Fix tests", "Publish release"}
-fetchItems := func(_ context.Context, offset int) ([]string, error) {
-	if offset >= len(titles) {
-		return []string{}, nil
-	}
-	return titles[offset:min(offset+pageSize, len(titles))], nil
-}
-offsetTasks := soroi.InfiniteQuery(
-	client,
-	"tasks-offset-size-2",
-	0,
-	fetchItems,
-	func(page soroi.PageContext[[]string, int]) (int, bool) {
-		return page.LastPageParam + len(page.LastPage), len(page.LastPage) == pageSize
-	},
-	soroi.QueryOptions{Disable: true},
-)
-defer offsetTasks.Close()
-
 for range 2 {
-	if _, err := offsetTasks.FetchNextPage(ctx); err != nil {
+	data, err := tasks.FetchNextPage(ctx)
+	if err != nil {
 		panic(err)
 	}
+	fmt.Println("pages:", len(data.Pages), "more:", tasks.Snapshot().HasNextPage)
 }
-fmt.Println(offsetTasks.Snapshot().Data.PageParams) // [0 2]
-```
-
-游标回调只需读取 `page.LastPage`；offset 回调还可读取 `page.LastPageParam`。不使用的字段无需占位。回调返回 `(Param, bool)`，false 表示分页结束。
-
-### 加载第一页或下一页
-
-`FetchNextPage(ctx)` 等待取页完成，返回 `(InfiniteData[TaskPage, string], error)`。尚无数据时加载第一页；后续调用每次追加一页。下面复用创建步骤中的 `tasks` 和 `ctx`：
-
-```go
-data, err := tasks.FetchNextPage(ctx)
-if err != nil {
-	fmt.Println("Load failed:", err)
-	return
-}
-fmt.Println("pages:", len(data.Pages))
-```
-
-`data.Pages` 保存所有已加载的响应，`data.PageParams` 保存一一对应的请求参数。请求失败时保留已有缓存页；没有下一页时，返回当前数据和 nil，不再请求后端。TUI 中应将这类阻塞调用放入异步命令执行。
-
-### 读取当前数据和状态
-
-`Snapshot()` 立即返回 `InfiniteSnapshot[TaskPage, string]`，不会发起或等待请求。加载完成后，可按顺序展示累积页：
-
-```go
-state := tasks.Snapshot()
-for _, page := range state.Data.Pages {
+for _, page := range tasks.Snapshot().Data.Pages {
 	fmt.Println(page.Items)
 }
-fmt.Println("has next:", state.HasNextPage)
 ```
 
-| 字段 | 使用方式 |
-| --- | --- |
-| `Data.Pages` | 按顺序展示已加载的页 |
-| `Data.PageParams` | 读取每一页对应的请求参数 |
-| `HasData` | 区分已有可用数据与尚无结果的初始查询 |
-| `HasNextPage` | 控制“加载更多”是否可用；尚无数据或已到最后一页时为 false |
-| `Fetching` | 判断是否正在执行首次加载、追加或刷新 |
-| `FetchingNextPage` | 单独展示“正在加载下一页”的提示 |
-| `Err` | 展示最近一次请求错误，同时继续展示仍可用的数据 |
-
-`InfiniteSnapshot` 嵌入现有 `Snapshot[InfiniteData[Page, Param]]`，`Status`、`Stale`、`UpdatedAt` 和 `ExpiresAt` 沿用普通查询的含义。缓存数据由使用方共享，必须只读。
-
-### 订阅状态更新
-
-`Updates()` 返回 `InfiniteSnapshot` 通道。界面通过该通道消费状态，加载按钮等操作另外调用 `FetchNextPage` 或 `Refetch`：
-
-```go
-for state := range tasks.Updates() {
-	fmt.Println(state.Data.Pages, state.FetchingNextPage, state.Err)
-}
+```text
+pages: 1 more: true
+pages: 2 more: false
+[Write docs]
+[Fix tests]
 ```
 
-通道提供初始和最新状态，慢速接收方可能跳过中间变化。循环会持续等待更新，直到订阅关闭；只需读取一次当前值时使用 `Snapshot()`。
+`FetchNextPage` 返回累积列表。按顺序展示 `Data.Pages`。在 `InfiniteSnapshot` 中，`Data.PageParams[i]` 是取得第 `i` 页时用的参数，页内的 `NextCursor` 则用于下一页。
 
-### 刷新已加载的页
-
-`Refetch(ctx)` 等待刷新完成，返回与 `FetchNextPage` 相同的 `InfiniteData` 类型。它从初始参数重新取页，并根据新响应计算后续游标，而不是再追加一页：
-
-```go
-if _, err := tasks.Refetch(ctx); err != nil {
-	fmt.Println("Refresh failed:", err)
-	return
-}
-```
-
-一次刷新最多重取当前页数；提前到达末页时缩短列表。完整替换成功前继续展示旧页；刷新失败时保留旧列表并报告错误。
-
-### 控制自动加载和释放订阅
-
-`SetEnabled(true)` 启用缺失或过期数据的自动加载，并参与轮询。下面让创建步骤中禁用的 Handle 恢复自动加载：
-
-```go
-if err := tasks.SetEnabled(true); err != nil {
-	fmt.Println("Enable failed:", err)
-	return
-}
-```
-
-`SetEnabled(false)` 只禁用当前使用方的自动加载，仍然接收共享更新，显式 `FetchNextPage` 和 `Refetch` 也仍会执行。已经开始的请求和其他使用方不受影响。
-
-使用方离开时调用 `tasks.Close()`，通常在创建后立即注册 `defer tasks.Close()`。它释放当前订阅及其轮询参与权，不取消共享请求；已接收的状态处理完后关闭更新通道。应用退出时关闭 Client。
-
-## 完整示例
-
-将程序保存为已引入 soroi 的 Go 模块中的 `main.go`，在该目录运行 `go run .`。程序加载两页，随后展示保留下来的任务标题：
+<details>
+<summary>完整示例 · main.go</summary>
 
 ```go
 package main
@@ -247,14 +134,17 @@ func main() {
 }
 ```
 
-预期输出：
+</details>
 
-```text
-pages: 1 more: true
-pages: 2 more: false
-[Write docs]
-[Fix tests]
-```
+## 根据快照控制按钮
+
+第一次点击传入 `""`，第二次传入 `"next"`。返回的 `InfiniteData` 里，`PageParams` 保存了这两次输入，分别对应两页内容。追加时根据 `FetchingNextPage` 在末行旁显示加载指示。整张列表刷新时，`Fetching` 为真，`FetchingNextPage` 为假。
+
+继续加载回调可以借助 `LastPageParam` 检查游标是否前进。`AllPages` 和 `AllPageParams` 包含最后一页。整表刷新时，它们只包含本轮已经成功重新加载的部分。
+
+## 刷新期间如何保留已读内容
+
+`Refetch` 从初始参数开始刷新已加载序列。第一页内容变化时，后续游标也可能变化。刷新过程中暂停追加。收到 `ErrQueryBusy` 时，等正在进行的操作结束后再接受下一次点击。
 
 ## 配置说明
 
@@ -285,8 +175,4 @@ pages: 2 more: false
 - 现有 `Get`、`Set`、`Update`、`Invalidate`、`InvalidateAndWait`、`Cancel` 和 `Remove` 操作列表 key。手动修改时复制相关数据，保持 `Pages` 和 `PageParams` 等长且顺序对应。
 - 分页向前追加，是否结束由继续加载标记决定，与单页数据长度无关。
 
-## 完整示例与相关文档
-
-- [查询](queries.zh-CN.md)：普通订阅与共享取消规则。
-- [失效与刷新](invalidation.zh-CN.md)：写入后刷新并等待结果。
-- [原子缓存更新](updates.zh-CN.md)：修改缓存页，避免覆盖并发变化。
+[观察状态变化](queries.zh-CN.md) · [重试失败的分页请求](query-options.zh-CN.md)

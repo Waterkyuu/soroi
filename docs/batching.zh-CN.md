@@ -1,16 +1,163 @@
-# 自动批量加载
+# 四个位置，两次批量请求
 
 [English](batching.en-US.md)
 
-`Batcher[K, V]` 将不同 key 的并发加载请求收集为一批，并调用业务提供的 `BatchFunc`。该功能适用于支持批量查询的数据源，例如 SQL `WHERE id IN (...)` 或批量 HTTP 接口。
+商品网格按 `43, 42, 43, 99` 的顺序展示商品。后端每次最多接收两个不同的 ID，99 号商品不存在。页面仍需要按原顺序拿到四行结果。
 
-业务负责实现批量查询；soroi 不探测后端能力，也不生成 SQL。批量函数内部逐个调用单对象接口时，后端调用次数不会减少。
+## 为每个不同的键返回一个结果
 
-## 快速开始
+```go
+var calls atomic.Int32
+products, err := soroi.NewBatcher(
+	context.Background(),
+	func(_ context.Context, ids []int) (map[int]soroi.BatchResult[string], error) {
+		calls.Add(1)
+		results := make(map[int]soroi.BatchResult[string], len(ids))
+		for _, id := range ids {
+			if id == 99 {
+				results[id] = soroi.BatchResult[string]{Err: errors.New("product not found")}
+				continue
+			}
+			results[id] = soroi.BatchResult[string]{Data: fmt.Sprintf("product %d", id)}
+		}
+		return results, nil
+	},
+	soroi.BatchOptions{Wait: time.Hour, MaxBatchSize: 2},
+)
+if err != nil {
+	panic(err)
+}
+defer products.Close()
+```
 
-以下示例通过两个 `Query` 加载不同商品，并共享一次批量回调。将代码保存为已导入 soroi 的 Go 模块中的 `main.go`，运行 `go run .`。
+`NewBatcher` 从回调推断键是整数、结果是字符串。创建收集器时不会访问数据源。回调用映射返回数据，后端按什么顺序返回都可以。商品不存在时给这个 ID 填写 `Err`。如果直接返回回调级别的错误，整批都会失败。
 
-示例使用 `Wait: time.Hour` 和 `MaxBatchSize: 2`，由达到数量上限触发执行，使输出不依赖短暂的计时窗口。实际配置应使用符合加载延迟要求的收集时间。
+## 还原调用方的顺序
+
+```go
+ids := []int{43, 42, 43, 99}
+results := products.LoadMany(context.Background(), ids)
+for index, result := range results {
+	if result.Err != nil {
+		fmt.Printf("%d: %v\n", ids[index], result.Err)
+		continue
+	}
+	fmt.Printf("%d: %s\n", ids[index], result.Data)
+}
+fmt.Printf("bulk calls: %d\n", calls.Load())
+```
+
+```text
+43: product 43
+42: product 42
+43: product 43
+99: product not found
+bulk calls: 2
+```
+
+两个 43 共享一次查询。`LoadMany` 将三个不同的键拆成两批，最后不足一批也会立即提交。这里故意把 `Wait` 设成一小时，便于看出它没有等待窗口结束。独立的 `Load` 调用应使用较短的收集窗口。
+
+<details>
+<summary>完整示例 · main.go</summary>
+
+```go
+package main
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"sync/atomic"
+	"time"
+
+	"github.com/Waterkyuu/soroi"
+)
+
+// main loads known product IDs and prints outcomes in input order.
+func main() {
+	var calls atomic.Int32
+	products, err := soroi.NewBatcher(
+		context.Background(),
+		func(_ context.Context, ids []int) (map[int]soroi.BatchResult[string], error) {
+			calls.Add(1)
+			results := make(map[int]soroi.BatchResult[string], len(ids))
+			for _, id := range ids {
+				if id == 99 {
+					results[id] = soroi.BatchResult[string]{Err: errors.New("product not found")}
+					continue
+				}
+				results[id] = soroi.BatchResult[string]{Data: fmt.Sprintf("product %d", id)}
+			}
+			return results, nil
+		},
+		soroi.BatchOptions{Wait: time.Hour, MaxBatchSize: 2},
+	)
+	if err != nil {
+		panic(err)
+	}
+	defer products.Close()
+
+	ids := []int{43, 42, 43, 99}
+	results := products.LoadMany(context.Background(), ids)
+	for index, result := range results {
+		if result.Err != nil {
+			fmt.Printf("%d: %v\n", ids[index], result.Err)
+			continue
+		}
+		fmt.Printf("%d: %s\n", ids[index], result.Data)
+	}
+	fmt.Printf("bulk calls: %d\n", calls.Load())
+}
+```
+
+</details>
+
+## 当 ID 来自不同组件
+
+两张卡片分别请求 42 和 43，彼此不知道对方的存在。下面是另一个示例，先创建共享客户端和一个会打印实际请求 ID 的批处理器。
+
+```go
+client := soroi.NewClient(soroi.Options{StaleTime: time.Minute})
+defer client.Close()
+var calls atomic.Int32
+products, err := soroi.NewBatcher(
+	context.Background(),
+	func(_ context.Context, ids []int) (map[int]soroi.BatchResult[string], error) {
+		calls.Add(1)
+		sort.Ints(ids)
+		fmt.Printf("bulk load: %v\n", ids)
+		results := make(map[int]soroi.BatchResult[string], len(ids))
+		for _, id := range ids {
+			results[id] = soroi.BatchResult[string]{Data: fmt.Sprintf("product %d", id)}
+		}
+		return results, nil
+	},
+	soroi.BatchOptions{Wait: time.Hour, MaxBatchSize: 2},
+)
+if err != nil {
+	panic(err)
+}
+defer products.Close()
+```
+
+```go
+first := soroi.Query(client, "product:42", products.Fetcher(42))
+defer first.Close()
+second := soroi.Query(client, "product:43", products.Fetcher(43))
+defer second.Close()
+```
+
+`Fetcher(42)` 将单个键适配为查询加载函数。先建立两个订阅再等待结果。若两次阻塞读取顺序执行，它们无法在同一窗口相遇。之后再次 `Fetch` 42 时，甚至可以跳过批处理器。
+
+```text
+bulk load: [42 43]
+product 42
+product 43
+cached: product 42; bulk calls: 1
+```
+
+<details>
+<summary>完整示例 · main.go</summary>
 
 ```go
 package main
@@ -72,109 +219,11 @@ func main() {
 }
 ```
 
-输出：
+</details>
 
-```text
-bulk load: [42 43]
-product 42
-product 43
-cached: product 42; bulk calls: 1
-```
+## 如何选择收集窗口
 
-两个 `Query` 在后台发起加载，ID 42 和 43 进入同一批次。最后的 `Fetch` 命中商品 42 的缓存，不再调用批量函数。
-
-## 加载已知的一组 key
-
-已获得完整 key 列表时，使用 `LoadMany(ctx, keys)`。返回的 `[]BatchResult[V]` 与输入等长、顺序一致，每个位置分别携带数据或错误，无需为每个 key 编排 goroutine，也无需处理额外的整体错误返回值。
-
-将以下示例保存为已导入 soroi 的 Go 模块中的 `main.go`，运行 `go run .`：
-
-```go
-package main
-
-import (
-	"context"
-	"errors"
-	"fmt"
-	"sync/atomic"
-	"time"
-
-	"github.com/Waterkyuu/soroi"
-)
-
-// main loads known product IDs and prints outcomes in input order.
-func main() {
-	var calls atomic.Int32
-	products, err := soroi.NewBatcher(
-		context.Background(),
-		func(_ context.Context, ids []int) (map[int]soroi.BatchResult[string], error) {
-			calls.Add(1)
-			results := make(map[int]soroi.BatchResult[string], len(ids))
-			for _, id := range ids {
-				if id == 99 {
-					results[id] = soroi.BatchResult[string]{Err: errors.New("product not found")}
-					continue
-				}
-				results[id] = soroi.BatchResult[string]{Data: fmt.Sprintf("product %d", id)}
-			}
-			return results, nil
-		},
-		soroi.BatchOptions{Wait: time.Hour, MaxBatchSize: 2},
-	)
-	if err != nil {
-		panic(err)
-	}
-	defer products.Close()
-
-	ids := []int{43, 42, 43, 99}
-	results := products.LoadMany(context.Background(), ids)
-	for index, result := range results {
-		if result.Err != nil {
-			fmt.Printf("%d: %v\n", ids[index], result.Err)
-			continue
-		}
-		fmt.Printf("%d: %s\n", ids[index], result.Data)
-	}
-	fmt.Printf("bulk calls: %d\n", calls.Load())
-}
-```
-
-输出：
-
-```text
-43: product 43
-42: product 42
-43: product 43
-99: product not found
-bulk calls: 2
-```
-
-三个唯一 ID 按 `MaxBatchSize: 2` 分为两个回调。ID 43 的两个输入位置共享同一结果；ID 99 单独失败，其他位置保留成功数据。
-
-### LoadMany 契约
-
-- 所有有效 key 均先登记，再开始等待。一次调用中的重复 key 共享一次加载，即使它们跨越批次边界。
-- 新排队的工作立即执行，包括最后不足数量上限的批次。`Wait` 继续控制独立的 `Load` 调用；`LoadMany` 也可能提前执行这些调用已排队的 key。
-- 与其他调用者共享相同 key 的排队或执行中加载。不同批次可以并发执行、乱序完成；`MaxBatchSize` 和 `Executor` 的职责不变。
-- nil 和空输入返回非 nil 的空切片，不启动或提前执行其他工作。无效 key 在对应位置收到 `ErrInvalidKey`，有效 key 仍会加载。调用者在进入方法前已取消时，每个位置直接收到 `ctx.Err()`，不再校验 key。
-- 取消时保留批量器已发布的结果，包括数据和逐 key 错误；未完成位置收到 `ctx.Err()`。本次调用释放对所有 key 的等待，其他调用者可以继续保留共享工作。不保证不同批次的数据构成原子快照。
-- 关闭、生命周期取消、预算准入失败和批量回调整体错误均返回到受影响的位置，没有额外的聚合错误返回值。
-- 不缓存已完成的结果。需要 Client 缓存和查询订阅时，将 `Fetcher` 传给现有查询 API。
-
-## 接入查询 API
-
-`products.Fetcher(42)` 返回绑定批量 key `42` 的 `Fetcher[V]`，创建该函数不会启动加载。它可传给 `Fetch`、`Query` 和 `Prefetch`。
-
-Client 先判断是否可复用缓存；需要加载时，才调用该 Fetcher 并进入批量收集窗口。每个 Client key 保留独立的缓存条目和订阅。
-
-| key 类型 | 示例 | 用途 |
-| --- | --- | --- |
-| Client 缓存 key | `"product:42"` | 标识缓存数据、订阅和失效范围 |
-| 批量 key | `42` | 传给业务批量函数，用于匹配结果 |
-
-不使用 Client 缓存时，可直接调用 `products.Load(ctx, id)`。批量加载器仅合并排队和执行中的请求，不保存已完成的结果。
-
-## API 与配置
+100 毫秒的查询若用满 5 毫秒收集窗口，剩下最多 95 毫秒。后端限制批量接口并发时，把 `Executor` 放在批量回调这一层。不同权限范围不能仅凭相同的商品 ID 共享结果。
 
 | API | 说明 |
 | --- | --- |
@@ -184,28 +233,15 @@ Client 先判断是否可复用缓存；需要加载时，才调用该 Fetcher �
 | `Fetcher(key)` | 返回供现有查询 API 调用的加载函数，不立即执行 |
 | `Close()` | 关闭加载器，释放等待者并取消执行中的批次；可重复调用 |
 
-`BatchFunc[K, V]` 的签名为 `func(context.Context, []K) (map[K]BatchResult[V], error)`。构造函数、`Load` 和 `LoadMany` 必须接收非 nil 的 context。
-
 | `BatchOptions` 字段 | 默认值或约束 | 说明 |
 | --- | --- | --- |
 | `Wait` | 零值为 0，不能为负数 | 从空窗口收到首个唯一 key 起计时；0 表示不主动增加收集延迟 |
 | `MaxBatchSize` | 必须大于 0，无默认值 | 单批唯一 key 的数量上限，达到上限立即执行 |
 | `Executor` | 默认 nil | 可选的共享预算，限制活动和排队的批量回调 |
 
-`MaxBatchSize` 不限制批次并发数。不同批次可以并发执行，可通过 `BatchOptions.Executor` 限制活动与排队的回调。配置位置和取消规则见[执行预算](execution.zh-CN.md)。串行请求逐次等待结果时，不能合并为同一批。
+## 缺行与取消
 
-## 返回结果
-
-业务函数返回 `map[K]BatchResult[V]`，按 key 匹配结果，不依赖响应顺序。
-
-| `BatchResult[V]` 字段 | 说明 |
-| --- | --- |
-| `Data` | 对应 key 的数据；零值也是有效结果 |
-| `Err` | 对应 key 的错误，只影响该 key |
-
-批量函数返回整体错误时，所有请求 key 收到该错误，结果 map 被忽略。整体成功时，缺失的请求 key 返回包装后的 `ErrBatchResultMissing`；额外返回的 key 被忽略。
-
-不存在的业务对象应返回明确的逐 key 业务错误。遗漏条目表示批量响应不完整，不等同于对象不存在。
+结果映射中缺少一个 ID 会产生 `ErrBatchResultMissing`。这意味着回调漏填了结果，与示例中 99 号商品明确返回的业务错误不同。取消一个等待者时，服务其他行的批次仍可继续。
 
 ## 错误处理
 
@@ -248,3 +284,5 @@ Client 先判断是否可复用缓存；需要加载时，才调用该 Fetcher �
 `ErrQueueFull` 同样是当前 Client 加载的终止错误，包括包装后的错误，不调用 `RetryIf`。批次准入失败时不执行批量回调。
 
 Client 与 Batcher 共用 Executor 时，为批量查询传入 `QueryOptions{DisableExecutor: true}`。普通查询保留 Client 预算，批量回调获取 Batcher 预算。没有此覆盖配置时，持有同一预算的外层回调会在收集批次之前收到 `ErrExecutionReentry`，Client 不重试该错误。context 传递要求见[执行并发预算](execution.zh-CN.md)。
+
+[限制数据源并发](execution.zh-CN.md)
