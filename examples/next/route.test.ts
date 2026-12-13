@@ -11,18 +11,24 @@ test("Next.js sends concurrent requests through the same Go client", async () =>
   await before.arrayBuffer()
 
   const responses = await Promise.all(Array.from({ length: 10 }, () => fetch(url)))
-  const images = await Promise.all(responses.map(async (response) => {
-    assert.equal(response.status, 200)
-    assert.equal(response.headers.get("content-type"), "image/png")
-    assert.match(response.headers.get("cache-control"), /no-store/)
-    return Buffer.from(await response.arrayBuffer())
-  }))
+  const images = await Promise.all(
+    responses.map(async (response) => {
+      assert.equal(response.status, 200)
+      assert.equal(response.headers.get("content-type"), "image/png")
+      assert.match(response.headers.get("cache-control") ?? "", /no-store/)
+      return Buffer.from(await response.arrayBuffer())
+    }),
+  )
   assert.equal(images[0].toString("hex", 0, 8), "89504e470d0a1a0a")
   for (const image of images) assert.deepEqual(image, images[0])
 
-  function delta(name) {
-    const latest = Math.max(...responses.map(r => Number(r.headers.get(name))))
-    return latest - Number(before.headers.get(name))
+  function delta(name: string) {
+    const read = (response: Response) => {
+      const value = response.headers.get(name)
+      assert.match(value ?? "", /^[0-9]+$/)
+      return Number(value)
+    }
+    return Math.max(...responses.map(read)) - read(before)
   }
   const renders = delta("X-Soroi-Loads")
   assert.ok(renders === 0 || renders === 1)
