@@ -198,6 +198,19 @@ go run .
 
 [Follow the resource notification](docs/mcp.en-US.md) from the server to each watcher. The example uses Go 1.25+ and runs in memory without credentials.
 
+## Bubble Tea TUI example
+
+[Swarm](examples/tui/) lights up **10,000 independent subscriptions with one load**. Press Space to change the formation, X to cut the feed and X again to reconnect. Press R to race a new formation against a delayed reply.
+
+```sh
+cd examples/tui
+go run .
+```
+
+![Swarm shows 10,000 lights sharing one load and retaining a helix through a simulated outage](assets/soroi-tui-swarm.gif)
+
+[Watch the 17-second recording (MP4)](assets/soroi-tui-swarm.mp4) · [Explore the Bubble Tea commands](docs/tui.en-US.md). Requires Go 1.26+.
+
 ## CLI example
 
 [Matchday](examples/cli/) starts 10,000 subscriptions for 100 matches with **one bulk call**. Watch the scores survive a simulated outage and a late goal reach just the 100 viewers following match 42. Run from the repository root with no external services.
@@ -289,6 +302,7 @@ Read the [documentation website](https://waterkyuu.github.io/soroi/) in English 
 
 | Guide | Coverage |
 | --- | --- |
+| [Bubble Tea TUI](docs/tui.en-US.md) | Drive 10,000 lights from one shared plan and discard a late reply |
 | [MCP server and client](docs/mcp.en-US.md) | Share CI reports across tools and refresh watchers by resource URI |
 | [Flash sale inventory API](docs/server.en-US.md) | Merge hot reads, bound concurrent loads and publish remaining stock |
 | [HTTP, gRPC, and telemetry](docs/service-integrations.en-US.md) | Runnable HTTP-to-gRPC queries, injected OpenTelemetry tracing, Prometheus metrics, and HTTP error mapping |

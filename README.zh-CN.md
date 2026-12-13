@@ -167,6 +167,19 @@ go run .
 
 [跟踪资源通知从服务端到各个订阅的过程](docs/mcp.zh-CN.md)。示例需要 Go 1.25+，在内存中运行，无需凭据。
 
+## Bubble Tea 终端示例
+
+[Swarm](examples/tui/) 用**一次加载点亮 10,000 个独立订阅**。按空格切换队形，按 X 断开数据源，再按 X 恢复。按 R 让旧响应晚于新队形到达，观察哪一个会留在屏幕上。
+
+```sh
+cd examples/tui
+go run .
+```
+
+![Swarm 的一万盏灯共享一次加载，断源后双螺旋仍在转动](assets/soroi-tui-swarm.gif)
+
+[观看 17 秒录屏（MP4）](assets/soroi-tui-swarm.mp4) · [了解 Bubble Tea 命令](docs/tui.zh-CN.md)。需要 Go 1.26+。
+
 ## CLI 示例
 
 [实时比分演示](examples/cli/)中，1 万个订阅追踪 100 场比赛，开场只需**一次批量调用**。比分源断线时，所有观众仍能看到上次的比分。第 42 场补时进球后，只有关注这场比赛的 100 人收到更新。在仓库根目录运行，无需外部服务。
@@ -251,6 +264,7 @@ go test -run '^$' -bench '^BenchmarkCacheBenefit$' -benchmem -count=3 -cpu=1
 
 | 文档 | 说明 |
 | --- | --- |
+| [Bubble Tea 终端界面](docs/tui.zh-CN.md) | 让一万盏灯共享队形，丢弃迟到的旧响应 |
 | [MCP 服务端与客户端](docs/mcp.zh-CN.md) | 跨工具共享 CI 报告，按资源 URI 刷新本地订阅 |
 | [秒杀库存 API](docs/server.zh-CN.md) | 合并热点查询、限制回源并发、发布剩余库存 |
 | [HTTP、gRPC 与遥测接入](docs/service-integrations.zh-CN.md) | 可运行的 HTTP 到 gRPC 查询、注入 OpenTelemetry、Prometheus 指标与 HTTP 错误映射 |
