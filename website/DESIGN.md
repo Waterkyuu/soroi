@@ -87,9 +87,10 @@ a 16rem sidebar. Starlight owns outer gutters and mobile navigation.
 - Hero top padding: `clamp(11rem, 16vw, 16rem)` on desktop and 10rem on narrow screens.
 - Component gaps: 8, 12, 16, 20, 24, 32, 40, and 48px as appropriate.
 - Card padding: 24px; editor and snapshot spacing: 20–24px.
-- Radii: 4px inline code and type badge, 6px sidebar items, 8px standard buttons and icon
-  tiles, 12px editor and feature cards, 16px snapshot and CTA, 24px showcase.
-- Use pill shapes (`rounded-full`) for the introductory badge and both hero buttons.
+- Radii: 4px inline code and type badge, 6px sidebar items, 8px icon tiles,
+  12px editor and feature cards, 16px snapshot and CTA panel, 24px showcase.
+- Use pill shapes (`rounded-full`) for the introductory badge and all primary and
+  secondary buttons on the homepage.
   Keep the buttons at least 40px high with 10px 18px padding.
 
 Keep interface surfaces flat with thin borders. Restrict depth shadows to the

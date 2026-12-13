@@ -167,9 +167,6 @@ html:not([data-has-sidebar]) .sl-container {
 	justify-content: center;
 	gap: 12px;
 }
-.home-actions > a {
-	border-radius: 9999px;
-}
 .home-button,
 .home-secondary {
 	display: inline-flex;
@@ -178,7 +175,7 @@ html:not([data-has-sidebar]) .sl-container {
 	min-height: 40px;
 	padding: 10px 18px;
 	border: 1px solid transparent;
-	border-radius: 8px;
+	border-radius: 9999px;
 	font-size: 0.875rem;
 	line-height: 1.4;
 	font-weight: 500;
