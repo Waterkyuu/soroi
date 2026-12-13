@@ -1,10 +1,12 @@
-# 改一次名字，更新详情和列表
+# 写入操作与缓存同步
 
 [English](mutations.en-US.md)
 
 用户把 Alice 改成 Bob。保存接口会返回最新资料，但用户列表由服务端排序，只有服务端知道 Bob 应该排在哪里。
 
-## 先打开列表
+## 列表查询与订阅
+
+用户打开列表时，页面通过 `Query` 订阅用户数据。保存新名字后，这份订阅将接收刷新结果。
 
 ```go
 // User contains the profile returned by the backend.
@@ -35,7 +37,9 @@ fmt.Println("before:", before[0].Name)
 
 `backend` 模拟数据库。`users` 保持列表订阅。`Fetch` 等待首个结果，保证开始改名前页面已经显示 Alice。
 
-## 把保存和保存后的动作分开
+## 写入函数与成功回调
+
+将保存操作交给 `Mutation` 的写入函数。写入成功后，`onSuccess` 更新详情并请求最新列表。
 
 ```go
 rename := soroi.Mutation(client, func(ctx context.Context, name string) (User, error) {
@@ -55,7 +59,9 @@ defer rename.Close()
 
 第一个函数提交一次业务写入。第二个函数是 `onSuccess`，可以拿到返回的 `User` 和原始输入。它用 `Set` 写回已知详情，再等待有订阅的列表重新加载。创建 `Mutation` 时两个函数都不会执行。
 
-## 决定失败后重做哪一步
+## 写入错误与同步错误
+
+调用 `Mutate` 后，分别检查写入和缓存同步的结果，再决定需要重试的操作。
 
 ```go
 result, err := rename.Mutate(ctx, "Bob")
@@ -159,13 +165,15 @@ func main() {
 
 </details>
 
-## 保存期间禁用按钮
+## 写入状态与并发限制
+
+写入和同步期间，界面可以根据 `Pending` 状态禁用保存按钮。
 
 初次绘制用 `rename.Snapshot()`，之后从 `rename.Updates()` 接收状态。等待同步时仍为 Pending。同一个句柄上的重叠调用返回 `ErrMutationBusy`。多个句柄之间仍需由应用保护写入。
 
 这里的 `rename` 是一个 `MutationHandle[string, User]`。调用方通过 `MutationResult[User]` 获得本次保存的结果，其他视图可以订阅同一句柄的最新 `MutationSnapshot[User]`。如果保存后无需同步缓存，`Mutation` 的第三个参数传 `nil` 即可。
 
-## 配置
+## 写入配置
 
 | `MutationOptions` 字段 | 默认值 | 说明 |
 | --- | --- | --- |

@@ -1,10 +1,12 @@
-# Rename one user in a cached list
+# Atomic cache updates
 
 [简体中文](updates.zh-CN.md)
 
 A profile save returns Bob. An open list still shows Alice. Patch row 42 while preserving the snapshot the UI is already rendering.
 
-## Keep the original row for comparison
+## Initial data and cache snapshots
+
+Capture the current list with `GetState` before applying the update.
 
 ```go
 // User contains the fields displayed in a user list.
@@ -27,7 +29,9 @@ before := soroi.GetState[[]User](client, "users")
 
 `before` holds the original slice. Copying the snapshot only copies its slice descriptor. Writing to `before.Data[0]` would change what other readers see.
 
-## Copy before editing
+## Immutable updates
+
+The `Update` callback copies the list and modifies user 42 in the copy.
 
 ```go
 err := soroi.Update(client, "users", func(users []User) ([]User, error) {
@@ -46,7 +50,9 @@ if err != nil {
 
 `slices.Clone` is sufficient because this row contains an integer and a string. Copy any nested map, slice or pointed-to object you intend to edit. The callback is invoked once when data is available and runs outside the cache lock. Keep external writes outside it.
 
-## Compare snapshots
+## Update results and snapshot isolation
+
+Read the same key again and compare the names in the original and current snapshots.
 
 ```go
 after := soroi.GetState[[]User](client, "users")
@@ -110,7 +116,7 @@ func main() {
 
 </details>
 
-## What if the server publishes Carol first?
+## Concurrent write conflicts
 
 Suppose the callback reads Alice, a push stores Carol, and the callback returns Bob. `Update` returns `ErrUpdateConflict`. Carol remains visible. Read the new state before deciding whether the original edit still makes sense. A failed callback also leaves the cached value untouched.
 
@@ -120,7 +126,7 @@ Suppose the callback reads Alice, a push stores Carol, and the callback returns 
 | A change to a known row | `Update` commits only if the same key is unchanged. |
 | The edit may change sorting, membership or totals | [Invalidate the list](invalidation.en-US.md) so the source recomputes it. |
 
-## Errors
+## Error handling
 
 | Condition | Error |
 | --- | --- |
@@ -134,7 +140,7 @@ Suppose the callback reads Alice, a push stores Carol, and the callback returns 
 
 Use `errors.Is` to inspect library errors. Missing data, validation failures, and an already-closed Client prevent the callback from running. Closing the Client after a callback starts prevents its result from being written.
 
-## Queries and diagnostics
+## Query state and diagnostic events
 
 After success, `Get` reads the new data and existing `Query` handles receive a new state through `Updates()`. Previously returned snapshots are not replaced; shared data must still be treated as immutable.
 

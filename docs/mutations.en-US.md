@@ -1,10 +1,12 @@
-# Save a profile and refresh the list
+# Mutations and cache synchronization
 
 [简体中文](mutations.zh-CN.md)
 
 A user changes Alice to Bob. The write returns the updated profile. The list is sorted on the server, so only the server knows where Bob belongs.
 
-## Start with a visible list
+## List queries and subscriptions
+
+When the user opens the list, the view subscribes with `Query`. The same subscription receives the refreshed list after the name change.
 
 ```go
 // User contains the profile returned by the backend.
@@ -35,7 +37,9 @@ fmt.Println("before:", before[0].Name)
 
 `backend` is the sample database. `users` keeps the list observed. `Fetch` waits for its first result so the example starts with Alice already on screen.
 
-## Separate the write from its follow-up
+## Mutation functions and success callbacks
+
+The mutation function saves the new name. After the write succeeds, `onSuccess` updates the profile and requests the latest list.
 
 ```go
 rename := soroi.Mutation(client, func(ctx context.Context, name string) (User, error) {
@@ -55,7 +59,9 @@ defer rename.Close()
 
 The first function commits one write. The second is `onSuccess`. It receives the returned `User` and original input, writes the known detail with `Set`, then waits for the observed list to reload. Constructing `Mutation` runs neither function.
 
-## Decide what to retry
+## Mutation and synchronization errors
+
+After calling `Mutate`, check the write and cache synchronization results separately before deciding which operation to retry.
 
 ```go
 result, err := rename.Mutate(ctx, "Bob")
@@ -159,13 +165,15 @@ func main() {
 
 </details>
 
-## Disable the save button while work is pending
+## Mutation state and concurrency limits
+
+The view can disable the save button while the mutation is `Pending`, including during synchronization.
 
 Read `rename.Snapshot()` for the initial render and receive later states from `rename.Updates()`. Pending covers synchronization too. An overlapping call on this handle returns `ErrMutationBusy`. Separate handles still need application-level write protection.
 
 Here `rename` is a `MutationHandle[string, User]`. The caller receives a `MutationResult[User]` for that save. Other views can observe the same handle's latest `MutationSnapshot[User]`. Pass `nil` as the third argument to `Mutation` if no cache work is needed.
 
-## Options
+## Mutation options
 
 | `MutationOptions` field | Default | Purpose |
 | --- | --- | --- |
@@ -177,7 +185,7 @@ Execution options are optional and limited to one value. Extra values produce a 
 
 An [execution budget](execution.en-US.md) holds capacity only during the business write, releasing it before cache synchronization. Client query retry and timeout settings do not apply to Mutation. Set write deadlines through the context passed to `Mutate`.
 
-## Cancellation and closing
+## Cancellation and closure
 
 Caller cancellation, `rename.Close()`, or Client closure cancels the write context. Business callbacks must honor cancellation; `Close()` does not wait for callbacks that ignore it.
 
@@ -185,7 +193,7 @@ Explicit handle closure immediately closes `Updates()` and is idempotent. Client
 
 Cancellation does not prove a remote write was rolled back. If the callback returns success after cancellation, soroi still synchronizes the cache and retains the successful result. Closed handles send no further notifications, but `Snapshot()` records the eventual result. A closed Client can cause a separate `SyncErr` during synchronization.
 
-## Errors
+## Error handling
 
 | Condition | Error or outcome |
 | --- | --- |

@@ -1,10 +1,12 @@
-# What stays in the cache?
+# Cache operations and lifecycle
 
 [简体中文](cache.zh-CN.md)
 
-A search box remembers the last two products. Read A, write B, touch A again, then write C. Which item disappears? Change only the clock and see what survives ten minutes later.
+The local cache supports direct reads and writes. In a product search with room for two entries, access order determines which entry is evicted and data age limits how long a retained value remains available.
 
-## Read a value without invoking a loader
+## Local cache reads and writes
+
+Use `Set` to store a known value, `Get` to read it and `GetState` to inspect the query state.
 
 ```go
 client := soroi.NewClient(soroi.Options{StaleTime: time.Minute})
@@ -58,7 +60,7 @@ func main() {
 
 </details>
 
-## Give three keys two slots
+## Capacity limits and LRU eviction
 
 This independent example injects a clock to make time visible without sleeping. Use the default clock in an application.
 
@@ -152,7 +154,7 @@ func main() {
 
 </details>
 
-## Which clock applies?
+## Freshness, idle eviction, and maximum age
 
 | Setting | With this value | At the boundary |
 | --- | --- | --- |
@@ -162,7 +164,7 @@ func main() {
 
 Only the first and last limits are set in the example. Zero `StaleTime` makes an ordinary result stale immediately. Nonpositive `GCTime`, `MaxAge` and `MaxEntries` disable their respective limits. An earlier snapshot already held by a caller remains unchanged.
 
-## Restore an existing expiry time
+## Absolute expiration
 
 Inside a function returning `error`, pass its `ctx` and the first example's `client` to a loader returning a value and its absolute deadline. Replace the two sample fields with values from the same saved record.
 
@@ -187,7 +189,7 @@ _ = value
 
 `FetchWithExpiry` keeps the source deadline authoritative. Restoring a record with ten seconds remaining should give it ten seconds of freshness. A future expiry can also retain a fallback value and error. Use [prefetching](query-options.en-US.md) when the only goal is to load early.
 
-## Release the right resource
+## Cache cleanup and resource release
 
 | Operation | What remains |
 | --- | --- |
