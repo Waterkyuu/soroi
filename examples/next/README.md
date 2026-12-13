@@ -1,6 +1,6 @@
 # Fractal lab
 
-The [Next.js Go route](app/api/fractal/route.go) uses soroi to share one [Julia set render](app/api/fractal/render.go) across ten concurrent requests. The [React page](app/page.js) reads the actual counters from the PNG response headers.
+The [Next.js Go route](app/api/fractal/route.go) uses soroi to share one [Julia set render](app/api/fractal/render.go) across ten concurrent requests. The [React page written in TypeScript](app/page.tsx) reads the actual counters from the PNG response headers.
 
 ## Run
 
@@ -22,6 +22,7 @@ From a second terminal in `examples/next`, run the following checks with no othe
 
 ```sh
 go test -race ./...
+pnpm typecheck
 pnpm test:e2e
 curl -sS -D - -o /dev/null 'http://localhost:3000/api/fractal?preset=spiral'
 ```
