@@ -123,7 +123,17 @@ if err != nil {
 
 ## Invalidation during a load and follow-up refreshes
 
-A read starts at 9:00. At 9:01 the editor commits a change and invalidates the key. The original response arrives at 9:02. By default it can appear as stale data. Its arrival alone cannot confirm the edit.
+A read starts at 9:00. At 9:01 the user saves a change and calls `Invalidate`. The old request finishes at 9:02. By default, invalidation leaves the request running and schedules no follow-up. A `Fetch` or `Refetch` that joins between 9:01 and 9:02 can return the old text. The resulting snapshot has `Stale` set to true.
+
+With an enabled subscription, choose how the view should handle the write.
+
+| What the view needs | Call |
+| --- | --- |
+| Keep the current text and allow a later read to refresh it | `Invalidate` with `RefetchNone` |
+| Start a background refresh after the old request finishes | `Invalidate` with `RefetchAfterLoad: true` |
+| Wait for a refresh started after the save | `InvalidateAndWait`, checking the error and each key’s `Refreshed` flag |
+
+If the save operation can return before the view updates, schedule a background refresh. Replace the code after `backend.Store("updated")` in the complete example with this snippet. The loop represents the open view and keeps the subscription and client alive until the new message arrives.
 
 ```go
 if err := client.Invalidate("message", soroi.InvalidateOptions{
@@ -131,14 +141,18 @@ if err := client.Invalidate("message", soroi.InvalidateOptions{
 }); err != nil {
 	panic(err)
 }
+for state := range query.Updates() {
+	if state.Err != nil {
+		panic(state.Err)
+	}
+	if state.HasData && !state.Stale && !state.Fetching {
+		fmt.Println("after:", state.Data)
+		break
+	}
+}
 ```
 
-Use this alternative for a background update. Repeated invalidations in the same load share a pending follow-up. When the caller needs a receipt, use `InvalidateAndWait`. A second invalidation during the awaited refresh can return `ErrRefreshInvalidated`. A local `Set` can supersede it with `ErrRefreshSuperseded`. Check the current value before starting more work.
-
-| Mode | Behavior |
-| --- | --- |
-| `RefetchObserved` | Default and zero value: refresh keys with enabled handles |
-| `RefetchNone` | Mark stale without starting new work |
+The example still prints `after: updated`. With no load in progress, the default `RefetchObserved` refreshes keys with enabled subscriptions immediately. Multiple follow-up requests during the original load schedule just one additional load. A second invalidation during the awaited refresh can return `ErrRefreshInvalidated`. A local `Set` can supersede it with `ErrRefreshSuperseded`. Check the current value before starting more work.
 
 ## Error handling
 

@@ -169,6 +169,8 @@ For periodic refreshes, set a positive `QueryOptions.RefetchInterval`. Polling r
 
 If the product page calls `Fetch` while the cart is loading the same key, both share the active load. Only the first loader runs. A later read can hit fresh data instead.
 
+If checkout invalidates the key during a load, the default `Invalidate` marks that load’s result stale. A `Fetch` or `Refetch` that joins it can still return the pre-checkout count. To wait for a refresh started after the write, keep the subscription enabled, call [`InvalidateAndWait`](invalidation.en-US.md#per-key-refresh-results), and check `Refreshed` for each key.
+
 ## Subscription cleanup and request cancellation
 
 Closing a view releases its subscription. Other views can still finish their work. A caller joining an in-flight request can cancel its own wait. The initiating `Fetch` or `Refetch` supplies the load context, while the client owns automatic loads. Pass the received context to the database or HTTP client. `client.Cancel(key)` targets the shared load.

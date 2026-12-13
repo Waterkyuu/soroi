@@ -118,18 +118,62 @@ func main() {
 
 </details>
 
+把 `hour := time.Hour` 改成 `hour := time.Duration(0)`，让这份定义采用与客户端默认值相同的零新鲜期。`Prefetch` 完成后数据立即变旧，紧接着的 `Fetch` 仍会加载。此时第二行输出变成 `hello calls: 2`，失效后则是 `refreshed calls: 3`。
+
 ## 订阅轮询
 
-进度条需要每三秒查询一次任务进度，即使上次结果仍然新鲜。在同一个 `main` 中加入下面的独立查询。这里用固定进度代替任务服务。
+下面是独立的 `main.go`。任务服务每次返回更高的进度。即使结果在一分钟内仍然新鲜，`RefetchInterval` 也会每三秒触发一次后台刷新。
 
 ```go
-progress := soroi.Query(client, "job:42", func(context.Context) (int, error) {
-	return 50, nil
-}, soroi.QueryOptions{RefetchInterval: 3 * time.Second})
-defer progress.Close()
+package main
+
+import (
+	"context"
+	"fmt"
+	"sync/atomic"
+	"time"
+
+	"github.com/Waterkyuu/soroi"
+)
+
+// main follows one job until the simulated service reports completion.
+func main() {
+	client := soroi.NewClient(soroi.Options{StaleTime: time.Minute})
+	defer client.Close()
+
+	var calls atomic.Int32
+	load := func(context.Context) (int32, error) {
+		return min(100, calls.Add(1)*40), nil
+	}
+	job := soroi.Query(client, "job:42", load, soroi.QueryOptions{
+		RefetchInterval: 3 * time.Second,
+	})
+	defer job.Close()
+
+	for state := range job.Updates() {
+		if state.Err != nil {
+			panic(state.Err)
+		}
+		if !state.HasData || state.Fetching {
+			continue
+		}
+		fmt.Printf("progress: %d%%\n", state.Data)
+		if state.Data == 100 {
+			return
+		}
+	}
+}
 ```
 
-页面打开期间持有句柄。定时器由 `RefetchInterval` 驱动。单独设置 `StaleTime` 不会安排请求。正数间隔只对已启用的订阅有效，`Fetch` 和 `Prefetch` 忽略此项。
+```text
+progress: 40%
+progress: 80%
+progress: 100%
+```
+
+首次加载立即启动，后两行通常分别在第 3 秒和第 6 秒出现。刷新期间快照仍有上一次的进度，循环跳过 `Fetching` 状态，避免重复打印。进度达到 100% 后退出循环并关闭句柄。慢速消费者可能跳过中间状态。
+
+只有启用的订阅才会轮询。`Fetch` 和 `Prefetch` 忽略 `RefetchInterval`。单独设置 `StaleTime` 不会安排请求。
 
 | 发生的变化 | 下次刷新 |
 | --- | --- |
@@ -141,7 +185,7 @@ defer progress.Close()
 
 ## 重试策略与超时
 
-替换前面传给 `QueryDefinition` 的选项。遇到允许重试的错误时，最多尝试两次，共用两秒的时间预算。100 毫秒的等待计入超时，等待期间会释放执行名额。
+回到欢迎语示例，在 `hour := time.Hour` 后加入以下配置。遇到允许重试的错误时，最多尝试两次，共用两秒的时间预算。100 毫秒的等待计入超时，等待期间会释放执行名额。
 
 ```go
 retries := 1
@@ -152,7 +196,7 @@ policy := soroi.QueryOptions{
 }
 ```
 
-把 `policy` 作为第三个参数传入。共享加载由发起者决定重试策略和截止时间，后来加入的调用方不能延长它们。上下文取消、超时和 `ErrQueueFull` 均不重试。
+用 `policy` 替换 `QueryDefinition` 的第三个参数。共享加载由发起者决定重试策略和截止时间，后来加入的调用方不能延长它们。上下文取消、超时和 `ErrQueueFull` 均不重试。
 
 ## 配置继承与覆盖
 

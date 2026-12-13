@@ -123,7 +123,17 @@ if err != nil {
 
 ## 加载期间的失效与后续刷新
 
-9 点开始读取，9 点 01 分用户保存并标记失效，9 点 02 分旧响应才到。默认情况下，这份响应可以作为陈旧数据出现。仅凭它返回，无法确认刚才的改动已经生效。
+9:00 开始读取消息，9:01 用户保存新内容并调用 `Invalidate`，9:02 旧请求才返回。默认情况下，失效不会取消旧请求，也不会在它结束后自动再加载一次。9:01 到 9:02 之间加入该请求的 `Fetch` 或 `Refetch` 可能返回旧内容，快照中的 `Stale` 为真。
+
+若已启用订阅，保存后可以按页面需求选择刷新方式。
+
+| 页面需要什么 | 调用方式 |
+| --- | --- |
+| 继续展示现有内容，允许下次读取时刷新 | `Invalidate` 配合 `RefetchNone` |
+| 旧请求结束后在后台再加载一次 | `Invalidate` 配合 `RefetchAfterLoad: true` |
+| 等待保存后发起的刷新完成 | `InvalidateAndWait`，检查错误和每个键的 `Refreshed` |
+
+若保存操作可以先返回，应用可用下面的调用安排后台刷新。将完整示例中 `backend.Store("updated")` 之后的代码替换为以下片段。循环模拟仍然打开的页面，在收到新消息前保持订阅和客户端存活。
 
 ```go
 if err := client.Invalidate("message", soroi.InvalidateOptions{
@@ -131,14 +141,18 @@ if err := client.Invalidate("message", soroi.InvalidateOptions{
 }); err != nil {
 	panic(err)
 }
+for state := range query.Updates() {
+	if state.Err != nil {
+		panic(state.Err)
+	}
+	if state.HasData && !state.Stale && !state.Fetching {
+		fmt.Println("after:", state.Data)
+		break
+	}
+}
 ```
 
-需要后台补刷时用这个替代方案。同一轮加载中的多次失效共用一次待执行的补刷。需要等待结果则使用 `InvalidateAndWait`。等待中的刷新再次被标记失效，可能返回 `ErrRefreshInvalidated`。若本地 `Set` 抢先写入，可能返回 `ErrRefreshSuperseded`。决定是否重试前先检查当前值。
-
-| 模式 | 行为 |
-| --- | --- |
-| `RefetchObserved` | 零值和默认模式；刷新有启用查询对象的键 |
-| `RefetchNone` | 只标记过期，本次不启动请求 |
+示例仍输出 `after: updated`。没有旧请求时，默认的 `RefetchObserved` 会直接刷新有启用订阅的键。旧请求运行期间，多次请求补刷只安排一次后续加载。等待中的刷新再次被标记失效，可能返回 `ErrRefreshInvalidated`。若本地 `Set` 抢先写入，可能返回 `ErrRefreshSuperseded`。决定是否重试前先检查当前值。
 
 ## 错误处理
 

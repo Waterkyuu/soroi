@@ -118,18 +118,62 @@ func main() {
 
 </details>
 
+Change `hour := time.Hour` to `hour := time.Duration(0)` to match the client’s default freshness window. The prefetched value becomes stale immediately. The following `Fetch` loads it again. The second line becomes `hello calls: 2`, followed by `refreshed calls: 3` after invalidation.
+
 ## Subscription polling
 
-A progress view needs a new value every three seconds even when the last value is fresh. Add this independent query inside the same `main`. The fixed percentage stands in for a job service.
+This standalone `main.go` simulates a job service that reports more progress on each call. `RefetchInterval` schedules a refresh every three seconds even though each result stays fresh for a minute.
 
 ```go
-progress := soroi.Query(client, "job:42", func(context.Context) (int, error) {
-	return 50, nil
-}, soroi.QueryOptions{RefetchInterval: 3 * time.Second})
-defer progress.Close()
+package main
+
+import (
+	"context"
+	"fmt"
+	"sync/atomic"
+	"time"
+
+	"github.com/Waterkyuu/soroi"
+)
+
+// main follows one job until the simulated service reports completion.
+func main() {
+	client := soroi.NewClient(soroi.Options{StaleTime: time.Minute})
+	defer client.Close()
+
+	var calls atomic.Int32
+	load := func(context.Context) (int32, error) {
+		return min(100, calls.Add(1)*40), nil
+	}
+	job := soroi.Query(client, "job:42", load, soroi.QueryOptions{
+		RefetchInterval: 3 * time.Second,
+	})
+	defer job.Close()
+
+	for state := range job.Updates() {
+		if state.Err != nil {
+			panic(state.Err)
+		}
+		if !state.HasData || state.Fetching {
+			continue
+		}
+		fmt.Printf("progress: %d%%\n", state.Data)
+		if state.Data == 100 {
+			return
+		}
+	}
+}
 ```
 
-Keep the handle alive while the view is open. `RefetchInterval` drives the timer. `StaleTime` alone schedules nothing. A positive interval applies to enabled subscriptions, never to `Fetch` or `Prefetch`.
+```text
+progress: 40%
+progress: 80%
+progress: 100%
+```
+
+The first load starts immediately. The next two lines normally appear about three and six seconds later. During refresh the snapshot still holds the previous percentage, so the loop skips `Fetching` states to avoid printing it twice. At 100% the function returns and closes the handle. Slow consumers may miss intermediate states.
+
+Only enabled subscriptions poll. `Fetch` and `Prefetch` ignore `RefetchInterval`. Setting `StaleTime` alone schedules no requests.
 
 | What changes | Next refresh |
 | --- | --- |
@@ -141,7 +185,7 @@ Use `SetEnabled(false)` to pause. `Cancel`, `Remove` and `Clear` leave subscript
 
 ## Retry policy and timeouts
 
-Replace the options passed to `QueryDefinition` above. With a retryable error, there are at most two attempts within one shared two-second deadline. The 100 ms wait consumes time but releases the execution slot.
+In the greeting example, insert this policy after `hour := time.Hour`. With a retryable error, there are at most two attempts within one shared two-second deadline. The 100 ms wait consumes time but releases the execution slot.
 
 ```go
 retries := 1
@@ -152,7 +196,7 @@ policy := soroi.QueryOptions{
 }
 ```
 
-Pass `policy` as the third argument. The caller starting a shared load sets the retry policy and deadline. A joiner cannot extend them. Context cancellation, timeouts and `ErrQueueFull` bypass retries.
+Replace the third argument of `QueryDefinition` with `policy`. The caller starting a shared load sets the retry policy and deadline. A joiner cannot extend them. Context cancellation, timeouts and `ErrQueueFull` bypass retries.
 
 ## Option inheritance and overrides
 
