@@ -260,8 +260,10 @@ A consulta el origen. B obtiene el perfil de Redis. A vuelve a leerlo desde la m
 
 ## Cómo contribuir
 
-La [guía de contribución](./CONTRIBUTING.md) explica cómo preparar el entorno, ejecutar las pruebas y enviar cambios.
+Puedes informar de errores, enviar parches, mejorar la documentación u optimizar el rendimiento. Al informar de un error, incluye un ejemplo mínimo que lo reproduzca y el comportamiento esperado. Para las optimizaciones, adjunta [mediciones antes y después del cambio](./benchmarks/cache_matrix/) con la misma carga de trabajo.
+
+La [guía de contribución](./CONTRIBUTING.md) explica cómo preparar el entorno, ejecutar las pruebas y enviar solicitudes de incorporación de cambios. Respeta el [código de conducta](./CODE_OF_CONDUCT.md) en las conversaciones de la comunidad. Para comunicar una vulnerabilidad en privado, consulta la [guía de seguridad](./SECURITY.md).
 
 ## Licencia
 
-[MIT](./LICENSE)
+Soroi se distribuye bajo la [licencia MIT](./LICENSE). Puedes usarlo, modificarlo y distribuirlo, incluso con fines comerciales. Conserva los avisos de derechos de autor y de permiso en todas las copias o partes sustanciales del software.

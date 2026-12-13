@@ -260,8 +260,10 @@ A loads the user from the source. B finds the result in Redis. A reads it again 
 
 ## Contributing
 
-See the [contribution guide](./CONTRIBUTING.md) for setup, tests, and pull requests.
+Bug reports, patches, documentation improvements, and performance work are welcome. For a bug, include a minimal example and the behavior you expected. For a performance change, share [before-and-after benchmarks](./benchmarks/cache_matrix/) for the same workload.
+
+The [contribution guide](./CONTRIBUTING.md) covers local setup, tests, and pull requests. Please follow the [code of conduct](./CODE_OF_CONDUCT.md) in community discussions. To report a vulnerability privately, see the [security reporting guide](./SECURITY.md).
 
 ## License
 
-[MIT](./LICENSE)
+Soroi is released under the [MIT License](./LICENSE). You may use, modify, and distribute it, including commercially. Include the copyright and permission notices in all copies or substantial portions of the software.

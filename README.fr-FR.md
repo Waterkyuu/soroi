@@ -260,8 +260,10 @@ A charge le profil depuis la source. B le retrouve dans Redis. A le relit ensuit
 
 ## Contribuer
 
-Le [guide de contribution](./CONTRIBUTING.md) décrit la configuration, les tests et la procédure de soumission des modifications.
+Les signalements de bugs, correctifs, améliorations de la documentation et optimisations sont les bienvenus. Pour un bug, joignez un exemple minimal qui le reproduit et précisez le comportement attendu. Pour une optimisation, fournissez des [mesures avant et après la modification](./benchmarks/cache_matrix/) avec la même charge de travail.
+
+Le [guide de contribution](./CONTRIBUTING.md) explique comment préparer l’environnement, exécuter les tests et soumettre une demande de fusion. Merci de respecter le [code de conduite](./CODE_OF_CONDUCT.md) dans les échanges. Pour signaler une vulnérabilité en privé, consultez le [guide de sécurité](./SECURITY.md).
 
 ## Licence
 
-[MIT](./LICENSE)
+Soroi est distribué sous [licence MIT](./LICENSE). Vous pouvez l’utiliser, le modifier et le distribuer, y compris à des fins commerciales. Conservez les mentions de droit d’auteur et d’autorisation dans toute copie ou partie substantielle du logiciel.
