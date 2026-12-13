@@ -1,42 +1,16 @@
-# Performance stress console
+# Read the numbers behind a million records
 
 [简体中文](performance-console.zh-CN.md)
 
-The [performance console](../benchmarks/console/) runs soroi query workloads
-against a local dataset and displays operation volume, throughput, allocation
-cost, and workload-specific cache evidence. It runs four distinct workloads and
-shows a comparison table when done.
+The first workload in the [performance console](../benchmarks/console/) can complete millions of reads without calling the loader once. Start with two numbers in the results table. How many calls finished, and how many reached the source?
 
-## Running the console
+![Throughput and source calls across four workloads](../assets/soroi-benchmark-console.gif)
 
-The tool is an independent Go 1.26 module using the repository checkout
-through `replace`. The core library continues to support Go 1.22. No external
-service or credentials are required.
+## Follow a single Fetch
 
-```sh
-git clone https://github.com/Waterkyuu/soroi.git
-cd soroi/benchmarks/console
-go run .
-```
+The dataset contains 1,000,000 records with 256 bytes of payload each. The first workload warms up to 4,096 keys before measurement. When `Fetch` finds a fresh value, completed operations and hits each increase by one. Actual loads stay flat.
 
-Press `a` to generate 1,000,000 records with 256-byte payloads, then run each
-workload for six seconds with 64 concurrent callers. Dataset generation and
-preloading are outside measured time. The configured source payload is
-244.1 MiB; cache entries, record headers, and runtime memory are additional.
-
-The dataset dimensions appear at the top. Completed operations appear separately
-from source size: repeatedly querying one record can finish many operations
-without visiting the entire dataset. Each workload also displays its working
-set and any simulated source delay.
-
-## Usage
-
-### Run or select workloads
-
-Use `j`/`k` or arrow keys to select a workload, then enter, space, or `r` to run
-it. Press those keys again to stop admission and drain active operations. `q` or
-ctrl+c cancels and exits after work drains. Press `d` for the comparison table.
-The table appears automatically after a complete suite; `d` returns to the selected workload.
+## Change the workload and the question
 
 | Workload | Measured operation |
 | --- | --- |
@@ -45,61 +19,15 @@ The table appears automatically after a complete suite; `d` returns to the selec
 | Batch reads | Direct `Batcher.Load` calls submit each key twice, with a 1 ms collection window and up to 128 keys per bulk callback |
 | Mixed reads/writes | 90% Fetch and 10% Set over the same set of up to 4,096 preloaded keys |
 
-Each cache workload uses a separate Client. Batch reads use a standalone
-Batcher. The console does not inject source failures or add subscribers to
-measured traffic. Shared-key and batch reads use
-**2 ms simulated source latency** by default. A nonzero applied delay has a bold red heading, and zero delay is omitted.
-The result table identifies delayed workloads as well. Their throughput includes this
-wait; it is not directly comparable to fresh-cache throughput as cache overhead.
-Use `-backend-delay=0` to disable simulated source latency. Batch collection
-retains its 1 ms window.
+**Shared reads.** If 64 calls all join a single cold load, expect one loader entry and 63 joins. With zero freshness, the next caller after completion starts another load. Check the merge count before comparing throughput.
 
-### Switch languages
+**Batching.** Suppose 128 successful reads deliver 64 keys to the backend in two callbacks. That gives 64 shared reads and a mean batch size of 32. The callback count alone cannot tell you how many keys were deduplicated.
 
-Press `l` to switch between Simplified Chinese and English. Workload state,
-measurements, and chart history remain intact.
+**Mixed traffic.** A `Set` counts as a completed operation and a write. Only reads can produce cache hits. Use the read count as the denominator for hit rate.
 
-Chinese magnitude labels use 万 and 亿. JSON report identifiers remain English
-and counters retain their original numeric values.
+## Compare like with like
 
-### Save a performance run
-
-```sh
-go run . -auto -records 1000000 -payload 256 -workers 128 \
-  -phase-duration 6s -report /tmp/soroi-performance.json
-```
-
-`-auto` starts all four workloads and exits two seconds after the final table.
-`-report` writes configuration and measurements; its parent directory must
-exist. Measured duration includes draining admitted operations.
-
-### Verify a fixed operation count
-
-```sh
-go run . -headless -records 128 -payload 32 -workers 4 \
-  -requests 128 -report /tmp/soroi-smoke.json
-python3 -c 'import json; r=json.load(open("/tmp/soroi-smoke.json")); print(r["Complete"], len(r["Phases"]), [p["Completed"] for p in r["Phases"]])'
-```
-
-Expected final output:
-
-```text
-True 4 [128, 128, 128, 128]
-```
-
-The first command also prints the JSON report. A positive `-requests` replaces
-the duration limit with an exact number of admitted operations per workload.
-
-## Configuration
-
-The [console README](../benchmarks/console/) lists every flag. Defaults are
-1,000,000 records, 256 payload bytes, 64 callers, six seconds per workload,
-and 2 ms simulated source delay. Callers must be 1..4096 and source delay
-0..1s. The legacy `-capacity` flag is still accepted and its value is
-retained in the JSON report. Payload plus a conservative record-header
-allowance is limited to 1 GiB. Cache and runtime allocations are additional.
-
-## Measurement contracts
+Each workload has its own client or batcher. The defaults use 64 callers for six seconds per workload. Shared and batched reads include a simulated 2 ms backend delay. Batching also includes the 1 ms collection window. The two cache workloads have no simulated delay.
 
 | Display or report field | Meaning |
 | --- | --- |
@@ -115,33 +43,8 @@ allowance is limited to 1 GiB. Cache and runtime allocations are additional.
 | Workload evidence | Hits/rate for cached reads, requests/merging for shared reads, read requests/backend keys for batching, hits/writes for mixed traffic |
 | Actual loads | Physical backend callback entries; a bulk callback can return several records |
 
-Chart histories reset at workload changes. An unmeasured interval is displayed
-as waiting. Completed means remain available in the table; unlike the chart,
-they use the entire measured workload. Different workloads are not combined
-into one throughput score.
+The chart samples every 200 ms. The table divides all completions by actual elapsed time, including the time to finish admitted work. Check errors before treating a higher rate as an improvement.
 
-After a successful batch run, subtract backend key entries from completed
-requests to count requests that shared a load. Divide backend key entries by
-callback count to calculate the average batch size.
+`B/op` and `allocs/op` use process-wide allocation deltas after warmup, including the UI. The checks inspect record identity, length and boundary bytes. A hit need not copy all 256 bytes, so multiplying throughput by payload size would overstate memory bandwidth.
 
-## Behavior and limitations
-
-Clients and optional batching resources are drained and closed after each
-workload. The dataset is shared and immutable. Successful data returns are
-validated for identity, payload length, and boundary bytes. Reads do not copy or
-scan the full payload, so record size is not a memory-bandwidth measurement.
-
-Allocation baselines reset for each workload after preparation and preloading.
-The counters measure the whole Go process, including terminal rendering and
-telemetry during the run. They are allocation deltas rather than live heap size,
-and do not isolate allocations made by soroi alone. Small positive averages are
-shown as a lower-than threshold rather than rounded to zero. Cache evidence and
-actual load counts are also scoped to each workload and preserved in the table.
-The console is a closed-loop integration test separate from the library's cache
-microbenchmark matrix.
-
-## Complete examples and related guides
-
-- [Performance console source and flags](../benchmarks/console/)
-- [Observability](observability.en-US.md)
-- [Cache configuration](cache.en-US.md)
+[Measure your own client](observability.en-US.md) · [Tune the batch window](batching.en-US.md) · [Bound concurrent loads](execution.en-US.md)
