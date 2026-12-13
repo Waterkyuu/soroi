@@ -4,6 +4,12 @@
 
 Two instances need Alice’s profile. A already queried the database. B has an empty local cache. Let B read the saved result without calling the database a second time.
 
+## Example setup
+
+The core package supports Go 1.22+. This example requires Go 1.26+, the separate `github.com/Waterkyuu/soroi/store/redis` adapter and `github.com/redis/go-redis/v9`. Import the adapter as `redistore`. Applications can depend on both modules directly.
+
+Use a disposable writable Redis instance at `127.0.0.1:16379` with Lua scripts enabled. The complete program resets only its demo key under the `soroi-quickstart` prefix. The [Redis examples](../examples/redis/) include local server setup instructions.
+
 <a id="minimal-two-client-demo"></a>
 
 ## Cache reuse across clients
@@ -28,7 +34,7 @@ type User struct {
 
 ## Redis storage adapter
 
-The Redis connection uses the separate `store/redis` adapter and go-redis v9. The program expects a disposable server at `127.0.0.1:16379`. It resets only its reserved demo key. Use a separate prefix for real data.
+Declare `User` at package scope. The following snippets share one `main` function. Create the connection first and pass it to the adapter. Use a separate prefix for production data.
 
 ```go
 ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
@@ -235,6 +241,8 @@ B inherits the source completion time recorded by A. The timeline assumes a one-
 ## Source protection during cache failures
 
 A Redis timeout can turn a cache hit into a database read. Bound each store call with `SharedCacheOptions.Timeout` and protect the fallback with an [Executor](execution.en-US.md). Consider a closed Redis connection and a single execution slot occupied by the first source read. A local hit still works. A second uncached key is rejected.
+
+The separate [failure protection example](../examples/redis/failure_protection/) produces this output. It simulates a failure with a closed connection, so the disposable Redis server can stay running.
 
 ```text
 local hit: cached

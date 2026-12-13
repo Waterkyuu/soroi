@@ -4,6 +4,12 @@
 
 两个实例都要读取 Alice 的资料。A 刚查过数据库，B 的本地缓存还是空的。让 B 直接复用这份结果，观察数据库是否还会收到第二次请求。
 
+## 示例环境
+
+核心包支持 Go 1.22+。本例还需要 Go 1.26+、独立适配器 `github.com/Waterkyuu/soroi/store/redis` 和 `github.com/redis/go-redis/v9`。将适配器导入为 `redistore`。已有项目可直接依赖这两个模块。
+
+准备一个监听 `127.0.0.1:16379` 的可写临时 Redis 实例，允许执行 Lua 脚本。完整程序只重置 `soroi-quickstart` 前缀下的演示键。[Redis 示例目录](../examples/redis/)提供本地服务的启动方式。
+
 <a id="两个-client-的最小示例"></a>
 
 ## 跨客户端缓存复用
@@ -28,7 +34,7 @@ type User struct {
 
 ## Redis 存储适配器
 
-Redis 连接使用独立的 `store/redis` 适配器和 go-redis v9。程序连接 `127.0.0.1:16379` 上的临时服务，仅重置演示专用键。真实数据应使用独立前缀。
+将上面的 `User` 声明放在包级别。以下片段依次放在同一个 `main` 函数中。先创建连接，再将它交给适配器。生产环境应使用独立前缀。
 
 ```go
 ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
@@ -235,6 +241,8 @@ B 接收到的记录沿用 A 的数据源完成时间。下表以一分钟的本
 ## 缓存故障与回源保护
 
 Redis 超时会把原本能命中的请求变成数据库读取。用 `SharedCacheOptions.Timeout` 限制单次存储操作，再用 [Executor](execution.zh-CN.md) 限制回源并发。假设 Redis 连接已关闭，第一次回源占满了唯一的执行名额。本地缓存仍能命中，第二个未缓存的键被拒绝。
+
+以下输出来自独立的[故障保护示例](../examples/redis/failure_protection/)，它使用已关闭的连接模拟故障，无需停止临时 Redis。
 
 ```text
 local hit: cached

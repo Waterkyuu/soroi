@@ -6,7 +6,7 @@ A saves Bob. B still displays Alice in a profile and a directory. Instead of wai
 
 ## Redis notification and tag settings
 
-This example extends [the two-client cache](shared-cache.en-US.md). It uses the same adapter and `User` data. The complete example takes `REDIS_ADDR` or defaults to `127.0.0.1:6379`. Use a disposable instance with Pub/Sub enabled. The example resets the reserved `soroi-invalidation-demo` tag before reading.
+Use the [two-client cache setup](shared-cache.en-US.md#example-setup) with Pub/Sub enabled on the disposable Redis instance. Set `REDIS_ADDR=127.0.0.1:16379` to run this standalone example against the same instance. The program defaults to `127.0.0.1:6379` when the variable is unset. It resets the demo tag in the `soroi-invalidation-demo` namespace before the first read.
 
 Inside the example’s `run() error`, `remote` is the application’s Redis connection. Enable notification delivery and tag storage separately. Both instances need the same namespace and layout.
 
