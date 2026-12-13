@@ -185,18 +185,36 @@ Use `SetEnabled(false)` to pause. `Cancel`, `Remove` and `Clear` leave subscript
 
 ## Retry policy and timeouts
 
-In the greeting example, insert this policy after `hour := time.Hour`. With a retryable error, there are at most two attempts within one shared two-second deadline. The 100 ms wait consumes time but releases the execution slot.
+In the complete greeting example, replace the lines from `calls := 0` through the end of the `QueryDefinition` call. Keep the error check that follows. The loader fails once and succeeds on the second attempt.
 
 ```go
+calls := 0
 retries := 1
 timeout := 2 * time.Second
-policy := soroi.QueryOptions{
-	Disable: true, StaleTime: &hour, Retry: &retries, Timeout: &timeout,
+definition, err := soroi.QueryDefinition("greeting", func(context.Context) (string, error) {
+	calls++
+	if calls == 1 {
+		return "", fmt.Errorf("greeting unavailable on attempt %d", calls)
+	}
+	return "hello", nil
+}, soroi.QueryOptions{
+	Disable:    true,
+	StaleTime:  &hour,
+	Retry:      &retries,
+	Timeout:    &timeout,
 	RetryDelay: func(int) time.Duration { return 100 * time.Millisecond },
-}
+})
 ```
 
-Replace the third argument of `QueryDefinition` with `policy`. The caller starting a shared load sets the retry policy and deadline. A joiner cannot extend them. Context cancellation, timeouts and `ErrQueueFull` bypass retries.
+```text
+initial calls: 0
+hello calls: 2
+refreshed calls: 3
+```
+
+One retry lets `Prefetch` call the loader twice. The following `Fetch` hits the fresh result. The third call occurs only when the example invalidates the greeting and reads it again.
+
+Both attempts share a two-second timeout. The 100 ms delay counts toward that budget and releases the execution slot. Joining an active load cannot extend the initiator’s timeout. Cancellation, deadline errors and `ErrQueueFull` bypass retries.
 
 ## Option inheritance and overrides
 

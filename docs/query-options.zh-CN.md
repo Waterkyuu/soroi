@@ -185,18 +185,36 @@ progress: 100%
 
 ## 重试策略与超时
 
-回到欢迎语示例，在 `hour := time.Hour` 后加入以下配置。遇到允许重试的错误时，最多尝试两次，共用两秒的时间预算。100 毫秒的等待计入超时，等待期间会释放执行名额。
+在欢迎语的完整示例中，将从 `calls := 0` 到 `QueryDefinition` 调用结束的部分替换为下面的代码，保留后面的错误检查。加载函数第一次返回临时错误，第二次成功。
 
 ```go
+calls := 0
 retries := 1
 timeout := 2 * time.Second
-policy := soroi.QueryOptions{
-	Disable: true, StaleTime: &hour, Retry: &retries, Timeout: &timeout,
+definition, err := soroi.QueryDefinition("greeting", func(context.Context) (string, error) {
+	calls++
+	if calls == 1 {
+		return "", fmt.Errorf("greeting unavailable on attempt %d", calls)
+	}
+	return "hello", nil
+}, soroi.QueryOptions{
+	Disable:    true,
+	StaleTime:  &hour,
+	Retry:      &retries,
+	Timeout:    &timeout,
 	RetryDelay: func(int) time.Duration { return 100 * time.Millisecond },
-}
+})
 ```
 
-用 `policy` 替换 `QueryDefinition` 的第三个参数。共享加载由发起者决定重试策略和截止时间，后来加入的调用方不能延长它们。上下文取消、超时和 `ErrQueueFull` 均不重试。
+```text
+initial calls: 0
+hello calls: 2
+refreshed calls: 3
+```
+
+`Retry: &retries` 允许首次失败后再试一次。`Prefetch` 共调用两次加载函数，紧接着的 `Fetch` 命中新鲜缓存。显式失效后再次读取，才触发第三次调用。
+
+两次尝试共用两秒的超时预算。100 毫秒的等待也计入预算，等待期间释放执行名额。加入同一加载的调用方无法延长发起者的超时。上下文取消、超时和 `ErrQueueFull` 均不重试。
 
 ## 配置继承与覆盖
 
