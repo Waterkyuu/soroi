@@ -144,6 +144,18 @@ go run ./examples/server
 
 [启动常驻 HTTP 服务](docs/server.zh-CN.md)，用 curl 查库存、购买一块滑板并核对统计数据。
 
+## Next.js Go 路由示例
+
+[Fractal lab](examples/next/) 向 Next.js 的 `route.go` 发送 10 个请求。首次请求同一张分形图时，soroi 让 Go **只渲染 1 次 PNG**。一分钟内再发一组，10 次请求都会命中缓存。
+
+```sh
+cd examples/next
+pnpm install --frozen-lockfile
+pnpm dev
+```
+
+[查看路由实现与计数说明](docs/next.zh-CN.md)。示例使用 Go 1.24+、Node.js 24、pnpm 11 和 Next.js 的实验性 Go 路由。
+
 ## MCP 服务端与客户端示例
 
 在 [PR Mission Control](examples/mcp/) 中，两个 MCP 工具共调用 40 次，**只读取一次 CI 报告**。PR #42 通过检查后，一次资源刷新就能更新 100 个本地订阅，PR #43 不受影响。

@@ -175,6 +175,18 @@ go run ./examples/server
 
 [Run the persistent HTTP API](docs/server.en-US.md) to inspect stock, buy one board and check the counters with curl.
 
+## Next.js Go route example
+
+[Fractal lab](examples/next/) sends ten requests to a Next.js `route.go` handler. With a cold cache, soroi shares **one PNG render**. Repeat the batch within a minute to see ten cache hits.
+
+```sh
+cd examples/next
+pnpm install --frozen-lockfile
+pnpm dev
+```
+
+[Inspect the route and counters](docs/next.en-US.md). The example uses Go 1.24+, Node.js 24, pnpm 11 and experimental Next.js Go routes.
+
 ## MCP server and client example
 
 In [PR Mission Control](examples/mcp/), 40 calls to two MCP tools share **one CI read**. When PR #42 passes, one resource refresh updates 100 local watchers. PR #43 stays untouched.
