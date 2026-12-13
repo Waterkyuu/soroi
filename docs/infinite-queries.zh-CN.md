@@ -1,10 +1,10 @@
-# 追加下一页，保留已有列表
+# 无限查询与游标分页
 
 [English](infinite-queries.en-US.md)
 
 任务列表只有一行。用户再点一次「加载更多」，应该添上一行，保留第一行。服务端不再给出游标时，按钮消失。
 
-## 从一页响应中取出游标
+## 分页响应与游标
 
 在包级别定义响应类型。即使这一页只有一行，也可能还有下一页。判断依据是游标。
 
@@ -33,7 +33,9 @@ fetchPage := func(_ context.Context, cursor string) (TaskPage, error) {
 }
 ```
 
-## 整张列表用一个键
+## 无限查询定义
+
+所有页面使用同一个查询键，各页的请求参数由游标区分。
 
 ```go
 tasks := soroi.InfiniteQuery(
@@ -51,7 +53,9 @@ defer tasks.Close()
 
 键标识整张列表，应包含筛选条件。第三个参数是首页游标。回调返回下一个游标和是否还有下一页。设置 `Disable` 后，首次点击才会加载第一页。
 
-## 观察连续两次点击
+## 分页追加与结果累积
+
+下面的两次 `FetchNextPage` 调用分别对应首次加载和追加下一页。
 
 ```go
 for range 2 {
@@ -136,17 +140,17 @@ func main() {
 
 </details>
 
-## 根据快照控制按钮
+## 分页状态与游标历史
 
 第一次点击传入 `""`，第二次传入 `"next"`。返回的 `InfiniteData` 里，`PageParams` 保存了这两次输入，分别对应两页内容。追加时根据 `FetchingNextPage` 在末行旁显示加载指示。整张列表刷新时，`Fetching` 为真，`FetchingNextPage` 为假。
 
 继续加载回调可以借助 `LastPageParam` 检查游标是否前进。`AllPages` 和 `AllPageParams` 包含最后一页。整表刷新时，它们只包含本轮已经成功重新加载的部分。
 
-## 刷新期间如何保留已读内容
+## 已加载页面的刷新
 
 `Refetch` 从初始参数开始刷新已加载序列。第一页内容变化时，后续游标也可能变化。刷新过程中暂停追加。收到 `ErrQueryBusy` 时，等正在进行的操作结束后再接受下一次点击。
 
-## 配置说明
+## 分页查询配置
 
 加载策略复用现有 [QueryOptions](query-options.zh-CN.md)：
 
@@ -157,7 +161,7 @@ func main() {
 | `Retry`、`RetryIf`、`RetryDelay` | 仅重试失败页，不重复本次操作中已经成功的前页 |
 | `Timeout`、`Executor` | 覆盖整个操作，包括等待；每个取页回调分别获取执行容量 |
 
-## 错误处理与常见问题
+## 错误处理
 
 | 情况 | 处理方式 |
 | --- | --- |

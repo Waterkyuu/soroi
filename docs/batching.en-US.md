@@ -1,10 +1,12 @@
-# Four lookups, two bulk requests
+# Automatic batching and bulk loading
 
 [简体中文](batching.zh-CN.md)
 
 A product grid asks for `43, 42, 43, 99`. The backend accepts two distinct IDs per request. Product 99 is missing. The UI still needs four rows in that exact order.
 
-## Return one result per distinct key
+## Batch loaders and per-key results
+
+The bulk endpoint receives distinct product IDs. The callback records a value or an error for each ID.
 
 ```go
 var calls atomic.Int32
@@ -32,7 +34,9 @@ defer products.Close()
 
 `NewBatcher` infers integer keys and string values from the callback. It creates a collector without contacting the source. The callback uses a map so the backend can return rows in any order. Mark a missing product with its own `Err`. A callback-level error fails the entire batch.
 
-## Restore the caller’s order
+## Bulk requests and result ordering
+
+Pass the grid’s entire ID list to `LoadMany`, including both occurrences of 43. Each result corresponds to the same position in the input.
 
 ```go
 ids := []int{43, 42, 43, 99}
@@ -112,7 +116,7 @@ func main() {
 
 </details>
 
-## When the IDs come from different components
+## Automatic batching across queries
 
 Two cards ask for 42 and 43 without knowing about each other. This second program creates a shared client and a batcher that prints the actual IDs at the source.
 
@@ -221,7 +225,7 @@ func main() {
 
 </details>
 
-## Size the collection window
+## Batch windows and size limits
 
 A 5 ms window on a 100 ms query leaves at most 95 ms after a full wait. Put an `Executor` around the bulk callback when the backend limits bulk requests. Never let requests from different permission scopes share one unscoped product ID.
 
@@ -239,11 +243,11 @@ A 5 ms window on a 100 ms query leaves at most 95 ms after a full wait. Put an `
 | `MaxBatchSize` | Must be positive; no default | Maximum unique keys per batch; reaching it dispatches immediately |
 | `Executor` | nil by default | Optional shared limit for active and queued bulk callbacks |
 
-## Missing rows and cancellation
+## Missing results and request cancellation
 
 An ID missing from the returned map produces `ErrBatchResultMissing`. Distinguish that protocol error from product 99, whose error is intentional. A canceled waiter need not cancel a batch serving other rows.
 
-## Errors
+## Error handling
 
 | Condition | Error or outcome |
 | --- | --- |
@@ -259,7 +263,7 @@ An ID missing from the returned map produces `ErrBatchResultMissing`. Distinguis
 
 Use `errors.Is` to inspect library and application errors. Passing a single-object callback instead of a `BatchFunc` produces a Go compile-time type mismatch. There is no runtime discovery or automatic single-object fallback.
 
-## Cancellation and lifecycle
+## Batch loader lifecycle
 
 The constructor context supplies callback values, deadlines, and cancellation. Individual callers control their own wait without passing their values or deadlines into the shared callback.
 
@@ -271,7 +275,7 @@ The constructor context supplies callback values, deadlines, and cancellation. I
 
 Use separate batchers for data sources and authorization scopes. Client and batch keys must include identity and query parameters that affect results, rather than relying on an individual caller's private context. Treat shared results as immutable.
 
-## Cache policy interaction
+## Batching and cache policy
 
 The Client owns freshness, retries, and per-key load timeouts. Collection waiting counts toward the key's timeout. Failed keys can enter later retry batches without reloading successful keys.
 

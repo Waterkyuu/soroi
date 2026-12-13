@@ -1,10 +1,10 @@
-# Append a page without losing the first
+# Infinite queries and cursor pagination
 
 [简体中文](infinite-queries.zh-CN.md)
 
 The task list has one row. A second click should add another row, keep the first, and hide the button when the service has no cursor left.
 
-## Read the cursor from one response
+## Page responses and cursors
 
 Place this type at package scope. A short page can still have a successor. Only the cursor decides.
 
@@ -33,7 +33,9 @@ fetchPage := func(_ context.Context, cursor string) (TaskPage, error) {
 }
 ```
 
-## Give the whole list one key
+## Infinite query definition
+
+All pages share one query key. Each cursor identifies the request for a particular page.
 
 ```go
 tasks := soroi.InfiniteQuery(
@@ -51,7 +53,9 @@ defer tasks.Close()
 
 The key identifies the list, including any filters. The third argument is the initial page parameter. The callback returns the next parameter and whether it exists. `Disable` lets the first click request page one instead of scheduling it on mount.
 
-## Follow two clicks
+## Page appends and accumulated results
+
+The two calls to `FetchNextPage` load the first page and append the next one.
 
 ```go
 for range 2 {
@@ -136,17 +140,17 @@ func main() {
 
 </details>
 
-## Drive the button from a snapshot
+## Pagination state and cursor history
 
 The first click sends `""`. The second sends `"next"`. Inspect the returned `InfiniteData` to see that `PageParams` retains both inputs alongside the two pages. While a request is active, use `FetchingNextPage` to show a spinner next to the last row. A refresh of the entire list has `Fetching` set but leaves `FetchingNextPage` false.
 
 A continuation callback can use `LastPageParam` to check whether the cursor advanced. `AllPages` and `AllPageParams` include the last page. During a refresh they contain only the successfully reloaded prefix.
 
-## Keep rows visible during refresh
+## Refresh behavior for loaded pages
 
 `Refetch` reloads the sequence from the initial parameter. A changed first response can change which cursor follows. Avoid starting an append during refresh. When `ErrQueryBusy` is returned, wait for the current operation to settle before accepting another click.
 
-## Configuration
+## Pagination options
 
 Reuse [QueryOptions](query-options.en-US.md) for loading policy:
 
@@ -157,7 +161,7 @@ Reuse [QueryOptions](query-options.en-US.md) for loading policy:
 | `Retry`, `RetryIf`, `RetryDelay` | Retry the failed page without repeating earlier successful pages within the operation |
 | `Timeout`, `Executor` | Bound the entire operation, including waits; acquire execution capacity for each page callback |
 
-## Error handling and common problems
+## Error handling
 
 | Condition | Handling |
 | --- | --- |
