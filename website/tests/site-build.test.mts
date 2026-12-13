@@ -46,7 +46,7 @@ test("every published page has server-rendered content and working internal link
 	const chinese = await readFile(path.join(build, "zh-CN/index.html"), "utf8");
 	assert.match(chinese, /<html\b[^>]*lang="zh-CN"/);
 	assert.ok(chinese.includes("Go 查询，简单一点。"));
-	for (const slug of ["wails", "server", "next", "mcp"]) {
+	for (const slug of ["wails", "server", "next", "tui", "mcp"]) {
 		assert.ok(english.includes(`href="/soroi/docs/${slug}/"`));
 		assert.ok(chinese.includes(`href="/soroi/zh-CN/docs/${slug}/"`));
 	}
@@ -84,6 +84,7 @@ test("content pages publish distinct localized metadata and a usable sharing ima
 			"docs/shared-invalidation/",
 			"docs/server/",
 			"docs/next/",
+			"docs/tui/",
 			"docs/mcp/",
 			"docs/service-integrations/",
 			"docs/invalidation/",
@@ -256,6 +257,7 @@ test("feature guides are discoverable in the sidebar and render the maintained A
 			["batching", ["NewBatcher", "LoadMany", "MaxBatchSize", "ErrBatchResultMissing"]],
 			["server", ["99 merged", "ErrQueueFull", "MaxConcurrent", "soroi.Get", "/buy/retro"]],
 			["next", ["route.go", "experimental.goRoutes", "soroi.Fetch", "X-Soroi-Merged"]],
+			["tui", ["Bubble Tea", "tea.Cmd", "Updates()", "EventResultDiscarded", "ReasonSet"]],
 			["mcp", ["get_pr_checks", "get_failed_jobs", "resources/read", "ResourceUpdatedHandler"]],
 			["service-integrations", ["OpenTelemetry", "Prometheus", "otelgrpc", "ErrQueueFull"]],
 			["wails", ["QueriesWithCombine", "InvalidateAndWait", "React 19", "804 MB"]],

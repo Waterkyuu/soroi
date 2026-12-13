@@ -133,6 +133,11 @@ export default defineConfig({
 					translations: { "zh-CN": "Next.js Go 路由" },
 				},
 				{
+					slug: "docs/tui",
+					label: "Bubble Tea TUI",
+					translations: { "zh-CN": "Bubble Tea 终端界面" },
+				},
+				{
 					slug: "docs/mcp",
 					label: "MCP server and client",
 					translations: { "zh-CN": "MCP 服务端与客户端" },

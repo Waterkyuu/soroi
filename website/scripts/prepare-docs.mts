@@ -219,6 +219,16 @@ export const chapters: Chapter[] = [
 		},
 	},
 	{
+		id: "tui",
+		zh: "Bubble Tea 终端界面",
+		en: "Bubble Tea TUI",
+		description: {
+			en: "Run a Bubble Tea light show with 10,000 soroi subscriptions, keep the last formation through an outage and inspect a discarded response.",
+			"zh-CN":
+				"用 Bubble Tea 和 soroi 的 10,000 个订阅运行终端灯光秀，观察断源时保留的队形与迟到响应的处理。",
+		},
+	},
+	{
 		id: "mcp",
 		zh: "MCP 服务端与客户端",
 		en: "MCP server and client",
