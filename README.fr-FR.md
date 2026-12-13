@@ -26,7 +26,18 @@ go get github.com/Waterkyuu/soroi
 
 ## Pourquoi utiliser soroi ?
 
-Si vous aimez TanStack Query, singleflight ou Otter, vous aimerez soroi. Cette bibliothèque de requêtes tout-en-un pour Go est rapide, puissante et légère. Elle fournit les outils pour gérer les requêtes de votre application, relancer celles qui échouent, regrouper les doublons, interroger vos sources à intervalles réguliers et actualiser les données automatiquement.
+Si vous aimez la gestion de l’état des requêtes de TanStack Query, la déduplication des requêtes de singleflight ou le cache en mémoire d’Otter, vous aimerez soroi. Cette bibliothèque de requêtes tout-en-un pour Go est rapide, puissante et légère. Elle fournit les outils pour gérer les requêtes de votre application, relancer celles qui échouent, regrouper les doublons, interroger vos sources à intervalles réguliers et actualiser les données automatiquement.
+
+| Bibliothèque | Fonction principale | Dans soroi |
+| --- | --- | --- |
+| [TanStack Query](https://tanstack.com/query/latest/docs/framework/react/overview) | Gère les requêtes, les mutations et les actualisations en arrière-plan | `Query` partage l’état et `Mutation` peut actualiser les requêtes associées après une écriture. |
+| [singleflight](https://pkg.go.dev/golang.org/x/sync/singleflight) | Regroupe les appels simultanés pour une même clé | `Fetch` et `Query` partagent le chargement en cours pour la même clé. |
+| [Otter v2](https://github.com/maypok86/otter) | Gère le chargement, le rafraîchissement et l’expiration du cache | `StaleTime` règle la fraîcheur, `MaxAge` limite l’âge et `GCTime` nettoie les entrées inactives. |
+| [Ristretto](https://github.com/dgraph-io/ristretto) | Gère l’admission et l’éviction selon un budget de coût | `MaxEntries` limite le nombre d’entrées par éviction LRU. |
+| [dataloadgen](https://github.com/vikstrous/dataloadgen) | Groupe les lectures avec un DataLoader générique | `Batcher` regroupe les clés distinctes et `LoadMany` restitue les résultats dans l’ordre initial. |
+| [gocache](https://github.com/eko/gocache) | Enchaîne plusieurs caches | `SharedStore` associe le cache local à un stockage partagé tel que Redis. |
+| [retry-go](https://github.com/avast/retry-go) | Relance les opérations avec des délais progressifs | `RetryIf` choisit les erreurs et `RetryDelay` règle le délai. |
+| [semaphore](https://pkg.go.dev/golang.org/x/sync/semaphore) | Limite les accès simultanés à une ressource | `Executor` limite les tâches actives et en attente. |
 
 Imaginez 100 personnes qui consultent simultanément le stock du même skateboard. Si les gestionnaires partagent le client et la clé, une seule lecture suffit pour les 100 demandes. Dès que la vente est confirmée et le stock restant publié, le prochain acheteur voit la nouvelle quantité.
 

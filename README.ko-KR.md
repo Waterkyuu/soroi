@@ -26,7 +26,18 @@ go get github.com/Waterkyuu/soroi
 
 ## soroi를 사용하는 이유
 
-TanStack Query, singleflight, Otter를 좋아한다면 soroi도 좋아하실 겁니다. soroi는 빠르고 강력하면서도 가벼운 Go용 올인원 쿼리 라이브러리입니다. 애플리케이션의 쿼리 관리, 실패한 요청 재시도, 중복 요청 병합, 폴링, 자동 새로 고침을 위한 다양한 도구를 제공합니다.
+TanStack Query의 쿼리 상태 관리, singleflight의 중복 요청 병합, Otter의 인메모리 캐시를 좋아한다면 soroi도 좋아하실 겁니다. soroi는 빠르고 강력하면서도 가벼운 Go용 올인원 쿼리 라이브러리입니다. 애플리케이션의 쿼리 관리, 실패한 요청 재시도, 중복 요청 병합, 폴링, 자동 새로 고침을 위한 다양한 도구를 제공합니다.
+
+| 라이브러리 | 주요 기능 | soroi의 관련 기능 |
+| --- | --- | --- |
+| [TanStack Query](https://tanstack.com/query/latest/docs/framework/react/overview) | 쿼리, 뮤테이션, 백그라운드 갱신 관리 | `Query`로 상태를 공유하고 `Mutation`으로 쓰기 성공 후 관련 쿼리를 갱신할 수 있습니다. |
+| [singleflight](https://pkg.go.dev/golang.org/x/sync/singleflight) | 같은 키의 동시 호출을 하나로 병합 | 같은 키에 대한 `Fetch`와 `Query`는 진행 중인 조회를 공유합니다. |
+| [Otter v2](https://github.com/maypok86/otter) | 자동 로딩, 갱신, 캐시 만료 관리 | `StaleTime`으로 최신 상태 유지 시간, `MaxAge`로 최대 수명, `GCTime`으로 유휴 항목 정리를 제어합니다. |
+| [Ristretto](https://github.com/dgraph-io/ristretto) | 비용 한도에 따라 캐시 저장 및 퇴출 관리 | `MaxEntries`로 항목 수를 제한하고 LRU로 퇴출합니다. |
+| [dataloadgen](https://github.com/vikstrous/dataloadgen) | 제네릭 DataLoader로 일괄 조회 | `Batcher`가 서로 다른 키를 묶고 `LoadMany`가 입력 순서대로 결과를 반환합니다. |
+| [gocache](https://github.com/eko/gocache) | 여러 캐시 저장소 연결 | `SharedStore`로 로컬 캐시와 Redis 같은 공유 저장소를 함께 사용합니다. |
+| [retry-go](https://github.com/avast/retry-go) | 실패한 작업의 재시도와 백오프 | `RetryIf`로 오류를 선택하고 `RetryDelay`로 대기 간격을 조절합니다. |
+| [semaphore](https://pkg.go.dev/golang.org/x/sync/semaphore) | 리소스에 대한 동시 접근 제한 | `Executor`로 실행 수와 대기열 길이를 제한합니다. |
 
 100명이 같은 스케이트보드의 재고를 동시에 확인한다고 가정해 보세요. 각 핸들러가 클라이언트와 키를 공유하면 재고를 한 번만 조회하고 나머지 99개 요청도 결과를 함께 받습니다. 결제 후 남은 수량을 캐시에 쓰면 다음 고객은 바로 새 재고를 확인할 수 있습니다.
 

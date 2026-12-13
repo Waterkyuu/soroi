@@ -26,7 +26,18 @@ go get github.com/Waterkyuu/soroi
 
 ## soroi を使う理由
 
-TanStack Query、singleflight、Otter が好きなら、きっと soroi も気に入るはずです。soroi は高速でパワフル、しかも軽量な Go 向けのオールインワンのクエリライブラリです。アプリのクエリ管理、リトライ、リクエストの集約、ポーリング、自動更新に必要なツールがそろっています。
+TanStack Query のクエリ状態管理、singleflight のリクエスト集約、Otter のインメモリキャッシュが好きなら、きっと soroi も気に入るはずです。soroi は高速でパワフル、しかも軽量な Go 向けのオールインワンのクエリライブラリです。アプリのクエリ管理、リトライ、リクエストの集約、ポーリング、自動更新に必要なツールがそろっています。
+
+| ライブラリ | 主な機能 | soroi での使い方 |
+| --- | --- | --- |
+| [TanStack Query](https://tanstack.com/query/latest/docs/framework/react/overview) | クエリ、書き込み、バックグラウンド更新の管理 | `Query` で状態を共有し、`Mutation` で書き込み成功後に関連クエリを更新できます。 |
+| [singleflight](https://pkg.go.dev/golang.org/x/sync/singleflight) | 同じキーへの同時呼び出しを集約 | 同じキーへの `Fetch` と `Query` が進行中の読み込みを共有します。 |
+| [Otter v2](https://github.com/maypok86/otter) | 自動読み込み、更新、期限切れの管理 | `StaleTime` で鮮度、`MaxAge` で最大保持期間、`GCTime` で未使用状態の回収を制御します。 |
+| [Ristretto](https://github.com/dgraph-io/ristretto) | コストに応じたキャッシュの受け入れと追い出し | `MaxEntries` で件数を制限し、LRU で追い出します。 |
+| [dataloadgen](https://github.com/vikstrous/dataloadgen) | ジェネリックな DataLoader による一括取得 | `Batcher` で異なるキーをまとめ、`LoadMany` で入力順に結果を返します。 |
+| [gocache](https://github.com/eko/gocache) | 複数のキャッシュを連結 | `SharedStore` を使ってローカルキャッシュと Redis などの共有ストアを組み合わせます。 |
+| [retry-go](https://github.com/avast/retry-go) | バックオフを伴う再試行 | `RetryIf` で対象のエラーを選び、`RetryDelay` で間隔を設定します。 |
+| [semaphore](https://pkg.go.dev/golang.org/x/sync/semaphore) | リソースへの同時アクセス数を制限 | `Executor` で同時実行数と待ち行列の長さを制限します。 |
 
 100 人が同じスケートボードの在庫を同時に確認するとします。各ハンドラーが同じクライアントとキーを使えば、在庫の問い合わせは 1 回で済み、残りの 99 件もその結果を共有できます。決済後に残数を書き込むと、次の人には新しい在庫数が表示されます。
 
