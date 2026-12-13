@@ -9,7 +9,7 @@ fail() {
   exit 1
 }
 
-# validate accepts stable and prerelease versions from main or their matching release branch.
+# validate restricts stable releases to main and previews to main or their matching branch.
 validate() {
   printf '%s\n' "$version" | grep -Eq '^v[01]\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-[0-9A-Za-z-]+(\.[0-9A-Za-z-]+)*)?$' ||
     fail 'Use a v0.x.y or v1.x.y version with an optional prerelease suffix; v2 needs a new module path.'
@@ -20,12 +20,18 @@ validate() {
         fail 'Numeric prerelease identifiers must not contain leading zeroes.'
       ;;
   esac
-  if test -n "${GITHUB_REF:-}"; then
-    case "$GITHUB_REF" in
-      refs/heads/main|"refs/heads/release/${version%%-*}") ;;
-      *) fail 'Release workflows must run from main or the matching release/version branch.' ;;
-    esac
-  fi
+  # Actions checks out a detached commit. Local runs use the actual branch.
+  ref=${GITHUB_REF:-$(git symbolic-ref -q HEAD || true)}
+  case "$ref" in
+    refs/heads/main) ;;
+    "refs/heads/release/${version%%-*}")
+      case "$version" in
+        *-*) ;;
+        *) fail 'Merge into main before publishing a stable version.' ;;
+      esac
+      ;;
+    *) fail 'Use main for stable releases and main or the matching release branch for prereleases.' ;;
+  esac
   if git show-ref --verify --quiet "refs/tags/$version"; then
     test "$(git rev-parse "$version^{commit}")" = "$(git rev-parse HEAD)" ||
       fail 'The requested tag already points to a different commit.'
@@ -74,6 +80,14 @@ publish() {
   # Tags may change while checks run; never replace a tag created for another commit.
   git fetch origin --tags
   validate
+  case "$version" in
+    *-*) ;;
+    *)
+      main=$(git ls-remote --exit-code origin refs/heads/main | cut -f1)
+      test "$main" = "$(git rev-parse HEAD)" ||
+        fail 'Stable releases must target the current origin/main commit.'
+      ;;
+  esac
   if ! git show-ref --verify --quiet "refs/tags/$version"; then
     git tag -a "$version" -m "$version"
   fi

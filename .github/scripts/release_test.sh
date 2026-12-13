@@ -6,10 +6,11 @@ set -eu
 unset GITHUB_REF
 
 script=$(cd "$(dirname "$0")" && pwd)/release.sh
+hook=$(cd "$(dirname "$0")/../../.githooks" && pwd)/pre-push
 sandbox=$(mktemp -d)
 trap 'test -z "$sandbox" || rm -r -- "$sandbox"' EXIT HUP INT TERM
 git init -q --bare "$sandbox/remote.git"
-git init -q "$sandbox/work"
+git init -q -b main "$sandbox/work"
 cd "$sandbox/work"
 git config user.name 'Release Test'
 git config user.email 'test@example.com'
@@ -36,7 +37,13 @@ sh "$script" validate v0.3.2-alpha.0.1
 sh "$script" validate v1.20.0-rc.1
 GITHUB_REF=refs/heads/main sh "$script" validate v0.3.2-alpha.0.1
 GITHUB_REF=refs/heads/release/v0.3.2 sh "$script" validate v0.3.2-alpha.0.1
-GITHUB_REF=refs/heads/release/v0.3.2 sh "$script" validate v0.3.2
+GITHUB_REF=refs/heads/main sh "$script" validate v0.3.2
+(GITHUB_REF=refs/heads/release/v0.3.2 expect_failure validate v0.3.2)
+(GITHUB_REF=refs/heads/release/v0.3.1 expect_failure validate v0.3.2-rc.1)
+git switch -q -c release/v0.3.2
+expect_failure validate v0.3.2
+sh "$script" validate v0.3.2-rc.1
+git switch -q main
 (GITHUB_REF=refs/heads/release/v0.3.1 expect_failure validate v0.3.2)
 (GITHUB_REF=refs/heads/feature expect_failure validate v0.3.2)
 (GITHUB_REF=refs/tags/v0.3.2 expect_failure validate v0.3.2)
@@ -77,6 +84,15 @@ esac
 SH
 chmod +x "$sandbox/bin/gh"
 export PATH="$sandbox/bin:$PATH"
+# Reject publication before creating a tag, including a local main ahead of origin.
+git switch -q release/v0.3.2
+expect_failure publish v0.3.2
+git switch -q main
+git commit -q --allow-empty -m 'test: unmerged change'
+expect_failure publish v0.3.2
+test -z "$(git tag -l v0.3.2)"
+test ! -e "$RELEASE_TEST_CALLS"
+git reset -q --soft HEAD^
 sh "$script" publish v0.1.1
 test "$(git cat-file -t v0.1.1)" = tag
 test "$(git --git-dir="$sandbox/remote.git" rev-parse 'v0.1.1^{commit}')" = "$(git rev-parse HEAD)"
@@ -101,4 +117,20 @@ GITHUB_REF=refs/heads/release/v0.1.2 sh "$script" publish v0.1.2-alpha.0.1
 grep -q 'release create v0.1.2-alpha.0.1 .*--prerelease --latest=false' "$RELEASE_TEST_CALLS"
 grep -q 'release create v0.1.1 .*--latest' "$RELEASE_TEST_CALLS"
 test "$(git --git-dir="$sandbox/remote.git" rev-parse 'v0.1.2-alpha.0.1^{commit}')" = "$(git rev-parse HEAD)"
+# Exercise manual pushes in the disposable repository, including a renamed destination.
+git config core.hooksPath "$(dirname "$hook")"
+git switch -q release/v0.3.2
+git tag -a v0.3.2 -m v0.3.2
+if git push -q origin refs/tags/v0.3.2 2>/dev/null; then
+  printf '%s\n' 'A stable tag was pushed from a release branch.' >&2
+  exit 1
+fi
+git push -q origin HEAD:refs/tags/v0.3.2-rc.1
+git switch -q main
+if git push -q origin HEAD^:refs/tags/v0.3.3 2>/dev/null; then
+  printf '%s\n' 'A stable tag was pushed for a commit other than remote main.' >&2
+  exit 1
+fi
+git push -q origin refs/tags/v0.3.2
+git push -q origin :refs/tags/v0.3.2
 printf '%s\n' 'Release automation tests passed.'
