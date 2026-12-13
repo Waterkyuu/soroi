@@ -76,23 +76,6 @@ Imagina que 100 personas consultan a la vez las existencias del mismo monopatín
 - [Observabilidad](./docs/observability.en-US.md) — `client.Stats()` informa de aciertos de caché, solicitudes agrupadas, tiempos de carga, fallos, reintentos y limpiezas.
 - [Eventos de diagnóstico](./docs/events.en-US.md) — `SubscribeEvents` permite rastrear por clave el motivo y el origen de una carga, las solicitudes agrupadas y los resultados descartados.
 
-## Rendimiento
-
-[Resultados de las pruebas](./benchmarks/cache_matrix/results/2026-12-09-reusable-value-slot/report.md) · Apple M3 Pro · Go 1.27.1 · 8 tareas en paralelo · 1.024 claves precargadas · Mediana de 4 ejecuciones
-
-| Operación | Política | Rendimiento (M ops/s) | ns/op | B/op | allocs/op |
-| --- | --- | ---: | ---: | ---: | ---: |
-| `Get` | Predeterminada | **185.37** | 5.3945 | 0 | 0 |
-| `Get` | `MaxAge` (1h) | **102.31** | 9.7745 | 0 | 0 |
-| `Get` | `GCTime` (1h) | **119.96** | 8.336 | 0 | 0 |
-| `Get` | `MaxEntries` (1,024) | **3.42** | 292.25 | 0 | 0 |
-| `Set` | Predeterminada | **25.05** | 39.915 | 0 | 0 |
-| `Set` | `MaxAge` (1h) | **22.30** | 44.84 | 0 | 0 |
-| `Set` | `GCTime` (1h) | **21.08** | 47.44 | 0 | 0 |
-| `Set` | `MaxEntries` (1,024) | **3.72** | 269.15 | 0 | 0 |
-
-<sub>El rendimiento suma las ocho tareas. Cada política se midió por separado, sin caducidad ni expulsión de entradas.</sub>
-
 ## Primeros pasos
 
 ```go

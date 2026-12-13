@@ -76,23 +76,6 @@ go get github.com/Waterkyuu/soroi
 - [可观测性](./docs/observability.zh-CN.md) — `client.Stats()` 汇总缓存命中、请求合并、加载耗时、失败、重试和清理次数。
 - [诊断事件](./docs/events.zh-CN.md) — `SubscribeEvents` 按键追踪加载原因、数据来源、请求合并和旧结果被丢弃的原因。
 
-## 性能
-
-[基准测试报告](./benchmarks/cache_matrix/results/2026-12-09-reusable-value-slot/report.md) · Apple M3 Pro · Go 1.27.1 · 8 并发 · 1,024 个预热键 · 4 次测试的中位数
-
-| 操作 | 缓存策略 | 吞吐量 (M ops/s) | ns/op | B/op | allocs/op |
-| --- | --- | ---: | ---: | ---: | ---: |
-| `Get` | 默认 | **185.37** | 5.3945 | 0 | 0 |
-| `Get` | `MaxAge` (1h) | **102.31** | 9.7745 | 0 | 0 |
-| `Get` | `GCTime` (1h) | **119.96** | 8.336 | 0 | 0 |
-| `Get` | `MaxEntries` (1,024) | **3.42** | 292.25 | 0 | 0 |
-| `Set` | 默认 | **25.05** | 39.915 | 0 | 0 |
-| `Set` | `MaxAge` (1h) | **22.30** | 44.84 | 0 | 0 |
-| `Set` | `GCTime` (1h) | **21.08** | 47.44 | 0 | 0 |
-| `Set` | `MaxEntries` (1,024) | **3.72** | 269.15 | 0 | 0 |
-
-<sub>吞吐量为 8 个工作协程的合计值。各策略单独测试，期间未触发过期或淘汰。</sub>
-
 ## 快速上手
 
 ```go

@@ -76,23 +76,6 @@ Imaginez 100 personnes qui consultent simultanément le stock du même skateboar
 - [Observabilité](./docs/observability.en-US.md) — `client.Stats()` indique les accès réussis au cache, les requêtes regroupées, les durées de chargement, les échecs, les relances et les nettoyages.
 - [Événements de diagnostic](./docs/events.en-US.md) — `SubscribeEvents` permet de suivre par clé les déclencheurs, les sources, les requêtes regroupées et les résultats écartés.
 
-## Performances
-
-[Résultats des mesures](./benchmarks/cache_matrix/results/2026-12-09-reusable-value-slot/report.md) · Apple M3 Pro · Go 1.27.1 · 8 tâches en parallèle · 1 024 clés préchargées · Médiane de 4 mesures
-
-| Opération | Politique | Débit (M ops/s) | ns/op | B/op | allocs/op |
-| --- | --- | ---: | ---: | ---: | ---: |
-| `Get` | Par défaut | **185.37** | 5.3945 | 0 | 0 |
-| `Get` | `MaxAge` (1h) | **102.31** | 9.7745 | 0 | 0 |
-| `Get` | `GCTime` (1h) | **119.96** | 8.336 | 0 | 0 |
-| `Get` | `MaxEntries` (1,024) | **3.42** | 292.25 | 0 | 0 |
-| `Set` | Par défaut | **25.05** | 39.915 | 0 | 0 |
-| `Set` | `MaxAge` (1h) | **22.30** | 44.84 | 0 | 0 |
-| `Set` | `GCTime` (1h) | **21.08** | 47.44 | 0 | 0 |
-| `Set` | `MaxEntries` (1,024) | **3.72** | 269.15 | 0 | 0 |
-
-<sub>Le débit cumule les huit tâches. Chaque politique a été mesurée séparément, sans expiration ni éviction.</sub>
-
 ## Premiers pas
 
 ```go

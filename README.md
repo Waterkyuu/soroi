@@ -76,23 +76,6 @@ Imagine 100 shoppers checking the same skateboard. Give each handler the same cl
 - [Observability](./docs/observability.en-US.md) — `client.Stats()` reports cache hits, merged requests, load duration, failures, retries, and cleanup counts.
 - [Diagnostic events](./docs/events.en-US.md) — Use `SubscribeEvents` to trace load triggers, data sources, request joins, and discarded results by key.
 
-## Performance
-
-[Benchmark report](./benchmarks/cache_matrix/results/2026-12-09-reusable-value-slot/report.md) · Apple M3 Pro · Go 1.27.1 · 8 workers · 1,024 warm keys · Median across 4 runs
-
-| Operation | Policy | Throughput (M ops/s) | ns/op | B/op | allocs/op |
-| --- | --- | ---: | ---: | ---: | ---: |
-| `Get` | Default | **185.37** | 5.3945 | 0 | 0 |
-| `Get` | `MaxAge` (1h) | **102.31** | 9.7745 | 0 | 0 |
-| `Get` | `GCTime` (1h) | **119.96** | 8.336 | 0 | 0 |
-| `Get` | `MaxEntries` (1,024) | **3.42** | 292.25 | 0 | 0 |
-| `Set` | Default | **25.05** | 39.915 | 0 | 0 |
-| `Set` | `MaxAge` (1h) | **22.30** | 44.84 | 0 | 0 |
-| `Set` | `GCTime` (1h) | **21.08** | 47.44 | 0 | 0 |
-| `Set` | `MaxEntries` (1,024) | **3.72** | 269.15 | 0 | 0 |
-
-<sub>Throughput is the total across eight workers. Each policy was tested separately, with no expiration or eviction.</sub>
-
 ## Get started
 
 ```go
