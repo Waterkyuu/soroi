@@ -1,16 +1,16 @@
-# Read the numbers behind a million records
+# Performance console and metrics
 
 [简体中文](performance-console.zh-CN.md)
 
-The first workload in the [performance console](../benchmarks/console/) can complete millions of reads without calling the loader once. Start with two numbers in the results table. How many calls finished, and how many reached the source?
+The [performance console](../benchmarks/console/) counts completed operations and backend loads separately. In the cache workload, millions of reads can hit fresh entries with zero loader calls.
 
 ![Throughput and source calls across four workloads](../assets/soroi-benchmark-console.gif)
 
-## Follow a single Fetch
+## Cache reads and loader calls
 
 The dataset contains 1,000,000 records with 256 bytes of payload each. The first workload warms up to 4,096 keys before measurement. When `Fetch` finds a fresh value, completed operations and hits each increase by one. Actual loads stay flat.
 
-## Change the workload and the question
+## Workloads and key metrics
 
 | Workload | Measured operation |
 | --- | --- |
@@ -25,7 +25,7 @@ The dataset contains 1,000,000 records with 256 bytes of payload each. The first
 
 **Mixed traffic.** A `Set` counts as a completed operation and a write. Only reads can produce cache hits. Use the read count as the denominator for hit rate.
 
-## Compare like with like
+## Measurement scope and comparison criteria
 
 Each workload has its own client or batcher. The defaults use 64 callers for six seconds per workload. Shared and batched reads include a simulated 2 ms backend delay. Batching also includes the 1 ms collection window. The two cache workloads have no simulated delay.
 
