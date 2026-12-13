@@ -1,12 +1,52 @@
-# 可观测性与客户端统计
+# 两次读取，究竟加载了几次
 
-[English](observability.en-US.md) · [缓存与生命周期](cache.zh-CN.md) · [查询与条件请求](queries.zh-CN.md)
+[English](observability.en-US.md)
 
-`client.Stats()` 汇总单个客户端的缓存复用、请求共享、加载结果和清理情况，适用于应用日志和监控。查询单个键的触发原因与加载过程，使用[事件与诊断](events.zh-CN.md)。
+页面打开两次，都显示同一句欢迎语。请求日志里有两次读取。用客户端计数器判断第二次究竟做了多少工作。
 
-## 快速开始
+## 重复读取同一个键
 
-在导入 soroi 的 Go 模块中，将以下完整程序保存为 `main.go`，运行 `go run .`。两次读取同一个新鲜键只执行一次加载。
+```go
+client := soroi.NewClient(soroi.Options{StaleTime: time.Minute})
+defer client.Close()
+load := func(context.Context) (string, error) {
+	return "hello", nil
+}
+for i := 0; i < 2; i++ {
+	if _, err := soroi.Fetch(
+		context.Background(),
+		client,
+		"greeting",
+		load,
+	); err != nil {
+		panic(err)
+	}
+}
+```
+
+一分钟的新鲜期让第二次读取在本地完成，两次调用都能拿到结果。
+
+## 把四个数字放在一起看
+
+```go
+state := client.Stats()
+fmt.Printf(
+	"hits=%d misses=%d loads=%d entries=%d\n",
+	state.CacheHits,
+	state.CacheMisses,
+	state.Loads,
+	state.CacheEntries,
+)
+```
+
+```text
+hits=1 misses=1 loads=1 entries=1
+```
+
+第一次未命中，触发一次加载，得到一条缓存。第二次命中并复用它。如果第二个调用方在第一次加载期间到达，统计会变成两次未命中、一次 `MergedRequests` 和一次 `Loads`。
+
+<details>
+<summary>完整示例 · main.go</summary>
 
 ```go
 package main
@@ -47,34 +87,34 @@ func main() {
 }
 ```
 
-预期输出：
+</details>
 
-```text
-hits=1 misses=1 loads=1 entries=1
-```
+## 只统计一段时间
 
-## 统计采样
-
-以下局部片段使用已有的 `client`，需导入 `fmt` 和 `time`。
+在操作前后各取一次快照。沿用前面的客户端和加载函数，若仍在一分钟内，下面这次额外读取会多一次命中。没有请求时应跳过除法。
 
 ```go
-state := client.Stats()
-fmt.Printf(
-	"hits=%d misses=%d merged=%d loads=%d retries=%d entries=%d\n",
-	state.CacheHits,
-	state.CacheMisses,
-	state.MergedRequests,
-	state.Loads,
-	state.Retries,
-	state.CacheEntries,
-)
-completed := state.LoadSuccesses + state.LoadFailures + state.LoadCancellations
-if completed > 0 {
-	fmt.Println("average load duration:", state.TotalLoadDuration/time.Duration(completed))
+before := client.Stats()
+if _, err := soroi.Fetch(context.Background(), client, "greeting", load); err != nil {
+	panic(err)
+}
+after := client.Stats()
+hits := after.CacheHits - before.CacheHits
+misses := after.CacheMisses - before.CacheMisses
+if total := hits + misses; total > 0 {
+	fmt.Printf("%.1f%%\n", 100*float64(hits)/float64(total))
 }
 ```
 
-`Stats()` 返回当前客户端的一致值快照。计数从创建客户端开始累计，`Clear` 和 `Close` 不会重置。读取统计不会请求数据、更新使用顺序、重启 GC 定时器或清理超龄数据。不同客户端各自统计。
+这些数字覆盖共享此客户端的所有调用方。`CacheEntries` 表示当前大小，直接看绝对值。要知道实际发出多少次 SQL 或 HTTP 请求，应在执行 I/O 的回调中计数。多个键可能只对应一次批量请求。
+
+## 现象对应哪个指标？
+
+| 现象 | 先检查 |
+| --- | --- |
+| 命中率低，回源却很少 | `MergedRequests` 和每批键数 |
+| `Loads` 没变，请求量却变大 | `Retries` 以及回调内的实际请求数 |
+| 某个键总在重新加载 | [按键筛选诊断事件](events.zh-CN.md) |
 
 ## 统计字段
 
@@ -99,15 +139,3 @@ if completed > 0 {
 `Get`、`GetState`、查询对象的 `Snapshot()`、创建禁用查询，以及非法参数或开始时已取消的调用，不计入缓存命中和未命中。带错误的新鲜兜底值仍算命中。创建启用查询时发现旧数据算未命中，即使仍能展示旧值。手动 `Refetch` 和失效刷新计入加载次数，不增加命中或未命中次数。
 
 运行中的请求已经计入 `Loads`，但结果分类和耗时在结束时才计入。被取消或脱离缓存的加载仍会统计，即使结果没有写入缓存；`Close` 后，之前启动的请求完成时仍可能更新计数。手动 `Remove` 和 `Clear` 不增加按清理原因分类的计数。
-
-## 批量加载统计
-
-`Loads` 统计按键执行的缓存加载次数。[批量加载器](batching.zh-CN.md)可以将多个键合并为一次后端调用，因此该计数不等同于 SQL 语句或 HTTP 请求次数。需要统计实际批次调用时，在应用的批量回调中单独计数。
-
-## 验证
-
-```sh
-go test -race ./... -run 'Test(Stats|HTTPStats)' -count=1
-```
-
-[统计测试](../stats_test.go) 覆盖计数边界、取消、重试、清理和客户端隔离；[HTTP e2e](../e2e/stats_test.go) 将共享请求、重试、缓存复用和刷新结果与实际 HTTP 请求次数核对。
