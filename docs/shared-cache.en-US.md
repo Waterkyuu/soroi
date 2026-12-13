@@ -234,7 +234,33 @@ B inherits the source completion time recorded by A. The timeline assumes a one-
 | 12:00:30 | B restores Alice with 30 seconds of freshness remaining. |
 | 12:01:00 | B needs fresh data. The Redis record may still exist, but its source timestamp is too old for this policy. |
 
-`Set` updates one client only. After committing a source change, use `definition.InvalidateShared(ctx, a)` to invalidate the remote key and the local binding. Already warm peers need [notifications](shared-invalidation.en-US.md) or their own freshness boundary. Concurrent cold misses in separate processes can both reach the source.
+## Cross-instance reads after a write
+
+Append the following code at the end of `main` in the complete example. Simulate a database commit, then invalidate the Redis record and A’s local query with `definition.InvalidateShared(ctx, a)`. B reads again within the one-minute freshness window.
+
+```go
+source.Store(User{Name: "Bob"})
+if err := definition.InvalidateShared(ctx, a); err != nil {
+	panic(err)
+}
+updated, err := definition.Fetch(ctx, a)
+if err != nil {
+	panic(err)
+}
+cached, err := definition.Fetch(ctx, b)
+if err != nil {
+	panic(err)
+}
+fmt.Printf("after write: A=%s B=%s source calls=%d\n", updated.Name, cached.Name, calls.Load())
+```
+
+```text
+after write: A=Bob B=Alice source calls=2
+```
+
+B has no invalidation listener and still hits its own cache. Even after A writes Bob back to Redis, B can read Alice. For faster propagation, [subscribe to invalidations](shared-invalidation.en-US.md#invalidation-subscriptions-and-cache-warming).
+
+`Set` updates one client only. Concurrent cold misses in separate processes can both reach the source.
 
 <a id="protect-the-source-during-cache-failures"></a>
 

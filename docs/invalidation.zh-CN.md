@@ -107,19 +107,30 @@ func main() {
 
 ## 逐键刷新结果
 
-用下面的代码替换上面的等待部分，可以区分跳过、成功和失败。多个键可传入 `[]any{"message", "summary"}`。
+详情页订阅了 `message`，摘要 `summary` 只有一条本地缓存。将完整示例中 `backend.Store("updated")` 之后的代码替换为下面的片段，同时使两个键失效。
 
 ```go
-results, err := client.InvalidateAndWait(ctx, "message")
+if err := soroi.Set(client, "summary", "initial"); err != nil {
+	panic(err)
+}
+results, err := client.InvalidateAndWait(ctx, []any{"message", "summary"})
 for _, r := range results {
-	fmt.Println(r.Key, r.Refreshed, r.Err)
+	fmt.Printf("%s refreshed=%t err=%v\n", r.Key, r.Refreshed, r.Err)
 }
 if err != nil {
 	panic(err)
 }
 ```
 
-`Refreshed == false` 且错误为空，表示没有符合条件的订阅者，或 `RefetchNone` 跳过了刷新。之前只有 `Fetch` 时，需要下一次显式读取才会重新加载。取消等待会释放当前调用方，其他订阅者仍能继续加载。
+```text
+before: initial
+message refreshed=true err=<nil>
+summary refreshed=false err=<nil>
+```
+
+`message` 完成了保存后发起的刷新。`summary` 已被标记为陈旧，但没有启用的订阅提供加载函数，因此跳过刷新。若要立即更新摘要，需显式调用 `Fetch` 并传入摘要的加载函数。
+
+`Refreshed` 为假且 `Err` 为空也可能是因为设置了 `RefetchNone`。取消等待只结束当前调用方的等待，客户端已经启动的刷新可以继续。
 
 ## 加载期间的失效与后续刷新
 

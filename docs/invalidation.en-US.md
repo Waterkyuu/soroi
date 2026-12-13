@@ -107,19 +107,30 @@ func main() {
 
 ## Per-key refresh results
 
-Replace the wait above with this version to distinguish skipped, completed and failed refreshes. For a list of keys, pass `[]any{"message", "summary"}` as the target.
+The detail view subscribes to `message`. The summary has only a cached value. Replace the statements after `backend.Store("updated")` in the complete example with this code to invalidate both keys.
 
 ```go
-results, err := client.InvalidateAndWait(ctx, "message")
+if err := soroi.Set(client, "summary", "initial"); err != nil {
+	panic(err)
+}
+results, err := client.InvalidateAndWait(ctx, []any{"message", "summary"})
 for _, r := range results {
-	fmt.Println(r.Key, r.Refreshed, r.Err)
+	fmt.Printf("%s refreshed=%t err=%v\n", r.Key, r.Refreshed, r.Err)
 }
 if err != nil {
 	panic(err)
 }
 ```
 
-`Refreshed == false` with a nil error means there was no eligible observer or `RefetchNone` suppressed the refresh. With only a previous `Fetch`, a later explicit read will reload the stale value. Canceling the wait releases this caller. Other observers can keep the load alive.
+```text
+before: initial
+message refreshed=true err=<nil>
+summary refreshed=false err=<nil>
+```
+
+The refresh for `message` completed after the save. The client marked `summary` stale and skipped the refresh because no enabled subscription supplies a loader. To update it immediately, call `Fetch` with a summary loader.
+
+`RefetchNone` also produces `Refreshed: false` with a nil error. Canceling the wait lets the caller return while refreshes already started by the client can continue.
 
 ## Invalidation during a load and follow-up refreshes
 

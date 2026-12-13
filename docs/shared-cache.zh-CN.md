@@ -234,7 +234,33 @@ B 接收到的记录沿用 A 的数据源完成时间。下表以一分钟的本
 | 12:00:30 | B 读到 Alice，还剩 30 秒新鲜期。 |
 | 12:01:00 | B 再次需要新鲜数据。Redis 记录可能还在，但根据当前策略，数据源时间戳已经太旧。 |
 
-`Set` 只更新一个客户端。业务写入提交后，调用 `definition.InvalidateShared(ctx, a)` 让远端键和本地绑定失效。其他实例已缓存的值需要靠[通知](shared-invalidation.zh-CN.md)或自身的新鲜期更新。不同进程同时冷启动时仍可能分别回源。
+## 写入后的跨实例读取
+
+在完整示例的 `main` 末尾追加以下代码。先模拟数据库提交，再用 `definition.InvalidateShared(ctx, a)` 使 Redis 记录和 A 的本地查询失效。B 在一分钟内再次读取。
+
+```go
+source.Store(User{Name: "Bob"})
+if err := definition.InvalidateShared(ctx, a); err != nil {
+	panic(err)
+}
+updated, err := definition.Fetch(ctx, a)
+if err != nil {
+	panic(err)
+}
+cached, err := definition.Fetch(ctx, b)
+if err != nil {
+	panic(err)
+}
+fmt.Printf("after write: A=%s B=%s source calls=%d\n", updated.Name, cached.Name, calls.Load())
+```
+
+```text
+after write: A=Bob B=Alice source calls=2
+```
+
+B 没有监听失效通知，仍会命中自己的本地缓存。即使 A 已经把 Bob 写回 Redis，B 也能继续读到 Alice。若其他实例需要尽快发现变更，使用[失效监听](shared-invalidation.zh-CN.md#失效监听与缓存预热)。
+
+`Set` 只更新一个客户端。不同进程同时冷启动时仍可能分别回源。
 
 <a id="缓存故障期间保护数据源"></a>
 
