@@ -87,11 +87,12 @@
 	@media (prefers-reduced-motion: no-preference) {
 		[href="#ribbon-back"],
 		mask path {
-			stroke-dasharray: 1;
-			animation: draw 1s cubic-bezier(.42, 0, .32, 1) backwards;
+			/* Keep the next rounded dash beyond the tip during the reveal. */
+			stroke-dasharray: 1 2;
+			animation: draw 2.4s cubic-bezier(.42, 0, .32, 1) backwards;
 		}
 		mask path {
-			animation-delay: 100ms;
+			animation-delay: 240ms;
 		}
 	}
 	@keyframes draw {
