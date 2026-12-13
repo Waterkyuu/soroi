@@ -6,6 +6,13 @@
 
 ## 缓存读取 API 迁移
 
+先检查项目 `go.mod` 中的 `github.com/Waterkyuu/soroi` 版本。以下示例使用从 `v0.4.0-alpha.0.2` 开始提供的读取方式。
+
+| 读取目标 | `v0.3.2` 和 `v0.4.0-alpha.0.1` | `v0.4.0-alpha.0.2` 和 `v0.4.0-alpha.0.3` |
+| --- | --- | --- |
+| 值和可用标志 | 从 `Get[V]` 返回的快照读取 `Data` 和 `HasData` | `value, ok := soroi.Get[V](client, key)` |
+| 完整快照 | `soroi.Get[V](client, key)` | `soroi.GetState[V](client, key)` |
+
 如果只展示数量，检查 `Get[int]` 的第二个返回值即可。库存为零时得到 `0, true`，没有缓存时得到 `0, false`。
 
 ```go

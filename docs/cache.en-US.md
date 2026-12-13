@@ -6,7 +6,9 @@ The local cache supports direct reads and writes. In a product search with room 
 
 ## Local cache reads and writes
 
-Use `Set` to store a known value, `Get` to read it and `GetState` to inspect the query state.
+Use `Set` to store a known value. A successful `Get` reports availability, so the value can still be stale. Use `GetState` directly when you need freshness or the last load error. Neither read starts a load.
+
+If `Get` returns a single value in your module, see [cache read API migration](versioning.en-US.md#cache-read-api-migration).
 
 ```go
 client := soroi.NewClient(soroi.Options{StaleTime: time.Minute})

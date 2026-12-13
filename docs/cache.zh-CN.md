@@ -6,7 +6,9 @@
 
 ## 本地缓存读写
 
-对于已知的值，使用 `Set` 写入缓存，再用 `Get` 读取值或用 `GetState` 检查查询状态。
+使用 `Set` 写入已知值。`Get` 返回值和可用标志，`ok` 为真时数据仍可能已变旧。需要判断新鲜度或查看最近的加载错误时，直接用 `GetState` 读取快照。两种读取都不会触发加载。
+
+如果 `Get` 只返回一个值，请先查看[缓存读取 API 迁移](versioning.zh-CN.md#缓存读取-api-迁移)。
 
 ```go
 client := soroi.NewClient(soroi.Options{StaleTime: time.Minute})

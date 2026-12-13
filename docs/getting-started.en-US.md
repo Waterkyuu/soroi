@@ -4,56 +4,9 @@
 
 The product page and cart both display the stock of the Retro skateboard. Each calls `Fetch` once. Within the one-minute freshness window, the two reads require just one call to the source.
 
-## Client initialization and reuse
+## Complete example
 
-Create one `Client` at application startup and pass it to the product page and cart so both views share a cache.
-
-```go
-client := soroi.NewClient(soroi.Options{StaleTime: time.Minute})
-defer client.Close()
-```
-
-The core package is `github.com/Waterkyuu/soroi` for Go 1.22+. These snippets form one `main` function. The owner closes the client at shutdown. Creating one per request would give each page an empty cache.
-
-## Data loader
-
-A counter inside the loader distinguishes calls to the source from reads by the two views.
-
-```go
-var reads atomic.Int32
-stock := func(context.Context) (int, error) {
-	reads.Add(1)
-	return 10, nil
-}
-```
-
-Defining `stock` does no work. Its return type tells soroi that this query produces an `int`. In an application the body would read inventory using the supplied context.
-
-## Query keys and cache hits
-
-Both views use the key `stock:retro`. Each receives a stock count, but only a read without fresh data needs a load.
-
-```go
-for _, page := range []string{"product", "cart"} {
-	n, err := soroi.Fetch(context.Background(), client, "stock:retro", stock)
-	if err != nil {
-		panic(err)
-	}
-	fmt.Println(page, n)
-}
-fmt.Println("source reads", reads.Load())
-```
-
-```text
-product 10
-cart 10
-source reads 1
-```
-
-The first `Fetch` waits for the loader. The cart arrives within the minute specified by `StaleTime`, so the second call returns the stored 10. That minute starts when the value is stored. Reading it leaves the deadline unchanged.
-
-<details>
-<summary>Complete example · main.go</summary>
+Run this `main.go` in a Go 1.22+ module that depends on `github.com/Waterkyuu/soroi`. The loader returns a fixed count in place of an inventory service.
 
 ```go
 package main
@@ -89,18 +42,55 @@ func main() {
 }
 ```
 
-</details>
+```text
+product 10
+cart 10
+source reads 1
+```
+
+Both calls return 10. The line `source reads 1` shows that only the product page reached the source. The cart reads after the first call returns, so this demonstrates a cache hit.
+
+## Client initialization and reuse
+
+Create a `Client` at startup, pass it to both views, and close it at shutdown. Each client owns a local cache. With a new client per request, the cart would have to load the stock again.
+
+## Data loader
+
+`Fetch` infers `int` from the return type of `stock` and returns the count and an error. For a database query, pass the request context to `Fetch` and use the context that `stock` receives for the database call. Check the error before using the count. Zero can be a successful result.
+
+## Query keys and cache hits
+
+Both views identify the same inventory with `stock:retro` on one client. Each key binds to one result type. Include the shop or tenant in the [query key](query-filters.en-US.md#query-keys-and-tenant-isolation) when it affects stock.
+
+**`StaleTime` defaults to zero.** The example sets it to one minute from the time the result is stored. Reads leave the deadline unchanged. Once the data becomes stale, the next `Fetch` requests data. Time passing alone starts no load.
 
 ## Cache reuse conditions
 
-Vary one condition at a time and compare the returned values and load counts.
+Make one change at a time and compare the last line of output.
 
-| Change | What to expect |
+| Change | Output | Reason |
+| --- | --- | --- |
+| Replace `time.Minute` with `0 * time.Minute` | `source reads 2` | With the default freshness window, the first result is immediately stale. |
+| Replace the key with `"stock:retro:" + page` | `source reads 2` | The views now load the same inventory under different keys. |
+| Return `0, nil` | `source reads 1` | Both views can use the cached zero count. |
+
+Even with zero freshness, a second request that arrives before the first finishes can [share the active load](queries.en-US.md#request-deduplication-by-key).
+
+<a id="subscriptions-and-batching"></a>
+
+## Choosing an API by task
+
+| Task | API |
 | --- | --- |
-| Set `StaleTime` to zero | The two sequential calls load twice. Calls that overlap can still share work. |
-| Give the cart the key `stock:runner` | Another product gets its own cache entry. Include the shop or tenant when it affects stock. |
-| Return `0, nil` | Both pages show zero stock. Zero is a valid result. |
+| Wait for a single query result | [`Fetch`](#complete-example) |
+| Inspect a local value or check freshness | [`Get` and `GetState`](cache.en-US.md#local-cache-reads-and-writes) |
+| Warm the cache before the view opens | [`Prefetch`](query-options.en-US.md#conditional-loading-and-prefetching) |
+| Keep the cart updated as stock changes | [`Query` and `Updates`](queries.en-US.md) |
+| Store a known stock count locally | [`Set`](cache.en-US.md#local-cache-reads-and-writes) |
+| Compute a new value from cached data | [`Update`](updates.en-US.md) |
+| Submit a write and handle cache synchronization failures | [`Mutation`](mutations.en-US.md) |
+| Mark data stale or wait for active subscriptions to refresh | [`Invalidate` and `InvalidateAndWait`](invalidation.en-US.md) |
+| Batch reads for different products | [`Batcher` and `LoadMany`](batching.en-US.md) |
+| Append the next page by cursor | [`InfiniteQuery`](infinite-queries.en-US.md) |
 
-## Subscriptions and batching
-
-`Fetch` answers once. For an open cart, [subscribe to stock changes](queries.en-US.md). When checkout already knows the remaining stock, [publish it directly](cache.en-US.md). For a list of products, [batch the keys](batching.en-US.md).
+This example also works with `v0.3.2`. For examples using `GetState` or two return values from `Get`, check the [cache read API changes](versioning.en-US.md#cache-read-api-migration).

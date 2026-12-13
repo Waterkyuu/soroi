@@ -6,6 +6,13 @@ A cache API migration must preserve the distinction between a miss and a valid z
 
 ## Cache read API migration
 
+Check the version of `github.com/Waterkyuu/soroi` in your module’s `go.mod`. The example below uses the API introduced in `v0.4.0-alpha.0.2`.
+
+| Read | `v0.3.2` and `v0.4.0-alpha.0.1` | `v0.4.0-alpha.0.2` and `v0.4.0-alpha.0.3` |
+| --- | --- | --- |
+| Value and availability | Read `Data` and `HasData` from the snapshot returned by `Get[V]` | `value, ok := soroi.Get[V](client, key)` |
+| Full snapshot | `soroi.Get[V](client, key)` | `soroi.GetState[V](client, key)` |
+
 If the caller only needs the quantity, check the second result of `Get[int]`. A cached zero returns `0, true`. A missing entry returns `0, false`.
 
 ```go
