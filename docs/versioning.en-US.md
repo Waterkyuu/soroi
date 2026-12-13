@@ -13,7 +13,7 @@ Check the version of `github.com/Waterkyuu/soroi` in your module’s `go.mod`. T
 | Value and availability | Read `Data` and `HasData` from the snapshot returned by `Get[V]` | `value, ok := soroi.Get[V](client, key)` |
 | Full snapshot | `soroi.Get[V](client, key)` | `soroi.GetState[V](client, key)` |
 
-If the caller only needs the quantity, check the second result of `Get[int]`. A cached zero returns `0, true`. A missing entry returns `0, false`.
+Store a count only for `stock:retro`, then read both products. Both counts are zero. Show “sold out” only when `ok` is true. Stock for `stock:runner` is still unknown.
 
 ```go
 client := soroi.NewClient(soroi.Options{StaleTime: time.Minute})
@@ -21,8 +21,10 @@ defer client.Close()
 if err := soroi.Set(client, "stock:retro", 0); err != nil {
 	panic(err)
 }
-n, ok := soroi.Get[int](client, "stock:retro")
-fmt.Println(n, ok)
+for _, key := range []string{"stock:retro", "stock:runner"} {
+	n, ok := soroi.Get[int](client, key)
+	fmt.Println(key, n, ok)
+}
 ```
 
 If the old code inspected snapshot fields on the result of `Get`, switch to `GetState`. A view can keep showing the quantity while `Fetching` is true and surface a refresh error separately.
@@ -33,7 +35,8 @@ fmt.Println(state.HasData, state.Fetching, state.Err)
 ```
 
 ```text
-0 true
+stock:retro 0 true
+stock:runner 0 false
 true false <nil>
 ```
 
@@ -57,8 +60,10 @@ func main() {
 	if err := soroi.Set(client, "stock:retro", 0); err != nil {
 		panic(err)
 	}
-	n, ok := soroi.Get[int](client, "stock:retro")
-	fmt.Println(n, ok)
+	for _, key := range []string{"stock:retro", "stock:runner"} {
+		n, ok := soroi.Get[int](client, key)
+		fmt.Println(key, n, ok)
+	}
 
 	state := soroi.GetState[int](client, "stock:retro")
 	fmt.Println(state.HasData, state.Fetching, state.Err)
@@ -67,7 +72,18 @@ func main() {
 
 </details>
 
-The untyped methods are `client.Get(key)` and `client.GetState(key)`. Both read the [local cache](cache.en-US.md). Neither starts a load.
+For a project still on `v0.3.2`, replace the loop and the remaining statements in `main` with this code. Both versions should print the same three lines.
+
+```go
+for _, key := range []string{"stock:retro", "stock:runner"} {
+	state := soroi.Get[int](client, key)
+	fmt.Println(key, state.Data, state.HasData)
+}
+state := soroi.Get[int](client, "stock:retro")
+fmt.Println(state.HasData, state.Fetching, state.Err)
+```
+
+In the newer API, the untyped methods are `client.Get(key)` and `client.GetState(key)`. Both read the [local cache](cache.en-US.md). Neither starts a load.
 
 ## Migrating from cacheq to soroi
 

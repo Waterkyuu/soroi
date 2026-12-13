@@ -13,7 +13,7 @@
 | 值和可用标志 | 从 `Get[V]` 返回的快照读取 `Data` 和 `HasData` | `value, ok := soroi.Get[V](client, key)` |
 | 完整快照 | `soroi.Get[V](client, key)` | `soroi.GetState[V](client, key)` |
 
-如果只展示数量，检查 `Get[int]` 的第二个返回值即可。库存为零时得到 `0, true`，没有缓存时得到 `0, false`。
+示例只写入 `stock:retro`，再读取两款商品。两次读取的数量都是零。只有 `ok` 为真时才能把零展示为售罄，`stock:runner` 的库存仍然未知。
 
 ```go
 client := soroi.NewClient(soroi.Options{StaleTime: time.Minute})
@@ -21,8 +21,10 @@ defer client.Close()
 if err := soroi.Set(client, "stock:retro", 0); err != nil {
 	panic(err)
 }
-n, ok := soroi.Get[int](client, "stock:retro")
-fmt.Println(n, ok)
+for _, key := range []string{"stock:retro", "stock:runner"} {
+	n, ok := soroi.Get[int](client, key)
+	fmt.Println(key, n, ok)
+}
 ```
 
 如果旧代码从 `Get` 的结果中读取快照字段，改用 `GetState`。这样页面在 `Fetching` 为真时仍能展示原来的库存，还能单独提示刷新错误。
@@ -33,7 +35,8 @@ fmt.Println(state.HasData, state.Fetching, state.Err)
 ```
 
 ```text
-0 true
+stock:retro 0 true
+stock:runner 0 false
 true false <nil>
 ```
 
@@ -57,8 +60,10 @@ func main() {
 	if err := soroi.Set(client, "stock:retro", 0); err != nil {
 		panic(err)
 	}
-	n, ok := soroi.Get[int](client, "stock:retro")
-	fmt.Println(n, ok)
+	for _, key := range []string{"stock:retro", "stock:runner"} {
+		n, ok := soroi.Get[int](client, key)
+		fmt.Println(key, n, ok)
+	}
 
 	state := soroi.GetState[int](client, "stock:retro")
 	fmt.Println(state.HasData, state.Fetching, state.Err)
@@ -67,7 +72,18 @@ func main() {
 
 </details>
 
-不指定结果类型时可用 `client.Get(key)` 和 `client.GetState(key)`。两者都只读取[本地缓存](cache.zh-CN.md)，不会发起加载。
+如果项目仍使用 `v0.3.2`，将完整示例中从 `for` 循环到最后一行输出的部分替换为以下代码。迁移前后应得到相同的三行输出。
+
+```go
+for _, key := range []string{"stock:retro", "stock:runner"} {
+	state := soroi.Get[int](client, key)
+	fmt.Println(key, state.Data, state.HasData)
+}
+state := soroi.Get[int](client, "stock:retro")
+fmt.Println(state.HasData, state.Fetching, state.Err)
+```
+
+在新版中，不指定结果类型时可用 `client.Get(key)` 和 `client.GetState(key)`。两者都只读取[本地缓存](cache.zh-CN.md)，不会发起加载。
 
 ## 从 cacheq 迁移到 soroi
 
