@@ -69,8 +69,8 @@ const features = [
 		<h1 id="_top">{chinese ? "Go 查询，简单一点。" : "Go queries, made simple."}</h1>
 		<p>
 			{chinese
-				? "用一个类型安全的 Go 客户端共享缓存、合并重复请求，并在后台刷新数据。"
-				: "Share cached data, deduplicate requests, and refresh in the background with one typed Go client."}
+				? "一个 Go 客户端，多种数据类型，每个查询都类型安全。soroi 提供共享缓存、请求合并、自动批处理、重试与轮询，支持写入后在后台刷新关联查询，内置可观测性，帮你构建雄心勃勃的应用。"
+				: "One Go client. Many data types. Type safety for every query. Build ambitious applications with shared caching, request deduplication, automatic batching, retries, polling, background refresh after writes, and built-in observability."}
 		</p>
 		<div class="home-actions">
 			<a class="home-button" href={docs}>{chinese ? "开始使用" : "Get started"}</a>
