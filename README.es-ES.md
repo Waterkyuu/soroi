@@ -27,7 +27,7 @@ go get github.com/Waterkyuu/soroi
 
 ## ¿Por qué usar soroi?
 
-Si te gustan la gestión del estado de las consultas de TanStack Query, la deduplicación de solicitudes de singleflight, la caché en memoria de Otter, las cargas por lotes de dataloadgen, las esperas progresivas de retry-go o el control de concurrencia de semaphore, te gustará soroi.
+Si te gustan la gestión del estado de las consultas de TanStack Query, la deduplicación de solicitudes de singleflight, la caché en memoria de Otter, las cargas por lotes de dataloadgen, las esperas progresivas de retry-go o el control de concurrencia de semaphore, te gustará soroi ❤️.
 
 Es una biblioteca de consultas todo en uno para Go, rápida, potente y ligera. Te ofrece herramientas para gestionar consultas, reintentar solicitudes fallidas, agrupar solicitudes duplicadas, consultar datos periódicamente y actualizarlos de forma automática.
 

@@ -27,7 +27,7 @@ go get github.com/Waterkyuu/soroi
 
 ## Pourquoi utiliser soroi ?
 
-Si vous aimez la gestion de l’état des requêtes de TanStack Query, la déduplication des requêtes de singleflight, le cache en mémoire d’Otter, les chargements par lots de dataloadgen, les délais progressifs de retry-go ou les limites de concurrence de semaphore, vous aimerez soroi.
+Si vous aimez la gestion de l’état des requêtes de TanStack Query, la déduplication des requêtes de singleflight, le cache en mémoire d’Otter, les chargements par lots de dataloadgen, les délais progressifs de retry-go ou les limites de concurrence de semaphore, vous aimerez soroi ❤️.
 
 Cette bibliothèque de requêtes tout-en-un pour Go est rapide, puissante et légère. Elle fournit les outils pour gérer les requêtes de votre application, relancer celles qui échouent, regrouper les doublons, interroger vos sources à intervalles réguliers et actualiser les données automatiquement.
 

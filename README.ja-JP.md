@@ -27,7 +27,7 @@ go get github.com/Waterkyuu/soroi
 
 ## soroi を使う理由
 
-TanStack Query のクエリ状態管理、singleflight のリクエスト集約、Otter のインメモリキャッシュ、dataloadgen の一括取得、retry-go のバックオフ、semaphore の並行数制限が好きなら、きっと soroi も気に入るはずです。
+TanStack Query のクエリ状態管理、singleflight のリクエスト集約、Otter のインメモリキャッシュ、dataloadgen の一括取得、retry-go のバックオフ、semaphore の並行数制限が好きなら、きっと soroi も気に入るはずです ❤️。
 
 soroi は高速でパワフル、しかも軽量な Go 向けのオールインワンのクエリライブラリです。アプリのクエリ管理、リトライ、リクエストの集約、ポーリング、自動更新に必要なツールがそろっています。
 
