@@ -1,10 +1,14 @@
-# Let a second client reuse the first read
+# Shared result caching across instances
 
 [简体中文](shared-cache.zh-CN.md)
 
 Two instances need Alice’s profile. A already queried the database. B has an empty local cache. Let B read the saved result without calling the database a second time.
 
-## Minimal two-client demo
+<a id="minimal-two-client-demo"></a>
+
+## Cache reuse across clients
+
+A and B each own a client. After A loads the profile, B reads the same result from Redis.
 
 ```text
 A: Alice, source calls: 1
@@ -22,7 +26,7 @@ type User struct {
 }
 ```
 
-## Create a Redis store
+## Redis storage adapter
 
 The Redis connection uses the separate `store/redis` adapter and go-redis v9. The program expects a disposable server at `127.0.0.1:16379`. It resets only its reserved demo key. Use a separate prefix for real data.
 
@@ -49,7 +53,9 @@ if err != nil {
 
 `Ping` tests connectivity. `redistore.New` wraps the connection as a `SharedStore`. The application owns the connection and closes it after both local clients.
 
-## Decide who can reuse the record
+## Shared cache identity and serialization format
+
+Both instances use the same shared key and encoding format. `TTL` limits the record’s lifetime in Redis.
 
 ```go
 shared, err := soroi.NewSharedCache(store, soroi.SharedCacheOptions[User]{
@@ -69,7 +75,7 @@ if err != nil {
 
 The shared key includes tenant, user and schema version. `Format` identifies the encoding. Clients sharing the key must agree on both the result and its representation. The TTL limits reuse even if the receiving client would accept older data.
 
-## Connect the query to the shared cache
+## Shared cache binding for query definitions
 
 The example clears the demo record to make the first read reproducible. Omit that reset in the application. The counter belongs inside the loader, after both cache checks.
 
@@ -212,7 +218,9 @@ func main() {
 
 </details>
 
-## How much freshness does B inherit?
+## Freshness of shared records
+
+B inherits the source completion time recorded by A. The timeline assumes a one-minute local freshness window.
 
 | Time | Observation |
 | --- | --- |
@@ -222,7 +230,9 @@ func main() {
 
 `Set` updates one client only. After committing a source change, use `definition.InvalidateShared(ctx, a)` to invalidate the remote key and the local binding. Already warm peers need [notifications](shared-invalidation.en-US.md) or their own freshness boundary. Concurrent cold misses in separate processes can both reach the source.
 
-## Protect the source during cache failures
+<a id="protect-the-source-during-cache-failures"></a>
+
+## Source protection during cache failures
 
 A Redis timeout can turn a cache hit into a database read. Bound each store call with `SharedCacheOptions.Timeout` and protect the fallback with an [Executor](execution.en-US.md). Consider a closed Redis connection and a single execution slot occupied by the first source read. A local hit still works. A second uncached key is rejected.
 
@@ -237,7 +247,7 @@ shared read errors: 1
 
 Check `shared.Stats()` independently of `client.Stats()`. `ReadErrors` signals store failures. `WriteConflicts` can indicate invalidation overtook the load. A successful source read alone does not prove the remote write succeeded.
 
-## Find the reason for another source read
+## Shared cache statistics and fallback diagnostics
 
 `shared.Stats()` returns `SharedStats` across all clients using this shared cache. Local hits leave it unchanged. Compare two snapshots around the request.
 
@@ -250,7 +260,7 @@ Check `shared.Stats()` independently of `client.Stats()`. `ReadErrors` signals s
 
 `NewSharedCache` checks its options before any I/O. A nil store, empty key or format, nonpositive TTL or negative timeout returns `ErrInvalidSharedCache`.
 
-## Configuration
+## Shared cache options
 
 ### Query identity and serialization
 
@@ -280,7 +290,7 @@ GCTime and capacity eviction manage only local data, without deleting Redis reco
 
 Timeout bounds each store call separately, not the whole query. Request contexts and query timeout policies still control loading lifetime. Also configure go-redis context, connection, socket, and retry budgets. The example enables ContextTimeoutEnabled and disables driver retries with `MaxRetries: -1`.
 
-### Redis namespace and optional capabilities
+### Redis namespaces and optional capabilities
 
 | Field | Purpose | Required or default | Constraints |
 | --- | --- | --- | --- |

@@ -1,10 +1,10 @@
-# Refresh two keys in another process
+# Cross-instance invalidation and shared tags
 
 [简体中文](shared-invalidation.zh-CN.md)
 
 A saves Bob. B still displays Alice in a profile and a directory. Instead of waiting a minute, send one tenant-scoped invalidation and let B decide when to refresh.
 
-## Prepare a shared tag
+## Redis notification and tag settings
 
 This example extends [the two-client cache](shared-cache.en-US.md). It uses the same adapter and `User` data. The complete example takes `REDIS_ADDR` or defaults to `127.0.0.1:6379`. Use a disposable instance with Pub/Sub enabled. The example resets the reserved `soroi-invalidation-demo` tag before reading.
 
@@ -20,7 +20,9 @@ if err != nil {
 }
 ```
 
-## Keep two independent results
+## Shared records and tag assignment
+
+The profile and list use separate records linked by a shared tag.
 
 ```go
 detailShared, err := soroi.NewSharedCache(store, soroi.SharedCacheOptions[User]{
@@ -66,7 +68,9 @@ list.Tags = tags
 list.Shared = listShared
 ```
 
-## Listen before filling the cache
+## Invalidation subscriptions and cache warming
+
+Both instances establish their subscriptions before warming the cache so they can receive invalidations during warmup.
 
 ```go
 a := soroi.NewClient(soroi.Options{StaleTime: time.Minute})
@@ -105,7 +109,9 @@ defer d.Close()
 defer l.Close()
 ```
 
-## Commit before notifying
+## Committed writes and tag invalidation
+
+A commits the name change before calling `InvalidateSharedTags` so B can read the committed value when it refreshes.
 
 ```go
 source.Store(User{Name: "Bob"})
@@ -317,7 +323,7 @@ func waitStale[V any](ctx context.Context, query *soroi.QueryHandle[V]) error {
 
 </details>
 
-## If B misses a notification
+## Notification recovery and watcher statistics
 
 Pub/Sub has no replay. When a watcher reconnects, a scope reset marks potentially affected local entries stale. `Resyncs` counts these resets, `Errors` counts failures, and `LastError` can remain populated after recovery. A `RegisteredTags` message only adds tag membership. It leaves the value fresh.
 
@@ -394,7 +400,7 @@ One namespace occupies one cluster slot in tag mode. This enables atomic cross-k
 
 The internal membership marker cannot collide with encoded labels. Labels and notification identities preserve arbitrary Go string bytes using base64 JSON representations. Application queries continue to use their original exact strings.
 
-## Connection gaps and freshness fallback
+## Connection gaps and freshness limits
 
 Pub/Sub is asynchronous and has no replay log. Initial subscription admission is followed by a local scope reset, repairing any pre-subscription gap. A detected transport failure causes one reset for that disconnected interval. A successful resubscription causes another reset, invalidating any result installed while notifications were unavailable. Malformed messages also cause a reset rather than being silently discarded.
 

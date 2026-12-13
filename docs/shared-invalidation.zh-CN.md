@@ -1,10 +1,10 @@
-# 让另一个实例的两个键一起失效
+# 跨实例失效通知与共享标签
 
 [English](shared-invalidation.en-US.md)
 
 实例 A 把名字改成 Bob。实例 B 的个人页和通讯录仍显示 Alice。可以只发送一次租户范围内的失效通知，让 B 自己选择何时刷新。
 
-## 准备一个跨实例标签
+## Redis 通知与标签配置
 
 这个例子沿用[双客户端缓存](shared-cache.zh-CN.md)中的适配器和 `User` 类型。完整示例从 `REDIS_ADDR` 读取地址，默认值为 `127.0.0.1:6379`。使用支持发布订阅的临时实例。首次读取前，程序会重置 `soroi-invalidation-demo` 命名空间下的演示标签。
 
@@ -20,7 +20,9 @@ if err != nil {
 }
 ```
 
-## 分开保存两份结果
+## 共享记录与标签绑定
+
+详情与列表各自保存一份结果，通过共享标签关联。
 
 ```go
 detailShared, err := soroi.NewSharedCache(store, soroi.SharedCacheOptions[User]{
@@ -66,7 +68,9 @@ list.Tags = tags
 list.Shared = listShared
 ```
 
-## 先监听，再填充缓存
+## 失效监听与缓存预热
+
+两个实例先建立监听，再开始填充缓存，避免漏掉预热期间的失效通知。
 
 ```go
 a := soroi.NewClient(soroi.Options{StaleTime: time.Minute})
@@ -105,7 +109,9 @@ defer d.Close()
 defer l.Close()
 ```
 
-## 先提交，再通知
+## 写入提交与标签失效
+
+A 先提交名字变更，再调用 `InvalidateSharedTags`，以便 B 在刷新时读到已提交的值。
 
 ```go
 source.Store(User{Name: "Bob"})
@@ -317,7 +323,7 @@ func waitStale[V any](ctx context.Context, query *soroi.QueryHandle[V]) error {
 
 </details>
 
-## B 漏掉通知怎么办
+## 通知恢复与监听统计
 
 发布订阅无法回放断线期间的消息。监听器重连后会对相关范围执行重置，将可能受影响的本地条目标记为陈旧。`Resyncs` 统计重置次数，`Errors` 统计错误次数，恢复后 `LastError` 仍可能保留。`RegisteredTags` 消息只登记新的标签关系，不会使值失效。
 
@@ -394,7 +400,7 @@ key、关系或标签版本元数据丢失，不会重新授权旧写入恢复�
 
 内部关系标记不会与编码后的标签冲突。标签和通知身份使用 base64 JSON 表示保留任意 Go 字符串字节；业务查询继续使用原始精确字符串。
 
-## 连接中断与新鲜期兜底
+## 连接中断与新鲜期限制
 
 Pub/Sub 是异步投递，没有重放日志。确认首次订阅后，执行一次本地存储范围重置，修复订阅建立前的区间。检测到连接故障时，对这一断连区间执行一次重置；成功重新订阅后，再执行一次重置，使通知不可用期间安装的结果失效。无法解析的消息也触发重置，不会静默丢弃。
 

@@ -67,7 +67,7 @@ export const chapters: Chapter[] = [
 		description: {
 			en: "Configure optional Redis result caching for typed soroi queries. Preserve source freshness, invalidate shared keys, fence obsolete writes, and handle cache failures.",
 			"zh-CN":
-				"为 soroi 类型化轮询、重试与超时可选 Redis 结果缓存，保留数据源新鲜期，按 key 共享失效，拒绝旧值回填并处理缓存故障。",
+				"为 soroi 查询配置 Redis 共享缓存，保留数据源的新鲜期，按键使共享记录失效，防止旧值回填并处理缓存故障。",
 		},
 	},
 	{

@@ -1,10 +1,14 @@
-# 让第二个客户端复用第一次查询
+# 跨实例结果缓存
 
 [English](shared-cache.en-US.md)
 
 两个实例都要读取 Alice 的资料。A 刚查过数据库，B 的本地缓存还是空的。让 B 直接复用这份结果，观察数据库是否还会收到第二次请求。
 
-## 两个 Client 的最小示例
+<a id="两个-client-的最小示例"></a>
+
+## 跨客户端缓存复用
+
+A 和 B 分别持有自己的客户端。A 首次加载后，B 从 Redis 中读取同一份结果。
 
 ```text
 A: Alice, source calls: 1
@@ -22,7 +26,7 @@ type User struct {
 }
 ```
 
-## 创建 Redis 存储
+## Redis 存储适配器
 
 Redis 连接使用独立的 `store/redis` 适配器和 go-redis v9。程序连接 `127.0.0.1:16379` 上的临时服务，仅重置演示专用键。真实数据应使用独立前缀。
 
@@ -49,7 +53,9 @@ if err != nil {
 
 `Ping` 验证连接。`redistore.New` 将连接包装为 `SharedStore`。连接由应用持有，在两个本地客户端关闭之后再释放。
 
-## 规定谁可以复用这条记录
+## 共享缓存标识与序列化格式
+
+两个实例使用相同的共享键和编码格式。`TTL` 限制这条记录在 Redis 中的有效期。
 
 ```go
 shared, err := soroi.NewSharedCache(store, soroi.SharedCacheOptions[User]{
@@ -69,7 +75,7 @@ if err != nil {
 
 共享键包含租户、用户和结构版本。`Format` 标识编码格式。复用同一个键的客户端必须对结果内容和编码方式达成一致。即使接收方允许更旧的数据，TTL 仍会限制复用时间。
 
-## 把查询接到共享缓存
+## 查询定义与共享缓存绑定
 
 示例先清除演示记录以保证第一次读取能复现。应用中省略重置步骤。把计数器放进加载函数，只有两层缓存都无法满足请求时才计数。
 
@@ -212,7 +218,9 @@ func main() {
 
 </details>
 
-## B 还能复用多久？
+## 共享记录的新鲜期
+
+B 接收到的记录沿用 A 的数据源完成时间。下表以一分钟的本地新鲜期为例。
 
 | 时间 | 看到的结果 |
 | --- | --- |
@@ -222,7 +230,9 @@ func main() {
 
 `Set` 只更新一个客户端。业务写入提交后，调用 `definition.InvalidateShared(ctx, a)` 让远端键和本地绑定失效。其他实例已缓存的值需要靠[通知](shared-invalidation.zh-CN.md)或自身的新鲜期更新。不同进程同时冷启动时仍可能分别回源。
 
-## 缓存故障期间保护数据源
+<a id="缓存故障期间保护数据源"></a>
+
+## 缓存故障与回源保护
 
 Redis 超时会把原本能命中的请求变成数据库读取。用 `SharedCacheOptions.Timeout` 限制单次存储操作，再用 [Executor](execution.zh-CN.md) 限制回源并发。假设 Redis 连接已关闭，第一次回源占满了唯一的执行名额。本地缓存仍能命中，第二个未缓存的键被拒绝。
 
@@ -237,7 +247,7 @@ shared read errors: 1
 
 分别查看 `shared.Stats()` 与 `client.Stats()`。`ReadErrors` 记录共享读取失败，`WriteConflicts` 可能意味着加载期间发生失效。数据源读取成功并不保证结果已经写入远端。
 
-## 为什么又回源了？
+## 共享缓存统计与回源诊断
 
 `shared.Stats()` 返回的 `SharedStats` 覆盖使用这份共享缓存的所有客户端。本地命中不会改变这些计数。可以在请求前后各取一次快照。
 
@@ -250,9 +260,9 @@ shared read errors: 1
 
 `NewSharedCache` 在访问存储前校验配置。存储为 nil、键或格式为空、TTL 非正或超时为负时，会返回 `ErrInvalidSharedCache`。
 
-## 配置说明
+## 共享缓存配置
 
-### 查询身份与序列化
+### 查询标识与序列化
 
 | 字段 | 用途 | 必填或默认值 | 使用约束 |
 | --- | --- | --- | --- |
