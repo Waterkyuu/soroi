@@ -1,10 +1,12 @@
-# Choose when a query loads
+# Query definitions and options
 
 [简体中文](query-options.zh-CN.md)
 
 A greeting is visible before the user signs in. Opening the view must make zero requests. Once the user is known, preload the greeting and let the view reuse it.
 
-## Describe the read without starting it
+## Query definitions
+
+The greeting definition specifies a key, a loader and a loading policy. It does not create a subscription.
 
 ```go
 client := soroi.NewClient(soroi.Options{})
@@ -23,7 +25,9 @@ if err != nil {
 
 `QueryDefinition` infers `string` from the loader. It packages a key, a function and at most one `QueryOptions` value. A second options value returns `ErrTooManyOptions`. The client checks the key and type when used. Include the user ID in a personalized greeting key.
 
-## Subscribe now, load later
+## Conditional loading and prefetching
+
+The view subscribes before login. Once the user signs in, the application calls `Prefetch` to load the greeting and `Fetch` to read it.
 
 ```go
 query := definition.Query(client)
@@ -41,7 +45,9 @@ fmt.Println(value, "calls:", calls)
 
 `Disable` suppresses automatic requests from this handle. `Prefetch` still loads the greeting, publishes it to the subscription, and returns only an error. `Fetch` reads the same fresh value. The pointer to `hour` overrides this definition's freshness without changing other keys.
 
-## Force the next read back to the source
+## Reloading after invalidation
+
+When the greeting changes, invalidate it even if the cached result is still within its one-hour freshness window.
 
 ```go
 if err := client.Invalidate(definition.Key); err != nil {
@@ -133,7 +139,7 @@ Keep the handle alive while the view is open. `RefetchInterval` drives the timer
 
 Use `SetEnabled(false)` to pause. `Cancel`, `Remove` and `Clear` leave subscriptions in place. To change an interval, replace the handle.
 
-## Give a failing request one more chance
+## Retry policy and timeouts
 
 Replace the options passed to `QueryDefinition` above. With a retryable error, there are at most two attempts within one shared two-second deadline. The 100 ms wait consumes time but releases the execution slot.
 
@@ -148,7 +154,7 @@ policy := soroi.QueryOptions{
 
 Pass `policy` as the third argument. The caller starting a shared load sets the retry policy and deadline. A joiner cannot extend them. Context cancellation, timeouts and `ErrQueueFull` bypass retries.
 
-## Inherit or override a default
+## Option inheritance and overrides
 
 A nil pointer inherits the client setting. A pointer to zero explicitly selects zero, for example to turn off retries on one request. Configure `Definition.Tags` and `Definition.Shared` before passing the definition to other callers.
 
@@ -164,7 +170,7 @@ A nil pointer inherits the client setting. A pointer to zero explicitly selects 
 | `Executor` | `*Executor` | nil, inherit Client budget | Use this shared budget for new loader attempts |
 | `DisableExecutor` | `bool` | false | Skip the outer Client budget; takes precedence over `Executor` |
 
-## Configuration errors
+## Option validation and error handling
 
 More than one configuration is reported as `ErrTooManyOptions`, which supports `errors.Is`. Rejected operations do not load data, register subscriptions or tags, invalidate local state, or call shared storage.
 
@@ -177,7 +183,7 @@ More than one configuration is reported as `ErrTooManyOptions`, which supports `
 
 Invalid query and mutation handles publish one error state and close their update channels. `QueryDefinition` reports configuration errors directly at construction. Check its returned error before setting fields or calling methods; definitions have no retained constructor error.
 
-## Configuration for shared requests
+## Option precedence for shared requests
 
 A new load uses its initiator's loader, retry settings, timeout, and execution budget. Later same-key calls do not replace them. A joiner's context can end its own wait, but its `Timeout` setting applies only to new loads it initiates.
 

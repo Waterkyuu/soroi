@@ -1,10 +1,12 @@
-# 决定查询何时加载
+# 查询定义与配置
 
 [English](query-options.en-US.md)
 
 用户尚未登录时，欢迎区域已经出现在页面上。这时请求数应为零。等身份确定，再预取欢迎语，让页面直接复用结果。
 
-## 先定义读取方式
+## 查询定义
+
+欢迎语的查询定义包含键、加载函数和加载策略。此时尚未创建订阅。
 
 ```go
 client := soroi.NewClient(soroi.Options{})
@@ -23,7 +25,9 @@ if err != nil {
 
 `QueryDefinition` 从函数推断结果为 `string`，将键、函数和至多一个 `QueryOptions` 封装在一起。传入多份配置返回 `ErrTooManyOptions`。客户端在实际使用时检查键和类型。如果欢迎语因人而异，键中要包含用户 ID。
 
-## 先订阅，稍后再加载
+## 条件加载与预取
+
+页面先订阅欢迎语。登录完成后，应用显式调用 `Prefetch` 加载数据，再通过 `Fetch` 读取。
 
 ```go
 query := definition.Query(client)
@@ -41,7 +45,9 @@ fmt.Println(value, "calls:", calls)
 
 `Disable` 阻止这份订阅自动请求。主动调用 `Prefetch` 仍会加载数据并通知订阅者，它只返回错误。`Fetch` 直接复用新鲜结果。`&hour` 只覆盖这份定义的新鲜期，其他键不受影响。
 
-## 让下次读取重新访问数据源
+## 缓存失效后的重新加载
+
+欢迎语发生变化时，即使结果仍在一小时的新鲜期内，也可以主动将其标记为失效。
 
 ```go
 if err := client.Invalidate(definition.Key); err != nil {
@@ -133,7 +139,7 @@ defer progress.Close()
 
 用 `SetEnabled(false)` 暂停。`Cancel`、`Remove` 和 `Clear` 都不会释放订阅。要更换间隔，创建新句柄并关闭旧句柄。
 
-## 只给失败的请求一次重试机会
+## 重试策略与超时
 
 替换前面传给 `QueryDefinition` 的选项。遇到允许重试的错误时，最多尝试两次，共用两秒的时间预算。100 毫秒的等待计入超时，等待期间会释放执行名额。
 
@@ -148,7 +154,7 @@ policy := soroi.QueryOptions{
 
 把 `policy` 作为第三个参数传入。共享加载由发起者决定重试策略和截止时间，后来加入的调用方不能延长它们。上下文取消、超时和 `ErrQueueFull` 均不重试。
 
-## 继承还是覆盖默认值
+## 配置继承与覆盖
 
 指针为 nil 时沿用客户端设置。指向零值则明确选择零，例如仅为某次请求关闭重试。将定义交给其他调用方前设置好 `Definition.Tags` 与 `Definition.Shared`。
 
@@ -164,7 +170,7 @@ policy := soroi.QueryOptions{
 | `Executor` | `*Executor` | nil，继承 Client 预算 | 新的加载尝试使用这个共享预算 |
 | `DisableExecutor` | `bool` | false | 跳过外层 Client 预算，优先于 `Executor` |
 
-## 配置错误
+## 配置校验与错误处理
 
 传入多份配置会报告 `ErrTooManyOptions`，支持 `errors.Is` 判断。被拒绝的操作不会加载数据、注册订阅或标签、使本地状态失效，也不会访问共享存储。
 
@@ -177,7 +183,7 @@ policy := soroi.QueryOptions{
 
 无效的查询和 Mutation 句柄发布一次错误状态后关闭更新通道。`QueryDefinition` 在创建时直接报告配置错误。设置字段或调用方法前必须检查返回的错误；定义不保留构造错误。
 
-## 共享请求的配置
+## 共享请求的配置优先级
 
 新加载使用发起者的加载函数、重试配置、超时和执行预算。后加入的同键调用不会覆盖这些设置；加入者的 context 可以结束自己的等待，但其 `Timeout` 配置只用于自己发起的新加载。
 

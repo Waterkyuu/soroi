@@ -1,10 +1,12 @@
-# Keep the cart in sync
+# Query subscriptions and state
 
 [简体中文](queries.zh-CN.md)
 
-Checkout sells the last board. The open cart should move from one to zero without another database read. Start with the value both views already know.
+When the last board sells, the open cart needs to update the stock count from one to zero. The checkout response already contains the remaining quantity.
 
-## Seed a value, then subscribe
+## Initial cache state and subscriptions
+
+Store the known quantity with `Set`, then subscribe the cart to the same key with `Query`.
 
 ```go
 client := soroi.NewClient(soroi.Options{})
@@ -20,7 +22,9 @@ fmt.Println("before", cart.Snapshot().Data)
 
 `Query` returns a handle immediately. `Disable: true` keeps this view subscribed without starting the loader. `Snapshot()` reads the current state synchronously. The handle belongs to the view and closes before the client.
 
-## Publish the sale
+## Cache writes and subscriber notifications
+
+After checkout succeeds, publish the remaining quantity. The cart receives the sold-out state through `Updates()`.
 
 ```go
 if err := soroi.Set(client, "stock:retro", 0); err != nil {
@@ -86,7 +90,7 @@ func main() {
 
 </details>
 
-## When the view can load its own data
+## Automatic loading and manual refresh
 
 With the same handle, enable automatic loading after sign-in. The loader in this example returns zero. `Refetch` explicitly requests a refresh and waits for the shared result. It also works when automatic loading is disabled.
 
@@ -103,7 +107,7 @@ fmt.Println(n)
 
 `Pending` with no data calls for a placeholder. When `Fetching` and `HasData` are both true, keep the previous count visible. A refresh can fail while a usable value remains. Show the error alongside that count.
 
-## Combine the product name and stock
+## Multiple subscriptions and combined results
 
 A title needs a `string` and a count needs an `int`. Each key has its own type. Insert this after the sale, before `main` returns. `QueryDefinition` describes each load without executing it.
 
@@ -144,7 +148,7 @@ for value := range label.Updates() {
 
 The final label is `Retro · 0`. Keep the projection pure and fast. Each member refreshes independently. To change the set of keys, close the group and create another.
 
-## Snapshot fields
+## Query snapshot fields
 
 | Field | Meaning |
 | --- | --- |
@@ -161,11 +165,11 @@ The final label is `Retro · 0`. Keep the projection pure and fast. Each member 
 
 For periodic refreshes, set a positive `QueryOptions.RefetchInterval`. Polling runs while an enabled polling subscriber remains and reuses this state channel. See [subscription polling](query-options.en-US.md#subscription-polling) for interval configuration and subscription lifecycle rules.
 
-## When two views request the same stock
+## Request deduplication by key
 
 If the product page calls `Fetch` while the cart is loading the same key, both share the active load. Only the first loader runs. A later read can hit fresh data instead.
 
-## Who can stop a load?
+## Subscription cleanup and request cancellation
 
 Closing a view releases its subscription. Other views can still finish their work. A caller joining an in-flight request can cancel its own wait. The initiating `Fetch` or `Refetch` supplies the load context, while the client owns automatic loads. Pass the received context to the database or HTTP client. `client.Cancel(key)` targets the shared load.
 
