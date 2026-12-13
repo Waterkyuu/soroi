@@ -11,3 +11,6 @@ website/build/
 website/generated-docs/
 website/src/content/docs/
 website/i18n/
+
+# Local cache matrix reports and raw samples
+/benchmarks/cache_matrix/results/

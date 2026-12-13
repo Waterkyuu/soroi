@@ -1,0 +1,67 @@
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  color: #1b182c;
+  background: #faf9f5;
+  font: 16px/1.5 system-ui, sans-serif;
+}
+main { width: min(1140px, 90%); margin: auto; }
+header, figcaption, .send { display: flex; align-items: center; justify-content: space-between; }
+header { padding: 24px 0; border-bottom: 1px solid #dbd9df; }
+strong { font-size: 28px; letter-spacing: -.06em; }
+strong::before {
+  content: "";
+  display: inline-block;
+  width: 24px;
+  height: 20px;
+  margin-right: 10px;
+  transform: skew(-22deg);
+  background: repeating-linear-gradient(90deg, #6942d8 0 6px, transparent 6px 9px);
+}
+header span, figcaption { font: 13px ui-monospace, monospace; }
+section {
+  display: grid;
+  grid-template-columns: 1.55fr 1fr;
+  align-items: center;
+  gap: 6%;
+  padding: clamp(36px, 9vh, 110px) 0;
+}
+figure {
+  margin: 0;
+  aspect-ratio: 9 / 7;
+  position: relative;
+  overflow: hidden;
+  border-radius: 18px;
+  background: #171429;
+}
+img { display: block; width: 100%; }
+figcaption { position: absolute; inset: auto 5% 5%; color: #ddd5fe; text-transform: uppercase; }
+h1 { font-size: clamp(46px, 5vw, 76px); letter-spacing: -.035em; line-height: 1; margin: 0; }
+p, small { color: #655f76; }
+p { margin: 18px 0 26px; }
+.presets { display: flex; gap: 8px; }
+button {
+  flex: 1;
+  border: 1px solid #d5d1dd;
+  background: transparent;
+  color: inherit;
+  font: 600 15px system-ui, sans-serif;
+  text-transform: capitalize;
+  border-radius: 10px;
+  padding: 12px;
+  cursor: pointer;
+}
+button[aria-pressed="true"], button:hover { background: #ede7ff; color: #5631be; border-color: #7755d3; }
+.send { width: 100%; background: #633ad4; color: white; margin: 12px 0 28px; padding: 14px 20px; text-transform: none; border: none; }
+.send span { font-size: 22px; }
+.send:hover { background: #4e29b5; color: white; }
+button:disabled { cursor: wait; }
+dl { display: flex; justify-content: space-between; border-top: 1px solid #dbd9df; padding-top: 18px; margin: 0 0 10px; }
+dt { font-size: 14px; color: #655f76; }
+dd { font-size: 32px; margin: 0; font-variant-numeric: tabular-nums; }
+@media (max-width: 820px) {
+  main { max-width: 560px; }
+  section { grid-template-columns: 1fr; gap: 28px; padding: 24px 0 40px; }
+  header { padding: 14px 0; }
+  figcaption { font-size: 11px; }
+}

@@ -1,14 +1,63 @@
-# 缓存失效与可等待刷新
+# 查询失效与刷新
 
-[English](invalidation.en-US.md) · [查询与条件请求](queries.zh-CN.md) · [缓存与生命周期](cache.zh-CN.md)
+[English](invalidation.en-US.md)
 
-缓存失效保留已有数据，并将其标记为过期。修改用户资料后，可以同时使详情和列表失效，即使它们分别返回 `User` 和 `[]User`。
+一条消息可以缓存一小时，但用户刚读完就改了内容。确认页需要等新文字显示出来才能关闭。
 
-`Invalidate` 接受精确单键、`[]any` 列表、`func(any) bool` 条件函数或可复用的 `QueryFilter`。[统一查询筛选](query-filters.zh-CN.md)可以组合精确键和条件函数，并复用于等待刷新、取消和删除。配置可以省略，最多传入一份 `InvalidateOptions`；多份配置会在失效前返回 `ErrTooManyOptions`。只有 `[]any` 被识别为批量列表，其他切片类型需要显式转换。nil 参数和非法键返回 `ErrInvalidKey`；空列表或 nil `[]any` 列表不做任何操作。
+## 缓存新鲜期与活跃订阅
 
-## 快速开始
+将消息的新鲜期设为一小时，确保后续刷新由失效操作触发。
 
-在导入 soroi 的 Go 模块中，将以下完整程序保存为 `main.go`，运行 `go run .`。示例修改本地后端值，使已订阅的键失效，并等待新鲜数据。
+```go
+client := soroi.NewClient(soroi.Options{StaleTime: time.Hour})
+defer client.Close()
+var backend atomic.Value
+backend.Store("initial")
+load := func(context.Context) (string, error) {
+	return backend.Load().(string), nil
+}
+query := soroi.Query(client, "message", load)
+defer query.Close()
+ctx := context.Background()
+```
+
+订阅使这个键具备自动刷新的条件。先等首轮加载完成，再模拟修改。
+
+```go
+before, err := soroi.Fetch(
+	ctx,
+	client,
+	"message",
+	load,
+)
+if err != nil {
+	panic(err)
+}
+fmt.Println("before:", before)
+```
+
+## InvalidateAndWait 的执行流程
+
+保存新消息后，确认页调用 `InvalidateAndWait`，等活跃订阅完成刷新再读取快照。
+
+```go
+backend.Store("updated")
+if _, err := client.InvalidateAndWait(ctx, "message"); err != nil {
+	panic(err)
+}
+after := query.Snapshot().Data
+fmt.Println("after:", after)
+```
+
+```text
+before: initial
+after: updated
+```
+
+`InvalidateAndWait` 等选中的刷新结束后返回。普通的 `Invalidate` 会在后台启动符合条件的刷新，期间仍可能读到旧消息。若旧内容必须立即消失，使用 `Remove`。
+
+<details>
+<summary>完整示例 · main.go</summary>
 
 ```go
 package main
@@ -54,194 +103,69 @@ func main() {
 }
 ```
 
-预期输出：
+</details>
+
+## 逐键刷新结果
+
+详情页订阅了 `message`，摘要 `summary` 只有一条本地缓存。将完整示例中 `backend.Store("updated")` 之后的代码替换为下面的片段，同时使两个键失效。
+
+```go
+if err := soroi.Set(client, "summary", "initial"); err != nil {
+	panic(err)
+}
+results, err := client.InvalidateAndWait(ctx, []any{"message", "summary"})
+for _, r := range results {
+	fmt.Printf("%s refreshed=%t err=%v\n", r.Key, r.Refreshed, r.Err)
+}
+if err != nil {
+	panic(err)
+}
+```
 
 ```text
 before: initial
-after: updated
+message refreshed=true err=<nil>
+summary refreshed=false err=<nil>
 ```
 
-## 目标类型与片段前提
+`message` 完成了保存后发起的刷新。`summary` 已被标记为陈旧，但没有启用的订阅提供加载函数，因此跳过刷新。若要立即更新摘要，需显式调用 `Fetch` 并传入摘要的加载函数。
 
-| 目标 | 范围 |
+`Refreshed` 为假且 `Err` 为空也可能是因为设置了 `RefetchNone`。取消等待只结束当前调用方的等待，客户端已经启动的刷新可以继续。
+
+## 加载期间的失效与后续刷新
+
+9:00 开始读取消息，9:01 用户保存新内容并调用 `Invalidate`，9:02 旧请求才返回。默认情况下，失效不会取消旧请求，也不会在它结束后自动再加载一次。9:01 到 9:02 之间加入该请求的 `Fetch` 或 `Refetch` 可能返回旧内容，快照中的 `Stale` 为真。
+
+若已启用订阅，保存后可以按页面需求选择刷新方式。
+
+| 页面需要什么 | 调用方式 |
 | --- | --- |
-| 单个可比较的键 | 精确匹配该键 |
-| `[]any` | 显式指定多个键，统一校验并去重 |
-| `func(any) bool` | 通过条件函数选择已有键 |
+| 继续展示现有内容，允许下次读取时刷新 | `Invalidate` 配合 `RefetchNone` |
+| 旧请求结束后在后台再加载一次 | `Invalidate` 配合 `RefetchAfterLoad: true` |
+| 等待保存后发起的刷新完成 | `InvalidateAndWait`，检查错误和每个键的 `Refreshed` |
 
-以下局部片段使用[查询文档](queries.zh-CN.md)中的共享 `client`、`getUser`、`getUsers`，放在返回 `error` 的函数中。`ctx` 为非 nil 的调用者 context，需导入各片段使用的包。
-
-## 单键失效
+若保存操作可以先返回，应用可用下面的调用安排后台刷新。将完整示例中 `backend.Store("updated")` 之后的代码替换为以下片段。循环模拟仍然打开的页面，在收到新消息前保持订阅和客户端存活。
 
 ```go
-if err := client.Invalidate("user:42"); err != nil {
-	return err
-}
-
-```
-
-数据保留、`Stale` 变成 true，并通知查询对象。有启用的查询对象时，用其加载函数启动后台刷新；没有启用的对象时只标记过期。
-
-它不等待刷新完成。可以通过 `Updates()` 接收结果，通过 `detail.Refetch(ctx)` 等待单个查询的加载，或通过 `InvalidateAndWait` 等待失效后的关联刷新。
-
-## 批量失效
-
-先建立返回不同类型的查询：
-
-```go
-detail := soroi.Query(client, "user:42", getUser) // QueryHandle[User]
-users := soroi.Query(client, "users", getUsers)   // QueryHandle[[]User]
-defer detail.Close()
-defer users.Close()
-
-```
-
-业务先成功提交用户修改，再让相关缓存失效：
-
-```go
-// Call the application's user-update API successfully before invalidating.
-if err := client.Invalidate([]any{"user:42", "users"}); err != nil {
-	return err
-}
-
-```
-
-一次调用覆盖同一客户端中的不同结果类型。默认刷新有启用查询对象的键，其余键只变旧。重复键只处理一次，避免重复启动请求，或再次标记刚启动的刷新为过期。
-
-`[]any` 保存的是键，不是返回数据。它允许在一个列表里混合字符串键和可比较结构体键。数据通过每个查询对象保持自己的类型。
-
-整个批次先检查键的有效性；任何键无法比较时返回 `ErrInvalidKey`，不执行部分失效。空批次没有影响，关闭的客户端返回 `ErrClosed`。
-
-## `InvalidateOptions` 与 `RefetchMode`
-
-| 模式 | 行为 |
-| --- | --- |
-| `RefetchObserved` | 零值和默认模式；刷新有启用查询对象的键 |
-| `RefetchNone` | 只标记过期，本次不启动请求 |
-
-单键也支持选择模式：
-
-```go
-if err := client.Invalidate("user:42", soroi.InvalidateOptions{
-	Refetch: soroi.RefetchNone,
-}); err != nil {
-	return err
-}
-```
-
-多个关联缓存延后请求：
-
-```go
-if err := client.Invalidate(
-	[]any{"user:42", "users"},
-	soroi.InvalidateOptions{Refetch: soroi.RefetchNone},
-); err != nil {
-	return err
-}
-```
-
-这时即使有启用的查询对象，也保留数据并暂时不请求。之后的 `Fetch`、新建 `Query`、从禁用变为启用或手动 `Refetch` 可以加载过期数据。已有启用查询对象仅在配置正数 `RefetchInterval` 时轮询；失效操作不会改变其调度。
-
-## 条件失效
-
-比如所有用户详情和用户列表需要更新。需要导入 `strings`。
-
-```go
-if err := client.Invalidate(func(key any) bool {
-	name, ok := key.(string)
-	return ok && (name == "users" || strings.HasPrefix(name, "user:"))
-}, soroi.InvalidateOptions{
-	Refetch: soroi.RefetchNone,
-}); err != nil {
-	return err
-}
-```
-
-只有返回 true 的键失效。条件函数选择操作目标；`QueryOptions.Disable` 和查询对象的 `SetEnabled` 独立控制自动加载。
-
-条件函数收到键，运行在客户端锁外，可以安全调用 `Get`、`Set` 或其他客户端操作。它针对开始匹配时已有的键快照执行，每个键最多一次；新加入的键不参与，失效前已经删除的键跳过。顺序没有保证。nil 条件函数返回 `ErrInvalidKey`；关闭的客户端返回 `ErrClosed`，不执行匹配。
-
-如果在条件函数里读取数据，应使用该键正确的结果类型，例如 `soroi.Get[User](client, key)`。所有键不一定都是 `User`，不能无条件按同一种类型读取。
-
-## 结构体键：按租户与资源匹配
-
-```go
-// ResourceKey identifies a query within a tenant.
-type ResourceKey struct {
-	// Resource selects the query family.
-	Resource string
-	// Tenant identifies the data owner.
-	Tenant int
-}
-
-if err := client.Invalidate(func(key any) bool {
-	resource, ok := key.(ResourceKey)
-	return ok && resource.Resource == "users" && resource.Tenant == 42
-}); err != nil {
-	return err
-}
-
-```
-
-字符串前缀没有内置的特殊含义。使用字符串时自己匹配前缀；使用结构体时匹配字段。键仍然必须可比较，包含切片或映射的结构体不能使用。
-
-## 请求正在运行时失效
-
-默认情况下，正在进行的同键请求不会被取消，也不会复制。它的结果会保留为过期状态，避免把失效之前开始获取的数据当成最新数据。完成后不会自动再启动第二次请求。在此请求结束前调用 `Fetch` 或 `Refetch` 会共用它的结果；结束后调用才能启动新的加载。
-
-`RefetchNone` 也不会取消已经运行的请求，只是不创建新请求。需要取消使用 `client.Cancel(key)`。需要删除数据使用 `client.Remove(key)`，不是失效。
-
-## `RefetchAfterLoad`：有界后台补刷
-
-只安排补刷，不等待完成：
-
-```go
-if err := client.Invalidate("users", soroi.InvalidateOptions{
+if err := client.Invalidate("message", soroi.InvalidateOptions{
 	RefetchAfterLoad: true,
 }); err != nil {
-	return err
+	panic(err)
+}
+for state := range query.Updates() {
+	if state.Err != nil {
+		panic(state.Err)
+	}
+	if state.HasData && !state.Stale && !state.Fetching {
+		fmt.Println("after:", state.Data)
+		break
+	}
 }
 ```
 
-该行为需要启用的查询对象。没有活动加载时，失效启动普通后台刷新；已有加载时，多次启用补刷的失效合并为一次后续加载，在旧加载结束后执行，包括旧加载失败或其调用者取消的情况。补刷由 Client 拥有，使用调度时最早创建的启用查询对象的加载函数和配置，遵循原有重试、超时和执行预算规则。
+示例仍输出 `after: updated`。没有旧请求时，默认的 `RefetchObserved` 会直接刷新有启用订阅的键。旧请求运行期间，多次请求补刷只安排一次后续加载。等待中的刷新再次被标记失效，可能返回 `ErrRefreshInvalidated`。若本地 `Set` 抢先写入，可能返回 `ErrRefreshSuperseded`。决定是否重试前先检查当前值。
 
-每条加载链最多自动补刷一次。补刷期间再次失效会使其结果保持过期，不会自动启动第三次加载；后续显式操作可以开启新的加载链。此上限防止持续写入引发无限刷新。补刷期间，旧请求的结果可能作为过期数据展示。
-
-调度前所有查询对象关闭或禁用时，跳过补刷。`Set`、`Update`、`Cancel`、`Remove`、`Clear` 和 Client 关闭会丢弃已安排的补刷。`RefetchNone` 优先控制本次调用，但不会取消之前已经安排的补刷。
-
-## `InvalidateAndWait`：等待关联刷新
-
-```go
-results, err := client.InvalidateAndWait(ctx, []any{"user:42", "users"})
-for _, result := range results {
-	fmt.Printf("key=%v refreshed=%t err=%v\n", result.Key, result.Refreshed, result.Err)
-}
-if err != nil {
-	return err
-}
-
-```
-
-该片段需要导入 `fmt`。此入口自动启用 `RefetchAfterLoad`，接受与 `Invalidate` 相同的单键、`[]any`、条件函数和可选配置。只有存在启用查询对象及加载函数的键才刷新。没有订阅、仅有禁用对象或使用 `RefetchNone` 的键只标记过期，结果显示跳过；不会为仅使用 Fetch 的键保存加载函数。
-
-先安排所有目标的刷新，再等待结果；单个键失败不会阻止其他键。显式批次按首次出现的顺序返回，重复键合并。条件筛选顺序没有保证，匹配期间删除的键不返回结果。非法目标不会产生任何修改，也不返回结果；空目标返回空结果切片。
-
-| `RefreshResult` | 含义 |
-| --- | --- |
-| `Key` | 保留原始动态类型的查询键 |
-| `Refreshed: true`、`Err: nil` | 失效后启动的加载成功完成，期间未再次失效或被替换 |
-| `Refreshed: false`、`Err: nil` | 已无启用查询对象，或使用 `RefetchNone`，跳过刷新 |
-| `Refreshed: false`、非 nil `Err` | 加载失败、再次失效、本地替换或等待取消 |
-
-返回的总错误包含逐键上下文并合并所有错误，保留 `errors.Is` 和 `errors.As` 判断原始原因的能力。等待的加载再次失效时，本次完成通知报告 `ErrRefreshInvalidated`。后续启用补刷的操作可以独立安排补刷，但不会改变较早的完成通知；共用同一次补刷的等待者收到相同结果。
-
-`Refreshed` 表示加载完成，不承诺返回时数据仍然新鲜。例如 `StaleTime` 为零时，成功刷新的数据立即过期。结果不是跨键的原子快照，也不提供新的服务端一致性保证。
-
-调用者 context 限制整个等待，包括旧请求和补刷。调用前已经取消时不执行失效；安排刷新后取消，只结束本次等待，Client 拥有的请求及其他等待者继续执行。已完成或跳过的结果保留，其余键报告 context 错误。显式 `Cancel`、`Remove` 或 `Clear` 使相关等待返回 `context.Canceled`；`Set` 或 `Update` 返回 `ErrRefreshSuperseded`；Client 关闭返回 `ErrClosed`，均不需要等待被分离的回调结束。
-
-通过已经持有目标查询 Executor 的回调 context 等待刷新时，该键返回 `ErrExecutionReentry`，不会安排额外加载。应避免在加载函数中等待自身查询，或建立后端循环依赖。检测依赖传入的 context 和选中的 Client 层预算，不能推断隐藏的 Batcher 预算或应用依赖环。
-
-## 错误
+## 错误处理
 
 | 错误 | 条件 |
 | --- | --- |
@@ -255,10 +179,4 @@ if err != nil {
 
 在未关闭的客户端上，nil 或空 `[]any` 批次成功返回。其他切片类型不作为批次处理，返回 `ErrInvalidKey`。批次中有非法键时，在标记任何键失效前拒绝操作。后台刷新错误通过查询状态报告，不由 `Invalidate` 返回。
 
-## 验证
-
-```sh
-go test -race ./e2e -run 'Test(SharedClientMutation|DeferredPredicateInvalidation)' -count=1
-```
-
-[HTTP e2e](../e2e/query_lifecycle_test.go) 先执行真实 PUT 修改，再验证详情与列表同时刷新、其他类型不受影响，以及延后失效确实不会发出 HTTP 请求。
+[按标签选择目标](query-tags.zh-CN.md) · [把刷新限制在当前租户](query-filters.zh-CN.md)

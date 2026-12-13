@@ -1,0 +1,24 @@
+{
+  "name": "soroi-disk-inspector",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@11.10.0",
+  "scripts": {
+    "build": "tsc --noEmit && vite build",
+    "start": "pnpm build && go -C .. run ."
+  },
+  "dependencies": {
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "@wailsio/runtime": "3.1.0",
+    "lucide-react": "^0.577.0"
+  },
+  "devDependencies": {
+    "@types/react": "^19",
+    "@types/react-dom": "^19",
+    "typescript": "7.0.2",
+    "vite": "8.4.2",
+    "tailwindcss": "^4",
+    "@tailwindcss/vite": "^4"
+  }
+}

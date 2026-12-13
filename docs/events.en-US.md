@@ -1,14 +1,67 @@
-# Diagnostic events
+# Diagnostic events and request tracing
 
 [简体中文](events.zh-CN.md)
 
-`Client.SubscribeEvents` provides a diagnostic event stream with optional key filtering. It records cache hits, loads, request sharing, retries, invalidation, and removal. The API supports server handlers, background jobs, CLI programs, and applications using `Query`.
+A product card reads twice. Counters show one load. Find out who started it, why it was needed and whether the second read joined it or hit the cache.
 
-`Stats()` reports cumulative Client activity; diagnostic events describe the source, cause, and outcome of individual operations. Subscribing does not change caching, request sharing, or cancellation behavior.
+## Event subscriptions and key filters
 
-## Quick start
+Subscribe to events for `product:42` before the first read to capture the load from its start.
 
-This example subscribes to `product:42`, performs two `Fetch` calls, and prints load and cache-hit events. Save it as `main.go` in a module importing soroi, then run `go run .`.
+```go
+client := soroi.NewClient(soroi.Options{StaleTime: time.Minute})
+defer client.Close()
+
+events, err := client.SubscribeEvents(soroi.EventOptions{
+	Key:    "product:42",
+	Buffer: 16,
+})
+if err != nil {
+	panic(err)
+}
+defer events.Close()
+```
+
+`SubscribeEvents` observes future decisions. The key filter keeps unrelated products out. A buffer of 16 is enough for this small trace. In a service, consume the channel concurrently and avoid logging sensitive keys.
+
+## Load events and cache hits
+
+Read twice within the freshness window to compare the initial load with a cache hit.
+
+```go
+load := func(context.Context) (string, error) { return "product 42", nil }
+for range 2 {
+	if _, err := soroi.Fetch(context.Background(), client, "product:42", load); err != nil {
+		panic(err)
+	}
+}
+```
+
+## Event correlation and load IDs
+
+Closing the example client lets the loop drain and terminate. To end only a diagnostic session on a long-lived client, close the subscription instead.
+
+```go
+client.Close()
+for event := range events.Events() {
+	fmt.Printf("%v %s load=%d source=%s reason=%s joined=%d attempts=%d\n",
+		event.Key, event.Kind, event.LoadID, event.Trigger, event.Reason, event.Joined, event.Attempts)
+}
+fmt.Printf("dropped=%d\n", events.Dropped())
+```
+
+```text
+product:42 load_started load=1 source=fetch reason=missing joined=0 attempts=0
+product:42 load_finished load=1 source=fetch reason=missing joined=0 attempts=1
+product:42 cache_hit load=0 source=fetch reason=fresh joined=0 attempts=0
+<nil> client_closed load=0 source=none reason=client_closed joined=0 attempts=0
+dropped=0
+```
+
+The first two records share `LoadID=1`. `reason=missing` explains the first call. The next read has `reason=fresh` and no load ID. The final record belongs to the client and passes even a key filter.
+
+<details>
+<summary>Complete example · main.go</summary>
 
 ```go
 package main
@@ -52,53 +105,20 @@ func main() {
 }
 ```
 
-Output:
+</details>
 
-```text
-product:42 load_started load=1 source=fetch reason=missing joined=0 attempts=0
-product:42 load_finished load=1 source=fetch reason=missing joined=0 attempts=1
-product:42 cache_hit load=0 source=fetch reason=fresh joined=0 attempts=0
-<nil> client_closed load=0 source=none reason=client_closed joined=0 attempts=0
-dropped=0
-```
+## Late responses and discarded results
 
-The first call starts a load whose start and completion share `LoadID: 1`. The second call reuses fresh data without invoking the loader. `Attempts` is zero at registration and one at completion, indicating one actual invocation.
+A refresh starts, then a push calls `Set` with a newer price. When the older response arrives, look for `EventResultDiscarded` and `ReasonSet` on that load. Counting successful callbacks alone would miss this distinction.
 
-The example reads buffered records after closing the Client. Long-running applications should consume concurrently to avoid filling the buffer.
-
-## Subscription options
-
-```go
-subscription, err := client.SubscribeEvents(soroi.EventOptions{
-	Key:    "product:42",
-	Buffer: 256,
-})
-```
+If `Dropped()` grows, narrow the filter, consume faster or increase the buffer. A gap in `Sequence` alone can come from filtering. The stream is unsuitable for auditing transactions.
 
 | Field | Default | Contract |
 | --- | --- | --- |
 | `Key` | `nil` | `nil` observes all keys; other values select an exact key |
 | `Buffer` | `128` | Maximum unread records; zero selects the default |
 
-An exact filter must be comparable and equal to itself. Slices, maps, and NaN-containing keys return `ErrInvalidKey`. Negative buffer capacities return `ErrInvalidEventOptions`; closed Clients return `ErrClosed`.
-
-Subscriptions receive future events without replay. Subscribing during a load can produce join or completion events without a preceding start event.
-
-### Logging integration
-
-This snippet uses the standard library's `log` package to consume an existing subscription in a separate goroutine:
-
-```go
-go func() {
-	for event := range subscription.Events() {
-		log.Printf("key=%v event=%s load=%d trigger=%s reason=%s joined=%d attempts=%d duration=%s applied=%t err=%v",
-			event.Key, event.Kind, event.LoadID, event.Trigger, event.Reason,
-			event.Joined, event.Attempts, event.Duration, event.Applied, event.Err)
-	}
-}()
-```
-
-Call `subscription.Close()` when the consumer leaves. This closes only diagnostics without canceling queries or modifying cache state. Events contain keys and errors, but no cached values.
+If subscription fails, check for `ErrInvalidEventOptions` (negative buffer), `ErrInvalidKey` (an unusable exact key) or `ErrClosed` (client already closed).
 
 ## Event fields
 
@@ -134,7 +154,7 @@ Call `subscription.Close()` when the consumer leaves. This closes only diagnosti
 | `EventLocalWrite` | `local_write` | `Set` successfully installed a local value |
 | `EventClientClosed` | `client_closed` | The Client closed; broadcast to every subscription, including exact-key filters |
 
-`Get` and `Snapshot` do not emit cache-hit events. They can emit removal when they discover data beyond `MaxAge`. Rejected API calls and removal of an absent key or an empty type binding emit no event. A live handle can preserve its type binding after `Remove` or `Clear`; repeating either operation emits no additional removal event until data or an error is installed again.
+`Get`, `GetState`, and `Snapshot` do not emit cache-hit events. They can emit removal when they discover data beyond `MaxAge`. Rejected API calls and removal of an absent key or an empty type binding emit no event. A live handle can preserve its type binding after `Remove` or `Clear`; repeating either operation emits no additional removal event until data or an error is installed again.
 
 ## Operation sources and reasons
 

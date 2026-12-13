@@ -1,63 +1,15 @@
-# MCP resource caching example
+# PR Mission Control
 
-Run a local MCP server and three clients with the official Go SDK v1.8.0.
-Requires Go 1.25+. This independent module uses the repository's soroi through
-`replace`, keeping MCP dependencies out of the core library.
+Run a Model Context Protocol server and client in memory with Go 1.25 or later. From the repository root, run the following commands. No credentials, model or external CI service are required.
 
 ```sh
 cd examples/mcp
 go run .
+go test -race ./...
 ```
 
-The program starts its own loopback HTTP endpoint and exits after the demo.
-It needs no external server or real credentials. Expected output:
+- [Server](server.go) shares a typed CI report across 40 calls to `get_pr_checks` and `get_failed_jobs`. Only the first call reads the simulated CI source.
+- [Client](client.go) gives 100 local watchers separate query handles. Together they issue one initial `resources/read` for PR #42.
+- [Replay](main.go) changes the source from `FAILED` to `PASSED`, invalidates the server cache and sends an MCP notification. One more read updates all 100 watchers. The watcher for PR #43 receives no update.
 
-```text
-alice: theme=light
-alice: theme=light
-bob: theme=blue
-backend reads after three connections: 2
-resource changed: config://app/settings
-alice after update: theme=dark
-backend reads=3 cache hits=1 cache misses=3 loads=3
-```
-
-The two Alice connections share a server-side cache entry; Bob has a separate
-private value for the same URI. A tool writes Alice's settings, invalidates the
-server cache, and notifies Alice's subscribed client to read again.
-
-- [service.go](service.go) authenticates each request, keys cache entries by a
-  credential fingerprint and URI, and uses `FetchWithExpiry` for backend reads.
-  Cache hits advertise only the original deadline's remaining `ttlMs`, capped
-  by `MaxAge`. Invalidated in-flight results advertise zero freshness.
-- [client.go](client.go) gives each session an immutable authorization context
-  and waits for subscription acknowledgment before issuing a mutation.
-- [store.go](store.go) is the authoritative backend and counts actual reads.
-- [main.go](main.go) owns the endpoint, clients, and shared cache.
-
-The endpoint uses the 2026-07-28 stateless Streamable HTTP protocol. The SDK
-already caches resource responses on each client; soroi handles server-side
-reuse across connections, concurrent request merging, capacity, age limits,
-and statistics. SDK-local hits do not increment server soroi counters.
-
-Responses advertise `cacheScope: "private"`. Separate SDK servers per accepted
-credential isolate notification subscriptions as well as resource values.
-Authentication runs before cache lookup, including for warm entries.
-
-The strings `alice` and `bob` are local demo credentials. For a deployed server,
-replace this allowlist with token verification and resource authorization.
-The example demonstrates one fixed resource and mutation; it is not a general
-cache for arbitrary tool calls or multi-round-trip input results.
-
-```sh
-go test -race ./... -count=1
-```
-
-[HTTP MCP e2e tests](service_test.go) verify private scopes, notifications,
-cross-connection reuse, merged requests, exact expiry, remaining TTL, immediate
-staleness, failures, cancellation, and mutation during a pending read. Tests
-use channels and an injected freshness clock rather than timed sleeps.
-
-Protocol references: [MCP caching](https://modelcontextprotocol.io/specification/2026-07-28/server/utilities/caching),
-[resource notifications](https://modelcontextprotocol.io/specification/2026-07-28/server/resources#subscriptions),
-and the [official Go SDK](https://github.com/modelcontextprotocol/go-sdk/tree/v1.8.0).
+The [tests](main_test.go) verify the transcript and error cases. See the [English guide](../../docs/mcp.en-US.md) or [Chinese guide](../../docs/mcp.zh-CN.md) for the query keys, notification flow and limitations.

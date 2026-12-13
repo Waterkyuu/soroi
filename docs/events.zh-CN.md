@@ -1,14 +1,67 @@
-# 诊断事件
+# 诊断事件与请求追踪
 
 [English](events.en-US.md)
 
-`Client.SubscribeEvents` 提供按 key 过滤的诊断事件流，用于记录缓存命中、加载、请求合并、重试、失效和删除过程。该 API 可用于服务端、后台任务、CLI 及使用 `Query` 的应用。
+商品卡片读取两次，统计显示只加载了一次。现在要知道谁触发了加载、为什么加载，以及第二次读取是加入请求还是命中缓存。
 
-`Stats()` 提供 Client 的累计统计；诊断事件提供单个 key 的操作来源、加载原因和执行结果。订阅不会改变现有的缓存、请求合并或取消行为。
+## 事件订阅与查询键筛选
 
-## 快速开始
+在首次读取之前订阅 `product:42` 的事件，以便记录这个键的完整加载过程。
 
-以下示例订阅 `product:42`，执行两次 `Fetch`，然后输出加载与缓存命中事件。将代码保存为已导入 soroi 的 Go 模块中的 `main.go`，运行 `go run .`。
+```go
+client := soroi.NewClient(soroi.Options{StaleTime: time.Minute})
+defer client.Close()
+
+events, err := client.SubscribeEvents(soroi.EventOptions{
+	Key:    "product:42",
+	Buffer: 16,
+})
+if err != nil {
+	panic(err)
+}
+defer events.Close()
+```
+
+`SubscribeEvents` 观察订阅之后发生的操作。按键筛选可以排除其他商品。这个例子只需要容纳几条事件，缓冲区设为 16。服务中应并发消费事件，注意不要把敏感的键写入日志。
+
+## 加载事件与缓存命中
+
+在新鲜期内连续读取两次，分别观察首次加载与缓存命中的事件。
+
+```go
+load := func(context.Context) (string, error) { return "product 42", nil }
+for range 2 {
+	if _, err := soroi.Fetch(context.Background(), client, "product:42", load); err != nil {
+		panic(err)
+	}
+}
+```
+
+## 事件关联与加载标识
+
+示例关闭客户端后即可读完缓冲区并结束循环。长期运行的服务若只想停止诊断，关闭事件订阅即可。
+
+```go
+client.Close()
+for event := range events.Events() {
+	fmt.Printf("%v %s load=%d source=%s reason=%s joined=%d attempts=%d\n",
+		event.Key, event.Kind, event.LoadID, event.Trigger, event.Reason, event.Joined, event.Attempts)
+}
+fmt.Printf("dropped=%d\n", events.Dropped())
+```
+
+```text
+product:42 load_started load=1 source=fetch reason=missing joined=0 attempts=0
+product:42 load_finished load=1 source=fetch reason=missing joined=0 attempts=1
+product:42 cache_hit load=0 source=fetch reason=fresh joined=0 attempts=0
+<nil> client_closed load=0 source=none reason=client_closed joined=0 attempts=0
+dropped=0
+```
+
+前两条记录的 `LoadID` 都是 1。`reason=missing` 解释了首次加载。第二次读取的 `reason=fresh` 表明命中缓存，无需加载编号。最后一条属于客户端，即使指定了键也会收到。
+
+<details>
+<summary>完整示例 · main.go</summary>
 
 ```go
 package main
@@ -52,53 +105,20 @@ func main() {
 }
 ```
 
-输出：
+</details>
 
-```text
-product:42 load_started load=1 source=fetch reason=missing joined=0 attempts=0
-product:42 load_finished load=1 source=fetch reason=missing joined=0 attempts=1
-product:42 cache_hit load=0 source=fetch reason=fresh joined=0 attempts=0
-<nil> client_closed load=0 source=none reason=client_closed joined=0 attempts=0
-dropped=0
-```
+## 迟到响应与结果丢弃
 
-第一次调用启动加载，开始与结束事件共享 `LoadID: 1`；第二次调用命中新鲜缓存，不执行加载函数。`Attempts` 在开始事件中为 0，在结束事件中为 1，表示实际执行了一次加载。
+刷新开始后，推送通过 `Set` 写入更新的价格。旧响应到达时，在对应加载编号里查找 `EventResultDiscarded` 和 `ReasonSet`。只统计回调是否成功，看不出最终采用的是哪份数据。
 
-示例在关闭 Client 后读取缓冲事件。持续运行的应用应并发消费事件流，避免缓冲区长期占满。
-
-## 订阅配置
-
-```go
-subscription, err := client.SubscribeEvents(soroi.EventOptions{
-	Key:    "product:42",
-	Buffer: 256,
-})
-```
+若 `Dropped()` 持续增长，可以缩小筛选范围、加快消费或扩大缓冲区。单看 `Sequence` 跳号不能判断丢失，筛选也会跳号。不要用它做交易审计。
 
 | 字段 | 默认值 | 说明 |
 | --- | --- | --- |
 | `Key` | `nil` | `nil` 订阅全部 key；其他值按 key 精确过滤 |
 | `Buffer` | `128` | 未读事件的最大数量；设置为 0 使用默认值 |
 
-指定的过滤 key 必须可比较且与自身相等。切片、map 和包含 NaN 的 key 返回 `ErrInvalidKey`；负数缓冲区容量返回 `ErrInvalidEventOptions`；Client 已关闭时返回 `ErrClosed`。
-
-订阅仅接收创建后的事件，不补发历史。加载中途订阅时，可能收到加入或结束事件，而没有对应的开始事件。
-
-### 日志接入
-
-以下片段使用标准库 `log` 包，在独立 goroutine 中消费已创建的订阅：
-
-```go
-go func() {
-	for event := range subscription.Events() {
-		log.Printf("key=%v event=%s load=%d trigger=%s reason=%s joined=%d attempts=%d duration=%s applied=%t err=%v",
-			event.Key, event.Kind, event.LoadID, event.Trigger, event.Reason,
-			event.Joined, event.Attempts, event.Duration, event.Applied, event.Err)
-	}
-}()
-```
-
-消费结束时调用 `subscription.Close()`。该操作只关闭诊断订阅，不取消查询或修改缓存。事件包含 key 和错误，不包含缓存值。
+订阅失败时，先检查缓冲区是否为负数（`ErrInvalidEventOptions`）、筛选键是否合法（`ErrInvalidKey`），以及客户端是否已经关闭（`ErrClosed`）。
 
 ## 事件字段
 
@@ -134,7 +154,7 @@ go func() {
 | `EventLocalWrite` | `local_write` | `Set` 成功写入本地值 |
 | `EventClientClosed` | `client_closed` | Client 关闭；向所有订阅广播，包括指定 key 的订阅 |
 
-`Get` 和 `Snapshot` 不产生缓存命中事件，但在发现数据超过 `MaxAge` 时会产生删除事件。被拒绝的 API 调用、删除不存在的 key 或空的类型绑定，不产生事件。存活的句柄可以在 `Remove` 或 `Clear` 后保留类型绑定；在重新写入数据或错误之前，重复执行这两种操作不会再次产生删除事件。
+`Get`、`GetState` 和 `Snapshot` 不产生缓存命中事件，但在发现数据超过 `MaxAge` 时会产生删除事件。被拒绝的 API 调用、删除不存在的 key 或空的类型绑定，不产生事件。存活的句柄可以在 `Remove` 或 `Clear` 后保留类型绑定；在重新写入数据或错误之前，重复执行这两种操作不会再次产生删除事件。
 
 ## 操作来源与原因
 
