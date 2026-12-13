@@ -209,6 +209,16 @@ export const chapters: Chapter[] = [
 		},
 	},
 	{
+		id: "next",
+		zh: "Next.js Go 路由",
+		en: "Next.js Go routes",
+		description: {
+			en: "Use soroi in a Next.js Go route to share a single PNG render across ten requests and inspect cache hits in the browser.",
+			"zh-CN":
+				"在 Next.js Go 路由中使用 soroi，让 10 个请求共享一次 PNG 渲染，在浏览器中查看请求合并与缓存命中次数。",
+		},
+	},
+	{
 		id: "mcp",
 		zh: "MCP 服务端与客户端",
 		en: "MCP server and client",

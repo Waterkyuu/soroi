@@ -128,6 +128,11 @@ export default defineConfig({
 					translations: { "zh-CN": "秒杀库存 API" },
 				},
 				{
+					slug: "docs/next",
+					label: "Next.js Go routes",
+					translations: { "zh-CN": "Next.js Go 路由" },
+				},
+				{
 					slug: "docs/mcp",
 					label: "MCP server and client",
 					translations: { "zh-CN": "MCP 服务端与客户端" },
