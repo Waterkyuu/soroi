@@ -1,6 +1,6 @@
 import { defineConfig } from "astro/config";
 import starlight from "@astrojs/starlight";
-import react from "@astrojs/react";
+import { locales } from "./src/locales";
 
 export default defineConfig({
 	site: "https://waterkyuu.github.io",
@@ -9,133 +9,73 @@ export default defineConfig({
 	outDir: "./build",
 	publicDir: "../assets",
 	integrations: [
-		react(),
 		starlight({
 			title: "soroi",
 			description: "One client, many types. Shared cache and background refresh for Go.",
-			logo: { src: "../assets/soroi.png", alt: "soroi" },
-			favicon: "/soroi.png",
+			logo: { src: "../assets/soroi-ribbon.png", alt: "soroi" },
+			favicon: "/soroi-ribbon.png",
 			head: [
 				{
 					tag: "meta",
-					attrs: { property: "og:image", content: "https://waterkyuu.github.io/soroi/soroi.png" },
+					attrs: {
+						property: "og:image",
+						content: "https://waterkyuu.github.io/soroi/soroi-ribbon.png",
+					},
 				},
 				{ tag: "meta", attrs: { property: "og:image:alt", content: "soroi logo" } },
 				{
 					tag: "meta",
 					attrs: {
 						name: "twitter:image",
-						content: "https://waterkyuu.github.io/soroi/soroi.png",
+						content: "https://waterkyuu.github.io/soroi/soroi-ribbon.png",
 					},
 				},
 				{ tag: "meta", attrs: { name: "twitter:image:alt", content: "soroi logo" } },
-				// The existing square logo fits a summary card without a landscape crop.
+				// The square logo fits a summary card without a landscape crop.
 				{ tag: "meta", attrs: { name: "twitter:card", content: "summary" } },
 			],
-			locales: {
-				root: { label: "English", lang: "en" },
-				"zh-CN": { label: "简体中文", lang: "zh-CN" },
-			},
+			locales,
 			sidebar: [
-				{ slug: "docs", label: "Getting started", translations: { "zh-CN": "开始使用" } },
+				"docs",
 				{
-					slug: "docs/queries",
-					label: "Queries & conditions",
-					translations: { "zh-CN": "查询与条件请求" },
+					label: "Queries & subscriptions",
+					translations: { "zh-CN": "查询与订阅" },
+					items: ["docs/queries", "docs/query-options", "docs/infinite-queries", "docs/batching"],
 				},
 				{
-					slug: "docs/infinite-queries",
-					label: "Infinite queries",
-					translations: { "zh-CN": "分页追加查询" },
+					label: "Cache & writes",
+					translations: { "zh-CN": "缓存与写入" },
+					items: ["docs/cache", "docs/updates", "docs/mutations"],
 				},
 				{
-					slug: "docs/query-options",
-					label: "Query options",
-					translations: { "zh-CN": "查询配置" },
-				},
-				{
-					slug: "docs/cache",
-					label: "Cache & lifecycle",
-					translations: { "zh-CN": "缓存与生命周期" },
-				},
-				{
-					slug: "docs/batching",
-					label: "Automatic batch loading",
-					translations: { "zh-CN": "自动批量加载" },
-				},
-				{
-					slug: "docs/shared-cache",
-					label: "Shared result cache",
-					translations: { "zh-CN": "共享结果缓存" },
-				},
-				{
-					slug: "docs/shared-invalidation",
-					label: "Shared invalidation & tags",
-					translations: { "zh-CN": "共享失效通知与标签" },
-				},
-				{
-					slug: "docs/updates",
-					label: "Atomic cache updates",
-					translations: { "zh-CN": "原子缓存更新" },
-				},
-				{
-					slug: "docs/mutations",
-					label: "Mutations & synchronization",
-					translations: { "zh-CN": "写入与关联失效" },
-				},
-				{
-					slug: "docs/execution",
-					label: "Execution budgets",
-					translations: { "zh-CN": "执行并发预算" },
-				},
-				{
-					slug: "docs/invalidation",
 					label: "Invalidation & refresh",
 					translations: { "zh-CN": "失效与刷新" },
+					items: ["docs/invalidation", "docs/query-filters", "docs/query-tags"],
 				},
 				{
-					slug: "docs/query-filters",
-					label: "Query filters",
-					translations: { "zh-CN": "统一查询筛选" },
+					label: "Shared cache",
+					translations: { "zh-CN": "跨实例共享" },
+					items: ["docs/shared-cache", "docs/shared-invalidation"],
 				},
 				{
-					slug: "docs/query-tags",
-					label: "Query tags",
-					translations: { "zh-CN": "查询标签" },
+					label: "Concurrency & observability",
+					translations: { "zh-CN": "并发控制与可观测性" },
+					items: [
+						"docs/execution",
+						"docs/observability",
+						"docs/events",
+						"docs/performance-console",
+					],
 				},
-				{
-					slug: "docs/observability",
-					label: "Observability",
-					translations: { "zh-CN": "可观测性" },
-				},
-				{
-					slug: "docs/events",
-					label: "Diagnostic events",
-					translations: { "zh-CN": "诊断事件" },
-				},
-				{
-					slug: "docs/mcp",
-					label: "MCP resource caching",
-					translations: { "zh-CN": "MCP 资源缓存" },
-				},
-				{
-					slug: "docs/bubbletea",
-					label: "Bubble Tea example",
-					translations: { "zh-CN": "Bubble Tea 示例" },
-				},
-				{
-					slug: "docs/service-integrations",
-					label: "HTTP, gRPC & telemetry",
-					translations: { "zh-CN": "HTTP、gRPC 与遥测接入" },
-				},
+				"docs/versioning",
 			],
 			social: [{ icon: "github", label: "GitHub", href: "https://github.com/Waterkyuu/soroi" }],
 			customCss: ["./src/css/custom.css"],
-			pagefind: false,
-			expressiveCode: { themes: ["github-light", "github-dark"] },
+			expressiveCode: { themes: ["github-dark"], useStarlightDarkModeSwitch: false },
 			components: {
-				Search: "./src/components/search.astro",
-				MarkdownContent: "./src/components/markdown-content.astro",
+				LanguageSelect: "./src/components/language-select.astro",
+				ThemeProvider: "./src/components/theme-provider.astro",
+				ThemeSelect: "./src/components/theme-select.astro",
 				PageTitle: "./src/components/page-title.astro",
 			},
 		}),

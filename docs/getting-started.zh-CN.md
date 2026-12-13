@@ -1,22 +1,12 @@
-# 开始使用 soroi
+# 快速入门
 
 [English](getting-started.en-US.md)
 
-soroi 是 Go 的类型安全查询客户端，提供进程内缓存、同键请求共享和查询状态订阅，适用于服务端处理器、后台任务和交互式应用。
+商品页和购物车都需要显示 Retro 滑板的库存。两个页面各调用一次 `Fetch`，在一分钟的新鲜期内只需读取一次数据源。
 
-## 安装
+## 完整示例
 
-需要 Go 1.22 或更新版本。soroi 核心库没有外部依赖。
-
-```sh
-go get github.com/Waterkyuu/soroi
-```
-
-在应用入口创建客户端，将它传给需要数据的业务模块，并在应用退出时关闭。缓存保存在本进程内存中，不会自动跨服务同步。
-
-## 快速开始
-
-在导入 soroi 的 Go 模块中，将下面的完整程序保存为 `main.go`，运行 `go run .`。示例使用本地加载函数，无需网络服务。
+在已引入 `github.com/Waterkyuu/soroi` 的 Go 1.22+ 模块中运行以下 `main.go`。加载函数用固定值模拟库存服务。
 
 ```go
 package main
@@ -24,69 +14,81 @@ package main
 import (
 	"context"
 	"fmt"
-	"sync/atomic"
 	"time"
 
 	"github.com/Waterkyuu/soroi"
 )
 
-// User contains the profile fields required by this application.
-type User struct {
-	// Name contains the user's display name.
-	Name string
-}
-
-// main shares one cached result between a subscription and an imperative read.
+// main shows how a cart reuses the product page’s fresh stock count.
 func main() {
 	client := soroi.NewClient(soroi.Options{StaleTime: time.Minute})
 	defer client.Close()
 
-	var calls atomic.Int32
-	loadUser := func(context.Context) (User, error) {
-		calls.Add(1)
-		return User{Name: "Alice"}, nil
+	stock := func(context.Context) (int, error) {
+		return 10, nil
 	}
-	profile := soroi.Query(client, "user:42", loadUser)
-	defer profile.Close()
 
-	user, err := soroi.Fetch(
-		context.Background(),
-		client,
-		"user:42",
-		loadUser,
-	)
-	if err != nil {
-		panic(err)
+	for _, page := range []string{"product", "cart"} {
+		n, err := soroi.Fetch(context.Background(), client, "stock:retro", stock)
+		if err != nil {
+			panic(err)
+		}
+		fmt.Println(page, n)
 	}
-	fmt.Println(user.Name)
-	fmt.Printf("loader calls: %d\n", calls.Load())
+	stats := client.Stats()
+	fmt.Printf("loads=%d hits=%d merged=%d\n", stats.Loads, stats.CacheHits, stats.MergedRequests)
 }
 ```
 
-预期输出：
-
 ```text
-Alice
-loader calls: 1
+product 10
+cart 10
+loads=1 hits=1 merged=0
 ```
 
-`Query` 立即返回查询对象并在后台加载。`Fetch` 等待新鲜结果：同键已有加载时加入该请求，加载已完成且数据新鲜时复用缓存。一分钟的新鲜期保证示例中的两次调用只执行一次加载函数。
+商品页先读取库存，购物车随后命中新鲜缓存。客户端只启动了一次加载（`loads=1`），第二次读取直接命中（`hits=1`）。两次读取按顺序执行，没有请求合并（`merged=0`）。
 
-## 查询生命周期
+## 客户端初始化与复用
 
-| 缓存状态 | 使用 `Query` 时的行为 |
+应用启动时创建一个 `Client`，传给两个页面，在应用退出时关闭。每个客户端有自己的本地缓存。如果每次请求都创建客户端，购物车就需要再查一次库存。
+
+## 数据加载函数
+
+`Fetch` 从 `stock` 的返回值推断库存类型为 `int`，返回库存和错误。接入数据库时，将请求的上下文传给 `Fetch`，在 `stock` 内用它收到的上下文执行查询。先检查错误，再使用库存值，零库存也可能是成功结果。
+
+## 查询键与缓存命中
+
+同一客户端用 `stock:retro` 标识这款滑板的库存。一个键只绑定一种结果类型。若库存因店铺或租户而异，将这些标识也放进[查询键](query-filters.zh-CN.md#查询键与租户隔离)。
+
+`StaleTime` **默认为零**。示例显式设置了一分钟，从结果写入时开始计算，读取不会延长它。新鲜期结束后，下一次 `Fetch` 会请求数据，时间到期本身不会触发加载。
+
+## 缓存复用条件
+
+每次从原始示例开始，只改一处。最后一行记录的是[客户端统计](observability.zh-CN.md#缓存命中与加载统计)。
+
+| 改动 | 输出 | 原因 |
+| --- | --- | --- |
+| 把 `time.Minute` 改为 `0 * time.Minute` | `loads=2 hits=0 merged=0` | 默认新鲜期下，第一次加载完成后结果立即变旧。 |
+| 把键改为 `"stock:retro:" + page` | `loads=2 hits=0 merged=0` | 两个页面使用不同的键，分别加载相同的库存。 |
+| 把返回值改为 `0, nil` | `loads=1 hits=1 merged=0` | 两个页面都能读到有效的零库存。 |
+
+若第二次读取发生在第一次加载完成前，即使新鲜期为零，也能[共享同一次加载](queries.zh-CN.md#同键请求合并)。此时输出为 `loads=1 hits=0 merged=1`。
+
+<a id="查询订阅与批处理"></a>
+
+## 按任务选择 API
+
+| 需要完成的操作 | 使用的 API |
 | --- | --- |
-| 还没有数据 | 后台加载，完成后通知查询对象 |
-| 数据仍然新鲜 | 立即使用缓存 |
-| 数据已经过期 | 保留旧数据，同时后台刷新 |
-| 刷新失败 | 保留已有数据，并提供错误状态 |
+| 等待一次查询，优先复用新鲜结果 | [`Fetch`](#完整示例) |
+| 只查看本地值或检查新鲜度 | [`Get`、`GetState`](cache.zh-CN.md#本地缓存读写) |
+| 页面打开前预热缓存 | [`Prefetch`](query-options.zh-CN.md#条件加载与预取) |
+| 购物车持续接收库存变化 | [`Query` 和 `Updates`](queries.zh-CN.md#初始缓存与查询订阅) |
+| 已知剩余库存，直接写入本地缓存 | [`Set`](cache.zh-CN.md#本地缓存读写) |
+| 根据已有缓存计算新值 | [`Update`](updates.zh-CN.md#不可变数据更新) |
+| 提交业务写入并处理缓存同步失败 | [`Mutation`](mutations.zh-CN.md#写入错误与同步错误) |
+| 标记数据失效，或等待活跃订阅刷新 | [`Invalidate`、`InvalidateAndWait`](invalidation.zh-CN.md#加载期间的失效与后续刷新) |
+| 按已知商品 ID 批量读取并保留输入顺序 | [`Batcher` 和 `LoadMany`](batching.zh-CN.md#批量请求与结果顺序) |
+| 按游标追加下一页 | [`InfiniteQuery`](infinite-queries.zh-CN.md#分页追加与结果累积) |
 
-用 `Snapshot()` 读取当前状态，用 `Updates()` 接收后续变化。快照是一次读取的值，不会自行更新。
-
-## 相关文档
-
-- [查询与条件请求](queries.zh-CN.md)：多个类型共用客户端、满足条件才请求、获取更新、手动刷新。
-- [缓存与生命周期](cache.zh-CN.md)：读写缓存、预取、过期时间、自动清理、取消和关闭。
-- [缓存失效](invalidation.zh-CN.md)：更新数据后让相关缓存一起作废，按条件筛选，选择立即刷新或下次再查。
-
-同一个键只对应一个静态数据类型。查询键应包含影响结果的参数、租户和用户身份，避免不同请求错误地共享数据。
+本页示例也适用于 `v0.3.2`。其他示例若使用 `GetState` 或 `Get` 的两个返回值，请先核对[缓存读取 API 的版本差异](versioning.zh-CN.md#缓存读取-api-迁移)。

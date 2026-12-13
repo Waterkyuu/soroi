@@ -4,7 +4,7 @@ import { chapters, prepareMarkdown } from "./prepare-docs.mts";
 
 test("both languages retain code and resolve repository links for the website", () => {
 	const source =
-		"# Guide\n\n[English](queries.en-US.md) · [缓存](cache.zh-CN.md)\n\n[Cache](cache.en-US.md#expiry)\n[Test](../e2e/query_lifecycle_test.go)\n[Example](../examples/bubbletea/)\n```go\nsoroi.Get[User](client, key)\n```\n";
+		"# Guide\n\n[English](queries.en-US.md) · [缓存](cache.zh-CN.md)\n\n[Cache](cache.en-US.md#expiry)\n[Test](../e2e/query_lifecycle_test.go)\n[Console](../benchmarks/console/)\n![Replay](../assets/soroi-benchmark-console.gif)\n```go\nsoroi.Get[User](client, key)\n```\n";
 	for (const locale of ["zh-CN", "en"]) {
 		const result = prepareMarkdown(source, chapters[1], locale, 2, "main");
 		assert.match(result, /title: "Guide"/);
@@ -18,9 +18,10 @@ test("both languages retain code and resolve repository links for the website", 
 			/https:\/\/github.com\/Waterkyuu\/soroi\/blob\/main\/e2e\/query_lifecycle_test.go/,
 		);
 		assert.ok(result.includes("soroi.Get[User](client, key)"));
+		assert.ok(result.includes("![Replay](/soroi/soroi-benchmark-console.gif)"));
 		assert.ok(
 			result.includes(
-				"[Example](https://github.com/Waterkyuu/soroi/tree/main/examples/bubbletea/)",
+				"[Console](https://github.com/Waterkyuu/soroi/tree/main/benchmarks/console/)",
 			),
 		);
 	}
@@ -38,12 +39,12 @@ test("edit links point to maintained documentation rather than generated content
 	assert.ok(prepareMarkdown("# Cache", cache, "zh-CN", 3, "main").includes("docs/cache.zh-CN.md"));
 });
 
-test("benchmark artifacts resolve to source files for both locales", () => {
-	const chapter = chapters.find((chapter) => chapter.id === "service-integrations");
+test("benchmark sources resolve to source files for both locales", () => {
+	const chapter = chapters.find((chapter) => chapter.id === "performance-console");
 	assert.ok(chapter);
 	for (const locale of ["en", "zh-CN"]) {
 		const output = prepareMarkdown(
-			"# Benchmark\n\n[Raw records](../benchmarks/business-darwin-arm64.jsonl)",
+			"# Benchmark\n\n[Workloads](../benchmarks/scenarios/scenarios.go)",
 			chapter,
 			locale,
 			1,
@@ -51,7 +52,7 @@ test("benchmark artifacts resolve to source files for both locales", () => {
 		);
 		assert.ok(
 			output.includes(
-				"https://github.com/Waterkyuu/soroi/blob/main/benchmarks/business-darwin-arm64.jsonl",
+				"https://github.com/Waterkyuu/soroi/blob/main/benchmarks/scenarios/scenarios.go",
 			),
 		);
 	}

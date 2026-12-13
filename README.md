@@ -1,91 +1,23 @@
 <div align="center">
-  <img src="./assets/soroi.webp" alt="soroi" width="700" />
+  <img src="./assets/soroi-ribbon.png" alt="Soroi" width="160" />
 
-  <h1>soroi</h1>
-
-  <p><strong>English</strong> | <a href="./README.zh-CN.md">简体中文</a></p>
+  <h1>Soroi</h1>
+  <p lang="ja"><em>揃い（そろい）</em></p>
 
   <p><strong>Manage data queries, request deduplication, cache reads and writes, retries, and automatic batching</strong></p>
   <p>A typed, dependency-free query client for Go 1.22 and later</p>
   <p>Share data across components, combine duplicate requests, and observe query state.</p>
 
   <p>
-    <img src="https://img.shields.io/badge/Go-1.22%2B-00ADD8?style=flat-square&logo=go&logoColor=white" alt="Go 1.22+" />
+    <a href="https://waterkyuu.github.io/soroi/"><img src="https://img.shields.io/badge/Docs-soroi-ff8c1a.svg" alt="Docs"/></a>
+    <a href="./LICENSE"><img src="https://img.shields.io/badge/License-MIT-blue.svg" alt="MIT License"/></a>
+    <a href="https://pkg.go.dev/github.com/Waterkyuu/soroi"><img src="https://pkg.go.dev/badge/github.com/Waterkyuu/soroi.svg" alt="Go Reference"/></a>
   </p>
-
+  <p><strong>English</strong> · <a href="./README.zh-CN.md">简体中文</a> · <a href="./README.ja-JP.md">日本語</a> · <a href="./README.ko-KR.md">한국어</a> · <a href="./README.es-ES.md">Español</a> · <a href="./README.fr-FR.md">Français</a></p>
   <p><a href="#features">Features</a> · <a href="#install">Install</a></p>
 </div>
 
-![main versus concurrent-cache-candidates: eight-worker Get, Set, and grouped workflow](assets/cache-8-worker-benchmarks.svg)
-
-[Benchmark setup and limitations](#eight-worker-cached-operations)
-
-## When to use soroi
-
-Use soroi when your Go application needs to coordinate data loading and
-synchronization: reuse cached results, share concurrent requests, batch reads,
-or refresh related queries after a write.
-
-It fits backend services, CLI/TUI applications, and background workers. You
-provide the HTTP requests, database operations, or other loaders; soroi manages
-how they execute and how consumers receive their results.
-
-| Application scenario | How soroi helps |
-| --- | --- |
-| Several handlers or components read the same user, configuration, or resource | Reuse fresh cached data and share in-flight requests for the same key |
-| A list or aggregation needs many objects from a backend with a bulk API | Collect different-key loads into batches, or submit known keys with `LoadMany` |
-| A successful write must update a detail view and refresh related lists or totals | Coordinate cache updates and invalidation through Mutation; optionally wait for associated refreshes |
-| Multiple callers need the same query key, loader, and loading policy | Create reusable definitions with `QueryDefinition` and shared `QueryOptions`; use tags and filters to manage related queries |
-| A view or long-running task needs to react to loading, results, errors, and refreshes | Subscribe to typed query updates; inspect diagnostic events to trace execution |
-| Reads and writes share a database or service with limited capacity | Bound active callbacks and queued work with a shared `Executor` |
-
-soroi owns query state and local results within one process. Selected queries can
-reuse serialized results across processes through an optional
-[shared result cache](docs/shared-cache.en-US.md), including a separate Redis adapter.
-For simple local values that only need expiration, a TTL cache may be sufficient.
-
-## Features
-
-- **Type-safe shared queries.** Reuse cached results and merge concurrent
-  same-key requests across consumers, with context cancellation.
-- **Observable query state.** Read snapshots or subscribe to updates for
-  loading, background refreshes, and errors while retaining available data after a failed refresh.
-- **Multiple query subscriptions.** Combine independent typed definitions with `Queries`, preserve
-  ordered per-query states, and optionally project them to a typed result with `QueriesWithCombine`.
-- **Subscription polling.** Refresh enabled queries at a fixed `RefetchInterval`, share same-key
-  scheduling, and stop scheduling when the last enabled polling subscriber leaves.
-- **Infinite queries.** Append cursor-based pages with inferred types, share accumulated data,
-  and refresh the loaded sequence while retaining pages after failed requests.
-- **Reusable definitions and loading policies.** Share typed query
-  definitions; override freshness, retry filters, backoff, and timeouts per consumer; control automatic
-  loading with `Disable` and `SetEnabled`.
-- **Explicit reads and prefetching.** Wait for fresh data with `Fetch`, warm
-  the cache with `Prefetch`, or preserve an absolute freshness deadline with `FetchWithExpiry`.
-- **Cache policies and lifecycle.** Read retained values with `Get` or inspect full state with
-  `GetState`. Configure freshness, inactive-state GC,
-  LRU capacity, and maximum data age; cancel loads, remove results, and close owned resources.
-- **Atomic cache updates.** Install typed data with `Set` or transform
-  existing data with `Update`, rejecting concurrent changes instead of overwriting them.
-- **Mutations and synchronization.** Observe write state, synchronize
-  cached data after success, and optionally wait for related refreshes; report synchronization errors
-  separately from business write failures.
-- **Invalidation and awaited refresh.** Mark related queries stale,
-  refresh enabled observed queries, and wait for per-key outcomes with `InvalidateAndWait`;
-  coalesce in-flight invalidations into a bounded follow-up load.
-- **Query filters and tags.** Select
-  related queries by exact keys, labels, and predicates for invalidation, awaited refresh,
-  cancellation, and removal.
-- **Optional shared result caching.** Reuse serialized results across
-  processes through a separate Redis adapter, with codecs, conditional cache writes, and failure fallback.
-- **Cross-instance invalidation.** Invalidate remote keys or
-  tags and use `WatchShared` to receive notifications and mark related local queries stale or refresh them.
-- **Automatic batch loading.** Combine concurrent different-key reads
-  into bulk calls, or submit known keys with `LoadMany`, with per-key results and cancellation.
-- **Shared execution budgets.** Bound callback concurrency and FIFO
-  queue capacity across queries, mutations, and batches, with explicit overload errors.
-- **Query observability and diagnostic events.**
-  Inspect cache hits, merged requests, retries, durations, and cleanup; subscribe to per-key load
-  causes, sources, and discarded results.
+![Performance console](./assets/soroi-benchmark-console.gif)
 
 ## Install
 
@@ -93,13 +25,58 @@ For simple local values that only need expiration, a TTL cache may be sufficient
 go get github.com/Waterkyuu/soroi
 ```
 
-Import `github.com/Waterkyuu/soroi` as package `soroi`. Requires Go 1.22 or later and has no external dependencies.
+## Why use soroi?
 
-Users of `cacheq` should read the [v0.3.1 migration instructions](docs/versioning.en-US.md#migrating-from-cacheq-to-soroi) before upgrading; module paths and the Redis default prefix change.
+If you like how TanStack Query manages query state, singleflight merges duplicate requests, Otter caches data in memory, dataloadgen batches reads, retry-go backs off between retries, or semaphore limits concurrency, you’ll like soroi.
 
-## Quick start
+It’s a fast, powerful, and lightweight all-in-one query library for Go. It gives you the tools to manage queries, retry failed requests, merge duplicate requests, poll for updates, and refresh data automatically.
 
-Save this complete program as `main.go` in a Go module that imports soroi, then run `go run .`. It needs no server or credentials.
+| Library | What it does | How soroi handles it |
+| --- | --- | --- |
+| TanStack Query | Tracks queries, mutations, and background refreshes | `Query` shares state across subscribers. `Mutation` can refresh related queries after a write. |
+| singleflight | Shares one in-flight call per key | Concurrent `Fetch` and `Query` calls for the same key share a load. |
+| Otter v2 | Loads, refreshes, and expires cached data | `StaleTime` controls freshness, `MaxAge` limits data age, and `GCTime` removes idle entries. |
+| Ristretto | Uses admission and eviction policies to manage a cost budget | `MaxEntries` bounds the number of retained results with LRU eviction. |
+| dataloadgen | Batches lookups with a generic DataLoader | `Batcher` groups distinct keys. `LoadMany` returns results in input order. |
+| gocache | Chains cache stores | `SharedStore` connects the local cache to a shared store such as Redis. |
+| retry-go | Retries failed operations with backoff | `RetryIf` selects retryable errors and `RetryDelay` controls the delay. |
+| semaphore | Limits concurrent access to a resource | `Executor` bounds both concurrent work and the waiting queue. |
+
+Imagine 100 shoppers checking the same skateboard. Give each handler the same client and stock key. One read reaches the store, 99 requests share the result, and the next shopper sees the updated count as soon as checkout publishes it.
+
+## Features
+
+### Queries and subscriptions
+
+- [Type-safe request sharing](./docs/queries.en-US.md) — One client handles multiple result types. Concurrent callers share a load per key and can cancel their wait through `context`.
+- [Query state](./docs/queries.en-US.md) — Read `Snapshot()` or subscribe to `Updates()` for loading, refreshes, and errors. Available data stays visible if a refresh fails.
+- [Multiple subscriptions](./docs/queries.en-US.md) — `Queries` preserves input order. `QueriesWithCombine` projects the states into a result of your own type.
+- [Subscription polling](./docs/query-options.en-US.md#subscription-polling) — Subscribers to a key share the shortest positive `RefetchInterval`. Polling skips busy ticks and stops when the last enabled polling subscriber leaves.
+- [Infinite queries](./docs/infinite-queries.en-US.md) — `InfiniteQuery` appends cursor-based pages and refreshes the loaded sequence, retaining existing pages on failure.
+- [Reusable definitions](./docs/query-options.en-US.md) — Share keys, loaders, and options with `QueryDefinition`. Control automatic loading with `Disable` and `SetEnabled`.
+- [Retries and timeouts](./docs/query-options.en-US.md) — Set retry conditions, backoff, and timeouts per caller with `QueryOptions`.
+- [Automatic batching](./docs/batching.en-US.md) — `Batcher` groups requests for distinct keys. `LoadMany` takes a list of keys and returns per-key results in input order.
+
+### Caching and synchronization
+
+- [Reads and prefetching](./docs/cache.en-US.md) — `Fetch` waits for fresh data, `Prefetch` warms the cache, and `FetchWithExpiry` preserves an absolute freshness deadline.
+- [Cache access](./docs/cache.en-US.md) — `Get` reads a retained value, `GetState` returns the full state, and `Set` publishes a replacement to subscribers.
+- [Capacity and lifecycle](./docs/cache.en-US.md) — `MaxEntries` limits capacity with LRU eviction. `StaleTime` controls freshness, `MaxAge` bounds data age, and `GCTime` removes idle state.
+- [Atomic updates](./docs/updates.en-US.md) — `Update` transforms a cached value. Concurrent changes return `ErrUpdateConflict` and leave the newer result intact.
+- [Mutations](./docs/mutations.en-US.md) — Observe writes with `Mutation`, synchronize the cache on success, and optionally wait for related refreshes. Write and synchronization errors are reported separately.
+- [Invalidation and refresh](./docs/invalidation.en-US.md) — `Invalidate` marks data stale and refreshes actively observed queries. `InvalidateAndWait` waits for each key’s outcome.
+- [Query tags](./docs/query-tags.en-US.md) — Group details, lists, and totals under one tag to refresh them together while keeping each cache entry independent.
+- [Query filters](./docs/query-filters.en-US.md) — Select by key, tag, or predicate with `QueryFilter` to invalidate, wait for refreshes, cancel loads, or remove results.
+- [Shared cache](./docs/shared-cache.en-US.md) — The optional Redis adapter supports cross-process reuse, codecs, conditional writes, and fallback to the source.
+- [Cross-instance invalidation](./docs/shared-invalidation.en-US.md) — Invalidate remote keys or tags. Other instances receive notifications through `WatchShared` and update their local queries.
+
+### Concurrency and observability
+
+- [Executor limits](./docs/execution.en-US.md) — Queries, mutations, and batches can share an `Executor`. `MaxConcurrent` caps active work, `MaxQueued` bounds the FIFO queue, and excess calls return `ErrQueueFull`.
+- [Observability](./docs/observability.en-US.md) — `client.Stats()` reports cache hits, merged requests, load duration, failures, retries, and cleanup counts.
+- [Diagnostic events](./docs/events.en-US.md) — Use `SubscribeEvents` to trace load triggers, data sources, request joins, and discarded results by key.
+
+## Get started
 
 ```go
 package main
@@ -107,178 +84,169 @@ package main
 import (
 	"context"
 	"fmt"
-	"sync/atomic"
+	"log"
 	"time"
 
 	"github.com/Waterkyuu/soroi"
 )
 
-// main gives two components the same query without loading the data twice.
+// main shares one client across two queries with different result types.
 func main() {
+	ctx := context.Background()
 	client := soroi.NewClient(soroi.Options{StaleTime: time.Minute})
 	defer client.Close()
 
-	var calls atomic.Int32
-	load := func(context.Context) (string, error) {
-		calls.Add(1)
-		return "hello", nil
+	loadName := func(context.Context) (string, error) {
+		fmt.Println("loading name")
+		return "Retro", nil
 	}
-	queries := []*soroi.QueryHandle[string]{
-		soroi.Query(client, "greeting", load),
-		soroi.Query(client, "greeting", load),
+	loadStock := func(context.Context) (int, error) {
+		fmt.Println("loading stock")
+		return 10, nil
 	}
-	for _, query := range queries {
-		defer query.Close()
-	}
-	for i, query := range queries {
-		for state := range query.Updates() {
-			if state.Err != nil {
-				panic(state.Err)
-			}
-			if state.HasData && !state.Fetching {
-				fmt.Printf("component %d: %s\n", i+1, state.Data)
-				break
-			}
+
+	for range 2 {
+		name, err := soroi.Fetch(ctx, client, "retro:name", loadName)
+		if err != nil {
+			log.Fatal(err)
 		}
+		stock, err := soroi.Fetch(ctx, client, "retro:stock", loadStock)
+		if err != nil {
+			log.Fatal(err)
+		}
+		fmt.Printf("%s · %d in stock\n", name, stock)
 	}
-	fmt.Printf("loader calls: %d\n", calls.Load())
 }
 ```
 
-Expected output:
+```text
+loading name
+loading stock
+Retro · 10 in stock
+Retro · 10 in stock
+```
+
+One client handles both `string` and `int` results. Each key has its own type, and `Fetch` infers it from the loader. Both reads hit the cache on the second pass.
+
+## Where can you use soroi? Anywhere!
+
+Find all the examples below in the [`examples`](./examples/) directory.
+
+### Desktop
+
+<sub>This desktop app is built with MyGo v1.0.0-beta.10.</sub>
+
+#### Cached pagination
+
+Each page has its own key, such as `projects/page/1`. Opening pages 1 and 2 makes two source requests. Go back to page 1 or reopen the project list. `Snapshot()` displays the cached rows immediately, and **Source requests** stays at **2**.
+
+![Cached pagination](./assets/soroi-mygo-cache.gif)
+
+#### Automatic refresh by tag
+
+The project details and the pending count use different keys but share the `project:northstar` tag. **Approve project** invalidates that tag once. Both cards keep their previous values while refreshing, then the status changes to **Approved** and the pending count drops from **1 to 0**.
+
+![Automatic refresh by tag](./assets/soroi-mygo-auto-refresh.gif)
+
+#### Request deduplication across views
+
+The overview, project picker, and quick preview each subscribe to `projects/page/1`. The first subscription starts the request. The other two join it. All three views receive the same result, and `client.Stats()` records **2 merged requests and 1 load**.
+
+![Request deduplication across views](./assets/soroi-mygo-request-merging.gif)
+
+### CLI
+
+<sub>This command-line tool uses the Go standard library.</sub>
+
+#### Matchday
+
+Matchday delivers scores for 100 matches to 10,000 viewers in **one bulk call**. A late goal in match 42 updates only its 100 viewers.
+
+![Matchday delivers a late goal to 100 viewers while 9,900 keep their scores](./assets/soroi-cli-matchday.gif)
+
+#### Batch project lookups
+
+`LoadMany` receives six project IDs, including two duplicates. It sends the four distinct IDs in **one HTTP request** and returns all six results in their original order.
+
+![Batch project lookups](./assets/soroi-cli-batching.gif)
+
+### TUI
+
+<sub>This terminal interface is built with Bubble Tea v2.3.0.</sub>
+
+Each of the 10,000 lights in Swarm has its own subscription. They share **one initial load**. Press **Space** to change formation or **R** to see soroi discard a late response.
+
+![Swarm keeps the new formation when an old response arrives](./assets/soroi-tui-swarm.gif)
+
+### Web server
+
+<sub>This web server uses Go’s net/http package.</sub>
+
+The skateboard sale merges 100 stock checks into one read and handles every purchase separately. After the last board sells, the next 100 checks hit the cache.
+
+![100 stock checks share one read, then 100 cache hits after checkout](./assets/soroi-server.gif)
+
+#### Next.js 16.5
+
+If you’re a frontend developer and you like Next.js, you can use soroi in Next.js 16.5. Here’s an example.
+
+<sub>This example pairs a Next.js 16.5.1 page written in TypeScript with a Go route.</sub>
+
+In Fractal lab, ten concurrent requests for the same Julia set trigger **one PNG render** in the experimental Go route. Send ten more within a minute to see ten cache hits.
+
+![Fractal lab shows one render and ten more cache hits](./assets/soroi-next.gif)
+
+### Local Go backend
+
+<sub>This example uses Wails v3.1.0 to connect a React 19 interface to a local Go backend.</sub>
+
+In Disk Inspector, five panels share one folder scan. Open a second window and add a 100 MB file. One rescan updates both windows.
+
+![Disk Inspector updates two windows after a single rescan](./assets/soroi-wails.gif)
+
+### MCP
+
+<sub>The server and client use the MCP Go SDK v1.8.0.</sub>
+
+PR Mission Control runs a Model Context Protocol server and client in memory with simulated CI data. No credentials are required.
+
+#### MCP server
+
+The server answers 40 calls to `get_pr_checks` and `get_failed_jobs` with one read of the CI report for PR #42.
+
+#### MCP client
+
+When PR #42 passes, the client refreshes the resource once for all 100 watchers. PR #43 stays untouched.
 
 ```text
-component 1: hello
-component 2: hello
-loader calls: 1
+SERVER  PR #42   40 calls across 2 tools   1 CI read
+CHECKS  PR #42   FAILED   lint, unit
+CLIENT  PR #42   100 watchers   1 resources/read
+UPDATE  PR #42   PASSED   1 refresh   100 watchers updated
+OTHER   PR #43   0 refreshes
 ```
 
-`Query` loads in the background. These two components either join the same active request or reuse its fresh result. `Updates()` delivers the initial and latest states; slow consumers can skip intermediate transitions. Use `Snapshot()` for current state, or `Fetch` to wait for a result without subscribing.
+### Redis
 
-## Use cases
+<sub>This example connects to Redis with go-redis v9.23.0.</sub>
 
-| Scenario | Pair with | Purpose |
-| --- | --- | --- |
-| Bubble Tea / TUI | `Query` + `Updates()` + `tea.Cmd` | Deliver loading, refresh, and error state to the message loop |
-| CLI / background jobs | `Fetch` + `Options.Timeout` | Wait for results, reuse in-process data, and bound load time |
-| HTTP handlers | A shared `Client` + `Fetch(r.Context(), ...)` | Merge concurrent same-key requests and respond to cancellation |
-| MCP resources | `FetchWithExpiry` + `Invalidate` + `Stats()` | Share backend reads across connections, preserve TTL, and notify after changes |
+soroi caches results in process memory. In the two-client example, the optional Redis adapter lets two clients share one user profile.
 
-After a successful mutation, use `Invalidate` for related queries. HTTP cache keys must include result-affecting parameters and user or tenant scope. See the [query guide](docs/queries.en-US.md) and [invalidation guide](docs/invalidation.en-US.md) for API usage.
-
-## Bubble Tea example
-
-[Run the task board](examples/bubbletea/) to see list, detail, and summary views subscribe to one query. Toggle a task to refresh all three views, or inject a failure to see retained data and recovery. The example requires Go 1.26+.
-
-See the [walkthrough](docs/bubbletea.en-US.md) for the subscription and mutation flow.
-
-```sh
-cd examples/bubbletea
-go run .
+```text
+source: loading user 7
+A first: Alice, shared hits: 0
+B first: Alice, shared hits: 1
+A again: Alice, shared hits: 1
 ```
 
-## MCP example
-
-[Full source and instructions](examples/mcp/) demonstrate resource caching, change notifications, and private scopes. The example requires Go 1.25+.
-
-```sh
-cd examples/mcp
-go run .
-```
-
-## Redis examples
-
-[Source and run instructions](examples/redis/) demonstrate shared results, cache failure fallback, remote tags, and cross-instance invalidation notifications. These examples require Go 1.26+ and a local Redis server.
-
-See the [shared cache guide](docs/shared-cache.en-US.md) and [shared invalidation guide](docs/shared-invalidation.en-US.md) for setup, expected output, and API contracts.
-
-## Reproducible benchmarks
-
-### Eight-worker cached operations
-
-The chart compares **main ([`80738c3`](https://github.com/Waterkyuu/soroi/commit/80738c390ab00e51477ba39f9c4874f67833a882))**
-with **concurrent-cache-candidates ([`d8fa236`](https://github.com/Waterkyuu/soroi/commit/d8fa236bb62d23cb2bb2dbcbf0e2e5afc6569949))**,
-using identical public API workloads. Main keeps its original implementation;
-the candidate includes the 64-bucket and subsequent cache optimizations.
-
-| Workload | main | Candidate | Paired cost change | Exploratory 95% interval |
-| --- | ---: | ---: | ---: | --- |
-| Get | 374.75 | 28.38 | -92.37% | [-92.50%, -92.28%] |
-| Set | 305.00 | 36.16 | -88.11% | [-88.35%, -87.23%] |
-| Grouped workflow | 3328.00 | 381.30 | -88.59% | [-89.04%, -87.48%] |
-
-Get and Set are in ns/op; the grouped workflow is in ns/workflow. Lower is better.
-Values are medians; changes are medians of paired candidate/main ratios and may
-differ from dividing the two displayed medians. These are aggregate throughput
-costs under eight concurrent workers, not single-request latency or P95/P99.
-Each chart panel uses its own scale, starting at zero.
-
-The complete cached workflow performs `Set → Get → Update → Fetch` and checks
-the final grouped notification. Eight workers own eight two-key groups, created
-before timing, using the same fixed keys in both versions. The cache is populated;
-no source loader performs I/O. Get and changing-value Set use disjoint worker key ranges.
-
-Measured on Apple M3 Pro, macOS 14.6, Go 1.27.1, with `GOMAXPROCS=8`, 1,024 cached
-keys, capacity limits disabled, and 20 alternating paired runs of 2 seconds per
-variant and workload (2026-11-12). The host ran on battery power with desktop apps
-active. These three workloads do not establish the regression limit for every
-feature or configuration, and macOS results do not establish Linux performance.
-
-[Method, source identities, uncertainty, and raw results](https://github.com/Waterkyuu/soroi-performance-diagnostics/blob/e4519e5537b147c02e19ccffaa37862068a93a9a/experiments/main_candidate_readme/RESULTS.md)
-are maintained in the separate diagnostics repository (repository access required).
-
-The [business workload guide](docs/business-benchmarks.en-US.md) measures hot-key
-expiration, Redis outages, downstream deadlines, and batch reads. It includes
-source calls, P95/P99 latency, success and rejection counts, allocation metrics,
-and recorded results with workload conditions.
-
-Compare **no cache, first load, and cache hits** for **100 sequential reads** of the same data in the [benchmark guide](benchmarks/benchmarks.en-US.md). The main table reports total time and actual loader calls; internal cost and concurrency diagnostics are documented separately.
-
-```sh
-go test -run '^$' -bench '^BenchmarkCacheBenefit$' -benchmem -count=3 -cpu=1
-```
-
-The [concurrent request scenarios](benchmarks/benchmarks.en-US.md#concurrent-request-scenarios) compare cache behavior for shared and distinct keys with 100 reads, GOMAXPROCS=4, and four request goroutines performing 25 reads each.
-
-## Feature guides
-
-Read the [documentation website](https://waterkyuu.github.io/soroi/) in English or Chinese.
-
-| Guide | Coverage |
-| --- | --- |
-| [HTTP, gRPC, and telemetry](docs/service-integrations.en-US.md) | Runnable HTTP-to-gRPC queries, injected OpenTelemetry tracing, Prometheus metrics, and HTTP error mapping |
-| [Queries and conditions](docs/queries.en-US.md) | `Query`, `Queries`, ordered states, optional combination, enablement, refresh, `Fetch`, and HTTP loaders |
-| [Infinite queries](docs/infinite-queries.en-US.md) | `InfiniteQuery`, accumulated pages, cursors, loading more, and refreshing the loaded sequence |
-| [Query options](docs/query-options.en-US.md) | Shared loading options, reusable typed query definitions, freshness, subscription polling, retries, and timeouts |
-| [Query filters](docs/query-filters.en-US.md) | Reusable key and predicate selection for invalidation, awaited refresh, cancellation, and removal |
-| [Query tags](docs/query-tags.en-US.md) | Declare related query groups, select by label, and manage registration and retention |
-| [Automatic batch loading](docs/batching.en-US.md) | Concurrent-key batching, LoadMany for known keys, query API integration, per-key results, and cancellation |
-| [Cache and lifecycle](docs/cache.en-US.md) | Cache operations, options, cleanup, cancellation, removal, closure, and errors |
-| [Shared result cache](docs/shared-cache.en-US.md) | Optional Redis caching, codecs, source freshness, per-key invalidation, conditional writes, and failure handling |
-| [Shared invalidation and tags](docs/shared-invalidation.en-US.md) | Cross-instance notifications, remote tag generations, watcher lifecycle, connection recovery, and atomic Redis tag layouts |
-| [Invalidation & refresh](docs/invalidation.en-US.md) | Single-key, batch, predicate invalidation, awaitable refresh, and bounded follow-up loads |
-| [Atomic cache updates](docs/updates.en-US.md) | Conflict-safe typed transformations, immutable values, and explicit retry contracts |
-| [Mutations & synchronization](docs/mutations.en-US.md) | Write state, optional refresh waiting, associated invalidation, and separate synchronization errors |
-| [Execution budgets](docs/execution.en-US.md) | Shared concurrency limits, bounded FIFO queues, overload handling, and cancellation |
-| [Observability](docs/observability.en-US.md) | Cache hits, shared requests, load outcomes and duration, retries, and cleanup statistics |
-| [Diagnostic events](docs/events.en-US.md) | Per-key load causes and sources, shared operation IDs, joins, retries, discarded results, and bounded subscriptions |
-| [MCP resource caching](docs/mcp.en-US.md) | Server-side reuse, remaining TTL, change notifications, private scopes, and e2e |
-| [Business workload benchmarks](docs/business-benchmarks.en-US.md) | Reproducible failure and batch scenarios, physical source work, latency populations, success rates, and resource measurements |
-
-Complete integrations live in `examples`; the guides cover API details. Treat cached values as immutable; copy slices and maps before modifying them. Different result types cannot reuse the same key.
-
-## Versioning and upgrades
-
-soroi follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html). During `v0`, patch releases preserve compatibility; minor releases may introduce breaking changes with migration notes. From `v1`, breaking public API changes require a new major version. The core library currently supports Go 1.22 and later; example modules may require newer Go versions.
-
-See the [version policy](docs/versioning.en-US.md) for the public API boundary, deprecation policy, Go support, and upgrade guidance. Published version tags are never moved or reused.
+A loads the user from the source. B finds the result in Redis. A reads it again from local memory.
 
 ## Contributing
 
-See the [contribution guide](CONTRIBUTING.md) for local setup, Go code guidelines,
-tests, documentation, and the PR workflow. Bug reports and feature proposals are
-welcome through GitHub Issues.
+Bug reports, patches, documentation improvements, and performance work are welcome. For a bug, include a minimal example and the behavior you expected. For a performance change, share [before-and-after benchmarks](./benchmarks/cache_matrix/) for the same workload.
+
+The [contribution guide](./CONTRIBUTING.md) covers local setup, tests, and pull requests. Please follow the [code of conduct](./CODE_OF_CONDUCT.md) in community discussions. To report a vulnerability privately, see the [security reporting guide](./SECURITY.md).
 
 ## License
 
-soroi is licensed under the [MIT License](LICENSE).
+Soroi is released under the [MIT License](./LICENSE). You may use, modify, and distribute it, including commercially. Include the copyright and permission notices in all copies or substantial portions of the software.

@@ -1,85 +1,124 @@
+// Command mcp replays a CI status change through an in-memory MCP connection.
 package main
 
 import (
 	"context"
 	"fmt"
-	"net/http/httptest"
+	"io"
 	"os"
 	"time"
 
-	soroi "github.com/Waterkyuu/soroi"
+	"github.com/Waterkyuu/soroi"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
-// main runs a finite MCP server/client demonstration with no external services or credentials.
+// main bounds the replay so a missing notification cannot leave the command waiting forever.
 func main() {
-	if err := run(); err != nil {
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	err := replay(ctx, os.Stdout)
+	cancel()
+	if err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
 	}
 }
 
-// run demonstrates cross-connection reuse, private scopes, and notification-driven re-reading.
-func run() error {
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
-	defer cancel()
-	store := newDocumentStore()
-	app := newService(store, soroi.Options{MaxEntries: 16, GCTime: time.Minute})
-	defer app.cache.Close()
-	server := httptest.NewServer(app)
-	defer server.Close()
-	readers := make([]*demoClient, 0, 3)
-	defer func() {
-		for _, reader := range readers {
-			if err := reader.Close(); err != nil {
-				fmt.Fprintln(os.Stderr, "close MCP client:", err)
-			}
-		}
-	}()
-	for _, credential := range []string{"alice", "alice", "bob"} {
-		reader, err := connect(ctx, server.URL, credential)
+// replay uses separate caches so only MCP messages carry state between the two endpoints.
+func replay(ctx context.Context, out io.Writer) error {
+	ci := newCI()
+	defer ci.cache.Close()
+	server := ci.server()
+	st, ct := mcp.NewInMemoryTransports()
+	ss, err := server.Connect(ctx, st, nil)
+	if err != nil {
+		return fmt.Errorf("connect server: %w", err)
+	}
+	defer func() { _ = ss.Close() }()
+
+	cache := soroi.NewClient(soroi.Options{StaleTime: time.Minute})
+	defer cache.Close()
+	ctx, cancel := context.WithCancelCause(ctx)
+	defer cancel(nil)
+	client := newReviewer(cache, cancel)
+	session, err := client.Connect(ctx, ct, nil)
+	if err != nil {
+		return fmt.Errorf("connect client: %w", err)
+	}
+	defer func() { _ = session.Close() }()
+
+	run := ci.runs[42]
+	var status, failures string
+	// rounds represents reviewers that each request both views of the same CI report.
+	const rounds = 20
+	for range rounds {
+		status, err = callTool(ctx, session, "get_pr_checks")
 		if err != nil {
 			return err
 		}
-		readers = append(readers, reader)
-		resource, err := reader.read(ctx)
+		failures, err = callTool(ctx, session, "get_failed_jobs")
 		if err != nil {
-			return fmt.Errorf("read settings: %w", err)
+			return err
 		}
-		fmt.Printf("%s: %s\n", credential, resource.Contents[0].Text)
 	}
-	fmt.Printf("backend reads after three connections: %d\n", store.readCount())
-	alice := readers[0]
-	if err := alice.subscribe(ctx); err != nil {
+	toolLoads := run.loads.Load()
+
+	// Subscribe once per URI before starting local watchers. Closing the session releases both subscriptions.
+	for _, number := range []int{42, 43} {
+		if err := session.Subscribe(ctx, &mcp.SubscribeParams{URI: checksURI(number)}); err != nil {
+			return fmt.Errorf("subscribe to PR #%d: %w", number, err)
+		}
+	}
+	other := watch(cache, session, checksURI(43))
+	defer other.Close()
+	if err := checkWatchers(ctx, []*soroi.QueryHandle[string]{other}, "RUNNING"); err != nil {
 		return err
 	}
-	result, err := alice.session.CallTool(ctx, &mcp.CallToolParams{
-		Name: "update_settings", Arguments: map[string]any{"text": "theme=dark"},
-	})
-	if err != nil {
-		return fmt.Errorf("update settings: %w", err)
+	watchers := make([]*soroi.QueryHandle[string], 100)
+	for i := range watchers {
+		watchers[i] = watch(cache, session, checksURI(42))
+		defer watchers[i].Close()
 	}
-	if result.IsError {
-		return fmt.Errorf("update settings tool failed: %v", result.Content)
+	if err := checkWatchers(ctx, watchers, status); err != nil {
+		return err
+	}
+	initial := run.reads.Load()
+	otherInitial := ci.runs[43].reads.Load()
+
+	// The external CI job completes. Expire the server result before inviting clients to read again.
+	run.current.Store(&report{status: "PASSED"})
+	if err := ci.cache.Invalidate(42); err != nil {
+		return fmt.Errorf("expire CI report: %w", err)
+	}
+	if err := server.ResourceUpdated(ctx, &mcp.ResourceUpdatedNotificationParams{URI: checksURI(42)}); err != nil {
+		return fmt.Errorf("notify watchers: %w", err)
+	}
+	if err := checkWatchers(ctx, watchers, "PASSED"); err != nil {
+		return err
 	}
 	select {
-	case uri := <-alice.updated:
-		fmt.Println("resource changed:", uri)
-	case <-ctx.Done():
-		return fmt.Errorf("wait for resource change: %w", ctx.Err())
+	case <-other.Updates():
+		return fmt.Errorf("unrelated PR #43 received an update")
+	default:
 	}
-	resource, err := alice.read(ctx)
-	if err != nil {
-		return fmt.Errorf("re-read settings: %w", err)
-	}
-	fmt.Println("alice after update:", resource.Contents[0].Text)
-	state := app.cache.Stats()
-	fmt.Printf(
-		"backend reads=%d cache hits=%d cache misses=%d loads=%d\n",
-		store.readCount(),
-		state.CacheHits,
-		state.CacheMisses,
-		state.Loads,
+	_, err = fmt.Fprintf(
+		out,
+		`soroi  /  PR MISSION CONTROL                       LOCAL MCP
+------------------------------------------------------------
+SERVER  PR #42   %d calls across 2 tools   %d CI read
+CHECKS  PR #42   %s   %s
+CLIENT  PR #42   %d watchers   %d resources/read
+UPDATE  PR #42   PASSED   %d refresh   %d watchers updated
+OTHER   PR #43   %d refreshes
+`,
+		rounds*2,
+		toolLoads,
+		status,
+		failures,
+		len(watchers),
+		initial,
+		run.reads.Load()-initial,
+		len(watchers),
+		ci.runs[43].reads.Load()-otherInitial,
 	)
-	return nil
+	return err
 }

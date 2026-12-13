@@ -1,18 +1,127 @@
-# Query tags
+# Query tags and related invalidation
 
-[简体中文](query-tags.zh-CN.md) · [Query filters](query-filters.en-US.md) · [Query definitions](query-options.en-US.md)
+[简体中文](query-tags.zh-CN.md)
 
-Query tags declare relationships between queries. Detail, list, and aggregate queries can use different keys and result types while sharing a tag, allowing a `QueryFilter` to invalidate them, await refreshes, cancel their loads, or remove cached data as a group.
+Alice belongs to tenant 42. Changing her name should refresh her profile and the tenant directory. Tenant 99 has a user with the same ID. That user must remain Carol.
 
-`Key` identifies a query; `Tags` groups related queries. Sharing a tag does not merge caches for different keys or change result-type constraints or loading policies.
+## Query keys and tag scope
 
-This guide specifies local tag registration and QueryFilter matching. Optional remote registration through `ShareTags` and cross-instance invalidation through `WatchShared` are covered by [shared invalidation and tags](shared-invalidation.en-US.md).
+Query keys identify individual resources. Tags group queries that need to refresh together within a tenant.
 
-## Quick start
+```go
+// User is the user data returned by detail and list queries.
+type User struct {
+	// Name contains the user's display name.
+	Name string
+}
+```
 
-This complete program assigns the same tag to tenant 42's user detail and list queries. It prefetches data, creates enabled subscriptions, changes the simulated backend value, and awaits both refreshes by tag. Tenant 99's data remains unchanged.
+```go
+client := soroi.NewClient(soroi.Options{StaleTime: time.Hour})
+defer client.Close()
+ctx := context.Background()
+var backend atomic.Value
+backend.Store(User{Name: "Alice"})
+tags := []string{"tenant:42:users"}
+```
 
-Save the program as `main.go` in a Go module with the soroi dependency and run `go run .`. The example uses `atomic.Value` to synchronize data read by background loads and requires no external service.
+The sample source stores one immutable profile. Put the tenant in the keys themselves. A tag is a label for later operations and cannot isolate tenants that accidentally use the same key.
+
+## Tag assignment across query types
+
+The detail and list definitions use distinct keys and share the tag `tenant:42:users`.
+
+```go
+detailDefinition, err := soroi.QueryDefinition("tenant:42:user:7", func(context.Context) (User, error) {
+	return backend.Load().(User), nil
+})
+if err != nil {
+	panic(err)
+}
+detailDefinition.Tags = tags
+listDefinition, err := soroi.QueryDefinition("tenant:42:users", func(context.Context) ([]User, error) {
+	return []User{backend.Load().(User)}, nil
+})
+if err != nil {
+	panic(err)
+}
+listDefinition.Tags = tags
+```
+
+The detail returns `User`. The list returns `[]User`. The two `Definition.Tags` fields use the same label. Register the definitions by using them with a client. Constructing a definition alone does not register a key.
+
+## Tenant isolation and tag registration
+
+Tenant 99 also has a user with ID 7. Give this query a separate tag to verify the refresh scope.
+
+```go
+otherDefinition, err := soroi.QueryDefinition("tenant:99:user:7", func(context.Context) (User, error) {
+	return User{Name: "Carol"}, nil
+})
+if err != nil {
+	panic(err)
+}
+otherDefinition.Tags = []string{"tenant:99:users"}
+```
+
+```go
+if err := detailDefinition.Prefetch(ctx, client); err != nil {
+	panic(err)
+}
+if err := listDefinition.Prefetch(ctx, client); err != nil {
+	panic(err)
+}
+if err := otherDefinition.Prefetch(ctx, client); err != nil {
+	panic(err)
+}
+detail := detailDefinition.Query(client)
+list := listDefinition.Query(client)
+defer detail.Close()
+defer list.Close()
+```
+
+All three values are warm. Only the two views from tenant 42 are open. Prefetching also registers tags, so a cached entry can be selected without an open view.
+
+## Refresh and removal by tag
+
+After saving Bob, refresh by the tag for tenant 42. Check both subscriptions and the cached value for tenant 99.
+
+```go
+backend.Store(User{Name: "Bob"})
+filter := soroi.QueryFilter{Tags: []string{"tenant:42:users"}}
+results, err := client.InvalidateAndWait(ctx, filter)
+if err != nil {
+	panic(err)
+}
+fmt.Println("refreshed:", len(results))
+fmt.Println("detail:", detail.Snapshot().Data.Name)
+fmt.Println("list:", list.Snapshot().Data[0].Name)
+otherUser, ok := soroi.Get[User](client, otherDefinition.Key)
+if !ok {
+	panic("missing other tenant")
+}
+fmt.Println("other tenant:", otherUser.Name)
+```
+
+`QueryFilter.Tags` selects both keys. `InvalidateAndWait` waits for the enabled subscriptions. Reuse the same filter to remove both cached results on sign-out.
+
+```go
+if err := client.Remove(filter); err != nil {
+	panic(err)
+}
+fmt.Println("selected removed:", !detail.Snapshot().HasData && !list.Snapshot().HasData)
+```
+
+```text
+refreshed: 2
+detail: Bob
+list: Bob
+other tenant: Carol
+selected removed: true
+```
+
+<details>
+<summary>Complete example · main.go</summary>
 
 ```go
 package main
@@ -98,32 +207,13 @@ func main() {
 }
 ```
 
-Expected output:
+</details>
 
-```text
-refreshed: 2
-detail: Bob
-list: Bob
-other tenant: Carol
-selected removed: true
-```
+## Tag retention
 
-`Prefetch` registers tags and populates the cache; `Query` creates enabled subscriptions. `InvalidateAndWait` refreshes queries with enabled subscriptions only, so this call returns two results. `Remove` clears selected data while leaving the caller responsible for closing subscriptions.
+Opening another view of the same key can add labels. Closing that view alone does not undo registration. `Set` and `Update` preserve existing labels. For a request that must stop, use `Cancel`. To drop data, use `Remove`.
 
-## Declaration and registration
-
-| Field | Type | Default | Responsibility |
-| --- | --- | --- | --- |
-| `Definition.Tags` | `[]string` | nil | Declare labels for this query key; nil and empty slices declare no labels |
-| `QueryFilter.Tags` | `[]string` | nil | Select existing queries matching at least one requested label; nil is unrestricted, while a non-nil empty slice selects nothing |
-
-Calling `QueryDefinition` does not register tags. The returned definition's `Fetch`, `Prefetch`, and `Query` methods register tags after validation when reusing cached data, starting or joining a load, or creating a subscription. Fresh cache hits and disabled subscriptions also register tags without requiring a request.
-
-Tags are copied when an operation starts. Later changes to the definition's `Tags` slice do not change registered labels. Using the modified definition adds its new labels to the same key. Registration belongs to the supplied Client; another Client using the same definition registers its own labels independently.
-
-Tags are declared on query definitions and are separate from the loading policy in `QueryOptions`. Direct `Fetch`, `Query`, and `Prefetch` calls do not add tags or clear labels already registered for the key. `Set` and `Update` preserve existing labels.
-
-## Matching rules
+## Tag matching rules
 
 - Multiple requested tags use OR: `Tags: []string{"users", "orders"}` selects queries containing `"users"` or `"orders"`.
 - `Keys`, `Tags`, and `Predicate` use AND. A key must satisfy every configured restriction.
@@ -145,18 +235,7 @@ filter := soroi.QueryFilter{
 
 Only registered queries still retained by the Client participate. Unused definitions, missing keys, and queries without a requested label are excluded. Predicates receive only candidates already satisfying key and tag restrictions. Other [query selection rules](query-filters.en-US.md) remain unchanged.
 
-## Operations
-
-| Operation | Behavior |
-| --- | --- |
-| `client.Invalidate(filter, options...)` | Retain data, mark it stale, and schedule refreshes according to options without awaiting completion |
-| `client.InvalidateAndWait(ctx, filter, options...)` | Await post-invalidation refresh outcomes for selected queries |
-| `client.Cancel(filter)` | Cancel selected shared loads while retaining completed data and subscriptions |
-| `client.Remove(filter)` | Cancel selected shared loads and remove cached data while retaining subscriptions |
-
-Tags affect target selection only. They do not load queries without subscriptions or change `QueryOptions.Disable`. Automatic refresh uses the existing subscription-selection rules. One failed load does not roll back other completed results; see [invalidation and refresh](invalidation.en-US.md) for per-key outcomes and error handling.
-
-## Same-key merging and lifetime
+## Tag merging and lifecycle for a shared key
 
 When several definitions or consumers use the same key, registered labels are combined rather than replaced by the latest call. Closing a handle does not unregister its labels. Reading the same key through an entry point without tags also preserves them.
 
@@ -171,7 +250,7 @@ Reaching `MaxAge` makes data unavailable but does not necessarily remove the ent
 
 Declaring new labels adds relationships without deleting previous labels. To replace a key's label set, close all subscriptions for that key, call `Remove(key)` to release its old state, then use the new definition. See [cache and lifecycle](cache.en-US.md) for retention policies.
 
-## Validation, concurrency, and scope
+## Tag validation and concurrency safety
 
 Invalid keys, result-type conflicts, a nil Fetcher that cannot satisfy the operation, and contexts canceled before invocation do not register tags. Backend failures or wait cancellation after registration do not roll it back.
 
@@ -179,10 +258,4 @@ Selection reads registered labels under the Client lock; application predicates 
 
 Applications must synchronize concurrent changes to definition slices and data captured by predicates. Query keys must still include parameters and identity scope affecting results. When tenants share a Client, use scoped labels such as `"tenant:42:users"` or combine tags with key predicates to restrict targets.
 
-## Related guides
-
-- [Query filters](query-filters.en-US.md): target forms, intersection rules, and operation return values.
-- [Query definitions and options](query-options.en-US.md): definition reuse, loading policy, and Client ownership.
-- [Invalidation and refresh](invalidation.en-US.md): awaited refreshes, per-key errors, and bounded follow-up loads.
-
-Tag behavior is covered by [unit tests](../query_tags_test.go) and [HTTP end-to-end tests](../e2e/query_tags_test.go).
+[Combine keys, labels and predicates](query-filters.en-US.md) · [Notify another process](shared-invalidation.en-US.md)

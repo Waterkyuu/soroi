@@ -53,10 +53,10 @@ report. Errors caught by the runner leave an incomplete report and any available
 samples; forced termination may leave only partial artifacts. Existing results
 directories cannot be overwritten.
 
-Append the experiment, outcome, all 48 numeric comparisons, and artifact links to
-[HISTORY.md](../../HISTORY.md). Review regressions and allocation changes. Stage
-and commit the results with the experiment, including discarded candidates. If
-source code changes after measurement, rerun against the original baseline.
+Keep reports and samples locally. The default results directory is ignored by
+Git. Review all 48 comparisons, including regressions and allocation changes.
+Summarize the outcome with the optimization. If source code changes after
+measurement, rerun against the original baseline.
 
 ## Matrix and measurement contract
 

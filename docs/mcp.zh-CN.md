@@ -1,88 +1,123 @@
-# MCP 资源缓存
+# 用 MCP 服务端和客户端跟踪 PR 检查
 
-[English](mcp.en-US.md) · [缓存与生命周期](cache.zh-CN.md) · [可观测性](observability.zh-CN.md)
+[English](mcp.en-US.md)
 
-[可运行的 MCP 示例](../examples/mcp/)在服务端处理函数中缓存私有资源读取，展示跨连接复用、凭证范围隔离、剩余 TTL、修改后失效及资源通知。
+两个模型上下文协议（MCP）工具分别查询 PR #42 的 CI 状态和失败任务。CI 通过后，客户端收到一条资源通知，100 个本地订阅都能看到新状态，PR #43 无需刷新。
 
-## 运行条件
+## 完整示例
 
-独立示例模块固定使用官方 MCP Go SDK v1.8.0，需要 Go 1.25 及以上版本。核心 soroi 库仍支持 Go 1.22，且没有外部依赖。示例无需外部服务或真实凭证。
-
-## 运行示例
-
-从仓库根目录运行：
+使用 Go 1.25 或更高版本，从仓库根目录运行[完整 Go 示例](../examples/mcp/)。独立模块使用官方 MCP Go SDK v1.8.0 和本地 soroi 源码。Go 下载依赖后即可离线回放，无需凭据、大模型或监听端口。
 
 ```sh
 cd examples/mcp
 go run .
 ```
 
-程序启动一个本地 HTTP 服务和三个 MCP 客户端。两个 Alice 连接读取相同配置；
-Bob 用相同 URI 读取自己的私有配置。后端只读取两次。随后 Alice 通过工具修改配置，
-收到资源变化通知，再次读取新值。
-
-预期输出：
-
 ```text
-alice: theme=light
-alice: theme=light
-bob: theme=blue
-backend reads after three connections: 2
-resource changed: config://app/settings
-alice after update: theme=dark
-backend reads=3 cache hits=1 cache misses=3 loads=3
+soroi  /  PR MISSION CONTROL                       LOCAL MCP
+------------------------------------------------------------
+SERVER  PR #42   40 calls across 2 tools   1 CI read
+CHECKS  PR #42   FAILED   lint, unit
+CLIENT  PR #42   100 watchers   1 resources/read
+UPDATE  PR #42   PASSED   1 refresh   100 watchers updated
+OTHER   PR #43   0 refreshes
 ```
 
-## 服务端集成
+[回放程序](../examples/mcp/main.go)通过 `mcp.NewInMemoryTransports()` 连接一个 MCP 客户端会话和一个服务端。每次运行都会重新创建空缓存和模拟 CI 服务。
 
-示例所用 SDK 版本支持客户端 TTL 缓存。示例把 soroi 放在服务端资源处理函数中，
-负责跨连接复用后端结果、合并并发读取。SDK 本地命中不会到达服务端，
-因此不会增加服务端 soroi 的统计。
-
-| 操作 | 如何接入 |
+| 统计项 | 回放中的计数范围 |
 | --- | --- |
-| `resources/read` | 用 `FetchWithExpiry` 读取后端，或复用授权范围内的新鲜值 |
-| 资源 TTL | 按原缓存截止时间返回剩余 `ttlMs`，并受 `MaxAge` 限制 |
-| 修改成功 | 写入后端，再用 `Invalidate` 使对应授权范围的资源失效 |
-| 资源通知 | SDK 向该授权范围的订阅者发送 `notifications/resources/updated` |
-| 客户端重读 | SDK 在交付通知前使自己的资源缓存失效 |
-| 衡量收益 | `Stats()` 统计服务端缓存决策；后端另行统计实际读取次数 |
+| 1 CI read | 顺序调用两种工具各 20 次，服务端加载函数共执行一次。 |
+| 1 resources/read | PR #42 的 100 个本地查询句柄只向服务端发出一次初始读取。PR #43 有独立的初始读取。 |
+| 1 refresh | 客户端再读取一次 PR #42，100 个句柄都收到 `PASSED`。回放会逐个核对更新通道。 |
 
-[服务端代码](../examples/mcp/service.go)使用 2026-07-28 版本的无状态 Streamable HTTP 协议。
-[客户端代码](../examples/mcp/client.go)先等待订阅确认，再修改资源，防止订阅尚未建立时错过通知。
+## 使用方式
 
-## 新鲜期与并发修改
+以下片段使用示例中定义的类型和会话。两端分别持有独立的 `soroi.Client`，均设置 `StaleTime: time.Minute`。没有提前失效时，后续读取可在一分钟内复用新鲜结果。回放返回时会关闭句柄、会话和缓存。
 
-读取缓存不会重新计算一份完整 TTL。到达精确截止时间时，下次服务端读取会重新加载后端。
-新鲜期为零或负数时返回 `ttlMs: 0`，SDK 下次使用时可以重新读取。
+### 在工具间共享 CI 报告
 
-如果读取期间发生修改，失效标记也会作用于正在进行的加载。该请求之前取得的旧值
-可能继续返回给原调用者，但会标记为立即过期，不阻止下一次读取加载新数据。
+[server.go](../examples/mcp/server.go) 中的 `ci.fetch` 根据 PR 编号找到流水线 `run`。只读的 `report` 包含状态和失败任务名称。`Fetch` 从加载函数推断该类型，返回报告或错误。只有执行加载时才会访问模拟数据源。
 
-## 错误与取消
-
-后端错误作为 MCP 错误返回，不转换为成功的资源内容。
-HTTP/MCP 请求取消会传递给加载函数。
-
-## 私有范围与资源释放
-
-每次查缓存前都会验证凭证。缓存键包含凭证指纹和 URI，响应声明 `cacheScope: "private"`。
-每个凭证拥有独立的 SDK 服务端和订阅集合，私有变化不会广播给其他用户。
-共享缓存由当前端点实例拥有。
-
-示例的凭证白名单接受 `alice` 和 `bob`；实际服务需要替换为自己的令牌验证和资源授权逻辑。
-每个客户端连接使用固定授权上下文。示例缓存一个后端资源，不自动包装所有工具调用或需要额外输入的结果。
-
-[入口代码](../examples/mcp/main.go)先关闭 MCP 客户端，再关闭 HTTP 服务和缓存，
-终止订阅并释放保留数据。
-
-## 验证
-
-在 `examples/mcp` 中运行：
-
-```sh
-go test -race ./... -count=1
+```go
+return soroi.Fetch(
+	ctx,
+	c.cache,
+	number,
+	func(ctx context.Context) (report, error) {
+		run.loads.Add(1)
+		return *run.current.Load(), ctx.Err()
+	},
+)
 ```
 
-[HTTP MCP e2e](../examples/mcp/service_test.go)覆盖复用、变化通知、授权隔离、并发合并、
-剩余 TTL、精确年龄边界、立即过期、失败、取消，以及读取期间的修改。
+每次调用 `get_pr_checks` 或 `get_failed_jobs` 都会执行各自的处理函数，分别从同一份报告提取不同字段。资源处理函数也复用这次查询。
+
+### 为每个 URI 建立一次订阅
+
+在 `replay` 中，已连接的 MCP 客户端会话先等待服务端确认订阅，再创建本地查询句柄。关闭会话时会释放两项订阅。
+
+```go
+for _, number := range []int{42, 43} {
+	if err := session.Subscribe(ctx, &mcp.SubscribeParams{URI: checksURI(number)}); err != nil {
+		return fmt.Errorf("subscribe to PR #%d: %w", number, err)
+	}
+}
+```
+
+### 在本地订阅间共享读取
+
+[client.go](../examples/mcp/client.go) 中的 `watch` 为每个消费者返回独立的 `*soroi.QueryHandle[string]`。同一会话内以 URI 标识共享数据。后台加载函数执行 MCP 读取，`readStatus` 检查结果是否只有一条非空文本，且 URI 与请求一致。
+
+```go
+return soroi.Query(cache, uri, func(ctx context.Context) (string, error) {
+	result, err := session.ReadResource(ctx, &mcp.ReadResourceParams{URI: uri})
+	if err != nil {
+		return "", fmt.Errorf("read %s: %w", uri, err)
+	}
+	return readStatus(uri, result.Contents)
+})
+```
+
+### 发布 CI 变更
+
+初始读取全部完成后，`replay` 先更新数据源，再使服务端缓存失效，最后通过 `notifications/resources/updated` 发送资源 URI。按此顺序执行，可以避免下一次读取复用仍在新鲜期内的旧报告。
+
+```go
+run.current.Store(&report{status: "PASSED"})
+if err := ci.cache.Invalidate(42); err != nil {
+	return fmt.Errorf("expire CI report: %w", err)
+}
+if err := server.ResourceUpdated(ctx, &mcp.ResourceUpdatedNotificationParams{URI: checksURI(42)}); err != nil {
+	return fmt.Errorf("notify watchers: %w", err)
+}
+```
+
+### 刷新受影响的订阅
+
+`newReviewer` 中的 `ResourceUpdatedHandler` 字段接收 URI。按精确键失效后，已启用的订阅会共享一次后台读取。如果正在加载，`RefetchAfterLoad` 会请求一次有界补刷。失效失败时，回放通过取消函数传递错误。
+
+```go
+ResourceUpdatedHandler: func(_ context.Context, req *mcp.ResourceUpdatedNotificationRequest) {
+	if err := cache.Invalidate(req.Params.URI, soroi.InvalidateOptions{RefetchAfterLoad: true}); err != nil {
+		cancel(fmt.Errorf("invalidate resource: %w", err))
+	}
+},
+```
+
+## 错误处理与常见问题
+
+- 状态未变化时，检查服务端是否确认订阅，以及通知中的 URI 是否与查询键一致。命令会在十秒后超时。
+- 读取失败时可能保留旧数据。`waitStatus` 检查 `Snapshot.Err`，并等待 `Fetching` 为 false 的新鲜数据。通道关闭或上下文取消都会结束等待。
+
+## 行为与限制
+
+服务端仅处理一个公开仓库。实际接入时应在读取缓存前对每个请求鉴权，并在结果受影响时将仓库、租户和可见范围纳入键。客户端数据应按服务端和授权上下文隔离。仅共享可安全复用的读取。重复调用写入工具可能代表独立操作。
+
+100 个订阅位于同一应用中。其他会话不会共享该应用的本地查询。新鲜期本身不会触发定时读取。重新连接后，应用应重新订阅并刷新相关键。
+
+## 完整示例与相关文档
+
+- [回放测试](../examples/mcp/main_test.go)验证读取次数、隔离、无效内容和取消。
+- [查询](queries.zh-CN.md)介绍句柄生命周期与状态更新。
+- [失效](invalidation.zh-CN.md)介绍加载期间的刷新策略。

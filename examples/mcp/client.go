@@ -2,92 +2,97 @@ package main
 
 import (
 	"context"
+	"errors"
 	"fmt"
-	"net/http"
 
+	"github.com/Waterkyuu/soroi"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
-// bearerTransport supplies one immutable authorization context for every request of a session.
-type bearerTransport struct {
-	// token is a demonstration credential and must never change while this transport is in use.
-	token string
-	// base performs the actual HTTP exchange after the request has been cloned.
-	base http.RoundTripper
-}
-
-// RoundTrip adds authentication without mutating the SDK-owned request or its shared headers.
-func (t *bearerTransport) RoundTrip(request *http.Request) (*http.Response, error) {
-	clone := request.Clone(request.Context())
-	clone.Header.Set("Authorization", "Bearer "+t.token)
-	return t.base.RoundTrip(clone)
-}
-
-// demoClient owns an MCP session and bounded signals for one resource subscription.
-type demoClient struct {
-	// session uses the SDK's native client-side TTL cache.
-	session *mcp.ClientSession
-	// updated reports coalesced resource notifications after the SDK invalidates its cache.
-	updated chan string
-	// acknowledged signals that the server has installed a resource subscription.
-	acknowledged chan struct{}
-}
-
-// connect creates a separate session for one endpoint and authorization context.
-func connect(ctx context.Context, endpoint, credential string) (*demoClient, error) {
-	c := &demoClient{
-		updated: make(chan string, 1), acknowledged: make(chan struct{}, 1),
-	}
-	client := mcp.NewClient(&mcp.Implementation{Name: "soroi-reader", Version: "1.0.0"}, &mcp.ClientOptions{
+// newReviewer routes resource notifications to the session's local queries by exact URI.
+func newReviewer(cache *soroi.Client, cancel context.CancelCauseFunc) *mcp.Client {
+	return mcp.NewClient(&mcp.Implementation{Name: "reviewers", Version: "1.0.0"}, &mcp.ClientOptions{
 		ResourceUpdatedHandler: func(_ context.Context, req *mcp.ResourceUpdatedNotificationRequest) {
-			select {
-			case c.updated <- req.Params.URI:
-			default:
-				// This example watches one URI; repeated notifications coalesce into one pending re-read.
+			if err := cache.Invalidate(req.Params.URI, soroi.InvalidateOptions{RefetchAfterLoad: true}); err != nil {
+				cancel(fmt.Errorf("invalidate resource: %w", err))
 			}
 		},
 	})
-	client.AddReceivingMiddleware(func(next mcp.MethodHandler) mcp.MethodHandler {
-		return func(ctx context.Context, method string, request mcp.Request) (mcp.Result, error) {
-			result, err := next(ctx, method, request)
-			if method == "notifications/subscriptions/acknowledged" && err == nil {
-				select {
-				case c.acknowledged <- struct{}{}:
-				default:
-				}
-			}
-			return result, err
-		}
-	})
-	httpClient := &http.Client{Transport: &bearerTransport{token: credential, base: http.DefaultTransport}}
-	session, err := client.Connect(ctx, &mcp.StreamableClientTransport{Endpoint: endpoint, HTTPClient: httpClient}, nil)
+}
+
+// callTool reads the single text projection returned by a CI tool.
+func callTool(ctx context.Context, session *mcp.ClientSession, name string) (string, error) {
+	result, err := session.CallTool(ctx, &mcp.CallToolParams{Name: name, Arguments: toolInput{Number: 42}})
 	if err != nil {
-		return nil, fmt.Errorf("connect MCP client: %w", err)
+		return "", fmt.Errorf("call %s: %w", name, err)
 	}
-	c.session = session
-	return c, nil
+	if result.IsError || len(result.Content) != 1 {
+		return "", fmt.Errorf("%s did not return a successful single result", name)
+	}
+	content, ok := result.Content[0].(*mcp.TextContent)
+	if !ok {
+		return "", fmt.Errorf("%s returned non-text content", name)
+	}
+	return content.Text, nil
 }
 
-// subscribe waits for the protocol acknowledgment while the SDK keeps the listen request open.
-// The demo invokes this once per client; Close terminates the long-lived request.
-func (c *demoClient) subscribe(ctx context.Context) error {
-	if err := c.session.Subscribe(ctx, &mcp.SubscribeParams{URI: resourceURI}); err != nil {
-		return fmt.Errorf("subscribe to settings: %w", err)
+// readStatus checks the example's one-text-resource contract before publication.
+func readStatus(uri string, contents []*mcp.ResourceContents) (string, error) {
+	if len(contents) != 1 || contents[0] == nil {
+		return "", fmt.Errorf("expected one resource for %s", uri)
 	}
-	select {
-	case <-c.acknowledged:
-		return nil
-	case <-ctx.Done():
-		return ctx.Err()
+	if contents[0].URI != uri || contents[0].Text == "" {
+		return "", fmt.Errorf("invalid status for %s", uri)
+	}
+	return contents[0].Text, nil
+}
+
+// watch gives one consumer a handle while sharing the MCP read by URI within the session.
+func watch(cache *soroi.Client, session *mcp.ClientSession, uri string) *soroi.QueryHandle[string] {
+	return soroi.Query(cache, uri, func(ctx context.Context) (string, error) {
+		result, err := session.ReadResource(ctx, &mcp.ReadResourceParams{URI: uri})
+		if err != nil {
+			return "", fmt.Errorf("read %s: %w", uri, err)
+		}
+		return readStatus(uri, result.Contents)
+	})
+}
+
+// waitStatus skips retained stale data while a notification-triggered refresh is running.
+func waitStatus(ctx context.Context, query *soroi.QueryHandle[string]) (string, error) {
+	for {
+		select {
+		case <-ctx.Done():
+			return "", context.Cause(ctx)
+		case state, ok := <-query.Updates():
+			if !ok {
+				return "", errors.New("watcher closed before receiving a fresh status")
+			}
+			if state.Err != nil {
+				return "", state.Err
+			}
+			if state.HasData && !state.Stale && !state.Fetching {
+				return state.Data, nil
+			}
+		}
 	}
 }
 
-// read retrieves the demo resource through a real MCP resources/read call or the SDK's TTL cache.
-func (c *demoClient) read(ctx context.Context) (*mcp.ReadResourceResult, error) {
-	return c.session.ReadResource(ctx, &mcp.ReadResourceParams{URI: resourceURI})
-}
-
-// Close releases the transport and cancels all SDK-owned subscription streams.
-func (c *demoClient) Close() error {
-	return c.session.Close()
+// checkWatchers consumes an actual fresh delivery from every independent handle.
+func checkWatchers(ctx context.Context, watchers []*soroi.QueryHandle[string], want string) error {
+	for i, query := range watchers {
+		got, err := waitStatus(ctx, query)
+		if err != nil {
+			return fmt.Errorf("watcher %d: %w", i, err)
+		}
+		if got != want {
+			return fmt.Errorf(
+				"watcher %d received %q, expected %q",
+				i,
+				got,
+				want,
+			)
+		}
+	}
+	return nil
 }

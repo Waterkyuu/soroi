@@ -1,60 +1,23 @@
 <div align="center">
-  <img src="./assets/soroi.webp" alt="soroi" width="700" />
-  <h1>soroi</h1>
+  <img src="./assets/soroi-ribbon.png" alt="Soroi" width="160" />
 
-  <p><a href="./README.md">English</a> | <strong>简体中文</strong></p>
+  <h1>Soroi</h1>
+  <p lang="ja"><em>[揃い（そろい）]</em></p>
 
-  <p><strong>管理数据查询，请求合并，缓存读写，重试，自动批量处理</strong></p>
-  <p>面向 Go 1.22 及以上版本、没有外部依赖的查询客户端</p>
-  <p>多个组件共享数据、合并重复请求，并订阅查询状态。</p>
+  <p><strong>管理数据查询、请求去重、缓存读写、重试与自动批处理</strong></p>
+  <p>面向 Go 1.22 及以上版本的类型安全查询客户端，核心库零外部依赖</p>
+  <p>让多个组件共享数据，合并重复请求，订阅查询状态变化。</p>
 
   <p>
-    <img src="https://img.shields.io/badge/Go-1.22%2B-00ADD8?style=flat-square&logo=go&logoColor=white" alt="Go 1.22+" />
+    <a href="https://waterkyuu.github.io/soroi/zh-CN/"><img src="https://img.shields.io/badge/Docs-soroi-ff8c1a.svg" alt="Docs"/></a>
+    <a href="./LICENSE"><img src="https://img.shields.io/badge/License-MIT-blue.svg" alt="MIT License"/></a>
+    <a href="https://pkg.go.dev/github.com/Waterkyuu/soroi"><img src="https://pkg.go.dev/badge/github.com/Waterkyuu/soroi.svg" alt="Go Reference"/></a>
   </p>
-
+  <p><a href="./README.md">English</a> · <strong>简体中文</strong> · <a href="./README.ja-JP.md">日本語</a> · <a href="./README.ko-KR.md">한국어</a> · <a href="./README.es-ES.md">Español</a> · <a href="./README.fr-FR.md">Français</a></p>
   <p><a href="#功能">功能</a> · <a href="#安装">安装</a></p>
 </div>
 
-![main 与 concurrent-cache-candidates 的八并发 Get、Set 和完整组工作流对比](assets/cache-8-worker-benchmarks.svg)
-
-[查看测试条件与限制](#八并发缓存操作)
-
-## 什么时候使用 soroi
-
-当 Go 应用需要协调数据加载与同步时，可以使用 soroi：复用缓存结果、合并并发请求、批量读取，或在写入后刷新关联查询。
-
-它适用于后端服务、CLI/TUI 应用和后台任务。HTTP 请求、数据库操作或其他加载逻辑由应用提供；soroi 管理这些操作的执行，以及结果如何传递给消费者。
-
-| 应用场景 | soroi 提供的能力 |
-| --- | --- |
-| 多个处理函数或组件读取同一个用户、配置或资源 | 复用新鲜缓存，合并相同 key 的执行中请求 |
-| 列表或聚合查询需要从支持批量接口的后端读取多个对象 | 将不同 key 的加载合并为批次，或通过 `LoadMany` 提交已知的一组 key |
-| 写入成功后，需要更新详情并刷新关联列表或统计 | 通过 Mutation 组织缓存更新和失效，并按需等待关联刷新完成 |
-| 多处调用需要复用相同的查询 key、加载函数和加载策略 | 通过 `QueryDefinition` 创建可复用定义并共享 `QueryOptions`，通过标签与筛选管理关联查询 |
-| 界面或持续运行的任务需要响应加载、结果、错误和刷新 | 订阅类型安全的查询更新，通过诊断事件追踪执行过程 |
-| 读取和写入共用一个容量有限的数据库或服务 | 通过共享 `Executor` 限制活动回调与排队工作 |
-
-soroi 在单个进程中维护查询状态和本地结果。需要跨进程复用序列化结果的查询，可以启用可选[共享结果缓存](docs/shared-cache.zh-CN.md)，包括独立的 Redis 适配器。少量本地值只需过期处理时，TTL 缓存可能已经足够。
-
-## 功能
-
-- **类型安全的共享查询**：跨消费者复用缓存结果、合并相同 key 的并发请求，并支持 context 取消。
-- **可订阅的查询状态**：读取快照或订阅加载、后台刷新和错误状态，刷新失败后保留仍然可用的数据。
-- **多查询订阅**：通过 `Queries` 订阅独立的类型化定义，按输入顺序保留各项状态，并可通过 `QueriesWithCombine` 自定义具有静态类型的组合结果。
-- **订阅轮询**：通过固定 `RefetchInterval` 刷新已启用的查询，同 key 共享调度，最后一个已启用的轮询订阅离开后停止调度。
-- **分页追加查询**：自动推断类型，按游标追加页，共享累积数据，刷新已加载序列，并在请求失败时保留已有页。
-- **可复用的查询定义与加载策略**：共享类型化查询定义，按消费者覆盖新鲜期、重试条件、退避和超时，通过 `Disable` 与 `SetEnabled` 控制自动加载。
-- **显式读取与预取**：通过 `Fetch` 等待新鲜结果，通过 `Prefetch` 预热缓存，或通过 `FetchWithExpiry` 保留绝对新鲜期截止时间。
-- **缓存策略与生命周期**：用 `Get` 读取保留值，用 `GetState` 查看完整状态。配置新鲜期、不活跃状态回收、LRU 容量和最大数据年龄，取消加载、移除结果并关闭所属资源。
-- **原子缓存更新**：通过 `Set` 写入类型化数据，或通过 `Update` 转换已有数据，检测并拒绝并发冲突，避免覆盖其他修改。
-- **写入与缓存同步**：订阅写入状态，成功后同步缓存并按需等待关联刷新，分别报告业务写入失败与同步错误。
-- **失效与可等待刷新**：使关联查询过期，刷新具有已启用订阅的查询，通过 `InvalidateAndWait` 等待逐 key 结果，并将加载期间的失效合并为有界补刷。
-- **查询筛选与标签**：按精确 key、标签和条件选择关联查询，统一用于失效、等待刷新、取消和移除。
-- **可选共享结果缓存**：通过独立 Redis 适配器跨进程复用序列化结果，支持 Codec、条件缓存写入和缓存故障回源。
-- **跨实例失效**：使远端 key 或标签失效，通过 `WatchShared` 接收通知，使关联本地查询过期或刷新。
-- **自动批量加载**：将不同 key 的并发读取合并为批量调用，或通过 `LoadMany` 提交已知 key，支持逐 key 结果与取消。
-- **共享执行预算**：跨查询、写入和批次限制回调并发数与 FIFO 队列容量，显式报告过载错误。
-- **查询可观测性与诊断事件**：查看缓存命中、请求合并、重试、耗时和清理统计，按 key 订阅加载原因、来源与结果丢弃事件。
+![性能压测终端](./assets/soroi-benchmark-console.gif)
 
 ## 安装
 
@@ -62,13 +25,58 @@ soroi 在单个进程中维护查询状态和本地结果。需要跨进程复�
 go get github.com/Waterkyuu/soroi
 ```
 
-导入路径为 `github.com/Waterkyuu/soroi`，包名为 `soroi`。需要 Go 1.22 或更新版本，没有外部依赖。
+## 为什么用 soroi？
 
-原 `cacheq` 用户升级前请阅读 [v0.3.1 迁移说明](docs/versioning.zh-CN.md#从-cacheq-迁移到-soroi)：模块路径和 Redis 默认前缀均有变化。
+如果你喜欢 TanStack Query 的查询状态管理、singleflight 的请求合并、Otter 的内存缓存、dataloadgen 的批量加载、retry-go 的重试退避，或 semaphore 的并发控制，你也会喜欢 soroi。
 
-## 快速开始
+它是一个快速、强大且轻量的一体化 Go 查询库，提供丰富的工具，帮你管理应用中的数据查询、失败重试、请求合并、轮询和自动刷新。
 
-把这个完整程序保存为已导入 soroi 的 Go 模块中的 `main.go`，运行 `go run .`。无需服务器或凭据。
+| 库 | 主要做法 | soroi 中的对应能力 |
+| --- | --- | --- |
+| TanStack Query | 管理查询、写入和后台刷新 | `Query` 让多个订阅者共享状态，`Mutation` 可在写入成功后刷新关联查询。 |
+| singleflight | 同一个键的并发调用共享一次执行 | `Fetch` 和 `Query` 同时请求同一个键时，只触发一次加载。 |
+| Otter v2 | 自动加载、刷新和清理过期数据 | `StaleTime` 控制新鲜期，`MaxAge` 限制数据年龄，`GCTime` 清理闲置条目。 |
+| Ristretto | 按成本预算管理缓存准入和淘汰 | `MaxEntries` 按条目数限制容量，使用 LRU 淘汰。 |
+| dataloadgen | 用泛型 DataLoader 批量加载数据 | `Batcher` 合并不同键的请求，`LoadMany` 按输入顺序返回结果。 |
+| gocache | 将多个缓存存储串联起来 | 通过 `SharedStore` 将本地缓存与 Redis 等共享存储配合使用。 |
+| retry-go | 为失败的操作设置重试和退避策略 | `RetryIf` 指定哪些错误可以重试，`RetryDelay` 控制重试间隔。 |
+| semaphore | 限制同时访问资源的任务数 | `Executor` 同时限制并发数和排队数。 |
+
+假设 100 位顾客同时查看同一款滑板的库存。只要各个请求共用一个客户端和同一个库存键，就只需查一次库存，另外 99 个请求共享结果。结账后把剩余数量写入缓存，下一位顾客就能看到最新库存。
+
+## 功能
+
+### 查询与订阅
+
+- [类型安全与请求合并](./docs/queries.zh-CN.md) — 一个客户端管理多种结果类型。同键并发请求共享一次加载，调用方可通过 `context` 取消等待。
+- [查询状态](./docs/queries.zh-CN.md) — 用 `Snapshot()` 读取当前状态，用 `Updates()` 订阅加载、刷新和错误。刷新失败时保留仍可用的数据。
+- [多查询订阅](./docs/queries.zh-CN.md) — `Queries` 按输入顺序返回各项状态，`QueriesWithCombine` 将它们组合成自定义类型。
+- [订阅轮询](./docs/query-options.zh-CN.md#订阅轮询) — 同键订阅共享最短的正数 `RefetchInterval`。已有加载时跳过本轮，最后一个启用轮询的订阅退出后停止调度。
+- [无限查询](./docs/infinite-queries.zh-CN.md) — `InfiniteQuery` 按游标追加分页，支持刷新已加载的页面，失败时保留已有数据。
+- [可复用查询定义](./docs/query-options.zh-CN.md) — `QueryDefinition` 复用键、加载函数和选项，`Disable` 与 `SetEnabled` 控制自动加载。
+- [重试与超时](./docs/query-options.zh-CN.md) — 通过 `QueryOptions` 为不同调用方设置重试条件、退避策略和超时时间。
+- [自动批处理](./docs/batching.zh-CN.md) — `Batcher` 合并不同键的并发请求。`LoadMany` 批量提交已知的键，按输入顺序返回每项结果。
+
+### 缓存与同步
+
+- [读取与预取](./docs/cache.zh-CN.md) — `Fetch` 获取新鲜数据，`Prefetch` 预热缓存，`FetchWithExpiry` 保留数据源指定的绝对到期时间。
+- [缓存读写](./docs/cache.zh-CN.md) — `Get` 读取缓存值，`GetState` 查看完整状态，`Set` 写入新值并通知订阅者。
+- [容量与生命周期](./docs/cache.zh-CN.md) — `MaxEntries` 按 LRU 淘汰，`StaleTime` 控制新鲜期，`MaxAge` 限制数据年龄，`GCTime` 回收闲置状态。
+- [原子更新](./docs/updates.zh-CN.md) — `Update` 基于已有值计算新值。发生并发冲突时返回 `ErrUpdateConflict`，保留较新的结果。
+- [写入与同步](./docs/mutations.zh-CN.md) — `Mutation` 跟踪写入状态，成功后同步缓存，可等待关联刷新完成，并区分写入错误与同步错误。
+- [失效与刷新](./docs/invalidation.zh-CN.md) — `Invalidate` 标记数据过期并刷新有活跃订阅的查询。`InvalidateAndWait` 等待并返回每个键的刷新结果。
+- [查询标签](./docs/query-tags.zh-CN.md) — 用同一个标签关联详情、列表和统计，一次操作即可刷新多个键，各自的缓存仍然独立。
+- [查询筛选](./docs/query-filters.zh-CN.md) — `QueryFilter` 按键、标签或自定义条件批量失效、等待刷新、取消加载或移除缓存。
+- [共享结果缓存](./docs/shared-cache.zh-CN.md) — 可选的 Redis 适配器支持跨进程复用、编解码和条件写入。缓存故障时可回源读取。
+- [跨实例失效](./docs/shared-invalidation.zh-CN.md) — 按远端键或标签触发失效，其他实例通过 `WatchShared` 接收通知并更新本地查询。
+
+### 并发控制与可观测性
+
+- [Executor 并发限制](./docs/execution.zh-CN.md) — 查询、写入和批处理共享 `Executor`。`MaxConcurrent` 限制执行数，`MaxQueued` 限制 FIFO 队列长度，超出时返回 `ErrQueueFull`。
+- [可观测性](./docs/observability.zh-CN.md) — `client.Stats()` 汇总缓存命中、请求合并、加载耗时、失败、重试和清理次数。
+- [诊断事件](./docs/events.zh-CN.md) — `SubscribeEvents` 按键追踪加载原因、数据来源、请求合并和旧结果被丢弃的原因。
+
+## 快速上手
 
 ```go
 package main
@@ -76,169 +84,169 @@ package main
 import (
 	"context"
 	"fmt"
-	"sync/atomic"
+	"log"
 	"time"
 
 	"github.com/Waterkyuu/soroi"
 )
 
-// main gives two components the same query without loading the data twice.
+// main shares one client across two queries with different result types.
 func main() {
+	ctx := context.Background()
 	client := soroi.NewClient(soroi.Options{StaleTime: time.Minute})
 	defer client.Close()
 
-	var calls atomic.Int32
-	load := func(context.Context) (string, error) {
-		calls.Add(1)
-		return "hello", nil
+	loadName := func(context.Context) (string, error) {
+		fmt.Println("loading name")
+		return "Retro", nil
 	}
-	queries := []*soroi.QueryHandle[string]{
-		soroi.Query(client, "greeting", load),
-		soroi.Query(client, "greeting", load),
+	loadStock := func(context.Context) (int, error) {
+		fmt.Println("loading stock")
+		return 10, nil
 	}
-	for _, query := range queries {
-		defer query.Close()
-	}
-	for i, query := range queries {
-		for state := range query.Updates() {
-			if state.Err != nil {
-				panic(state.Err)
-			}
-			if state.HasData && !state.Fetching {
-				fmt.Printf("component %d: %s\n", i+1, state.Data)
-				break
-			}
+
+	for range 2 {
+		name, err := soroi.Fetch(ctx, client, "retro:name", loadName)
+		if err != nil {
+			log.Fatal(err)
 		}
+		stock, err := soroi.Fetch(ctx, client, "retro:stock", loadStock)
+		if err != nil {
+			log.Fatal(err)
+		}
+		fmt.Printf("%s · %d in stock\n", name, stock)
 	}
-	fmt.Printf("loader calls: %d\n", calls.Load())
 }
 ```
 
-预期输出：
+```text
+loading name
+loading stock
+Retro · 10 in stock
+Retro · 10 in stock
+```
+
+同一个客户端同时管理 `string` 和 `int` 两种结果。每个键对应一种结果类型，`Fetch` 从加载函数推断类型。第二轮查询全部命中缓存。
+
+## 哪里可以用 soroi？几乎任何地方！
+
+以下所有示例都在 [`examples`](./examples/) 目录中。
+
+### 桌面应用
+
+<sub>本示例使用 MyGo v1.0.0-beta.10 构建桌面应用。</sub>
+
+#### 分页缓存
+
+每页都有独立的查询键，例如 `projects/page/1`。依次打开第 1、2 页，数据源收到两次请求。返回第 1 页，或退出列表再重新进入，`Snapshot()` 都能立即显示缓存的项目列表，**Source requests 始终停在 2**。
+
+![分页缓存](./assets/soroi-mygo-cache.gif)
+
+#### 按标签自动刷新
+
+项目详情和待审核数量使用不同的查询键，但共享 `project:northstar` 标签。点击 **Approve project** 后，应用只需调用一次 `Invalidate`。两张卡片在后台刷新期间继续显示旧数据，随后项目状态从 **In review** 变为 **Approved**，待审核数量从 **1 降到 0**。
+
+![按标签自动刷新](./assets/soroi-mygo-auto-refresh.gif)
+
+#### 跨视图请求合并
+
+项目概览、项目选择器和快速预览分别订阅 `projects/page/1`。第一个视图发起请求，另外两个视图加入这次加载。三个视图同时拿到结果，`client.Stats()` 记录到 **2 次合并、1 次加载**。
+
+![跨视图请求合并](./assets/soroi-mygo-request-merging.gif)
+
+### CLI
+
+<sub>本示例使用 Go 标准库构建命令行工具。</sub>
+
+#### Matchday
+
+Matchday 只发起**一次批量请求**，就把 100 场比赛的比分送到 10,000 名观众面前。第 42 场比赛在补时进球，只有关注这场比赛的 100 人收到更新。
+
+![补时进球只更新 100 名观众的比分，其余 9,900 人不受影响](./assets/soroi-cli-matchday.gif)
+
+#### 批量查询项目
+
+传给 `LoadMany` 的 6 个项目 ID 中有 2 个重复。它只发送**一次 HTTP 请求**，查询 4 个不同的 ID，再按原始输入顺序返回 6 条结果。
+
+![批量查询项目](./assets/soroi-cli-batching.gif)
+
+### TUI
+
+<sub>本示例使用 Bubble Tea v2.3.0 构建终端界面。</sub>
+
+Swarm 把 10,000 个独立订阅画成 10,000 个光点。启动时只加载**一次**。按空格切换队形，按 `R` 观察 soroi 如何丢弃迟到的旧响应。
+
+![旧响应抵达时，光点仍保持新队形](./assets/soroi-tui-swarm.gif)
+
+### Web 服务器
+
+<sub>本示例使用 Go 标准库的 net/http 构建 Web 服务器。</sub>
+
+滑板抢购服务把 100 次库存查询合并为一次读取，每笔订单单独处理。滑板售罄后，接下来的 100 次查询全部命中缓存。
+
+![100 个库存查询合并为一次读取，售罄后再查 100 次全部命中缓存](./assets/soroi-server.gif)
+
+#### Next.js 16.5
+
+如果你是前端开发者，也喜欢 Next.js，那么你可以在 Next.js 16.5 中使用 soroi。下面就是一个例子。
+
+<sub>本示例使用 Next.js 16.5.1 和 TypeScript 构建页面，使用 Go 编写路由。</sub>
+
+在 Fractal lab 中，同时向实验性的 Go 路由请求同一幅 Julia 集图像 10 次，后端只需**计算并生成一张 PNG**。一分钟内再发 10 个请求，全部命中缓存。
+
+![Fractal lab 展示一次渲染和后续十次缓存命中](./assets/soroi-next.gif)
+
+### 本地 Go 服务
+
+<sub>本示例使用 Wails v3.1.0 将本地 Go 服务接入 React 19 界面。</sub>
+
+Disk Inspector 的五个面板共用一次目录扫描。打开第二个窗口，添加一个 100 MB 的文件，Go 只需再扫描一次就能同步更新两个窗口。
+
+![Disk Inspector 重新扫描一次目录，两个窗口同步更新](./assets/soroi-wails.gif)
+
+### MCP
+
+<sub>本示例使用 MCP Go SDK v1.8.0 构建服务端和客户端。</sub>
+
+PR Mission Control 在内存中运行 Model Context Protocol 服务端和客户端，使用模拟的 CI 数据，无需凭证。
+
+#### MCP 服务端
+
+服务端只读取一次 PR #42 的 CI 报告，就能响应 `get_pr_checks` 和 `get_failed_jobs` 两个工具的共 40 次调用。
+
+#### MCP 客户端
+
+PR #42 通过检查后，客户端只刷新一次资源，就能更新全部 100 个订阅者。PR #43 的订阅者不受影响。
 
 ```text
-component 1: hello
-component 2: hello
-loader calls: 1
+SERVER  PR #42   40 calls across 2 tools   1 CI read
+CHECKS  PR #42   FAILED   lint, unit
+CLIENT  PR #42   100 watchers   1 resources/read
+UPDATE  PR #42   PASSED   1 refresh   100 watchers updated
+OTHER   PR #43   0 refreshes
 ```
 
-`Query` 后台加载数据。这两个组件会加入同一个正在执行的请求，或复用它的新鲜结果。`Updates()` 提供初始状态和最新变化，慢消费者可能跳过中间状态；用 `Snapshot()` 读取当前状态，不需要订阅而只想等待结果时使用 `Fetch`。
+### Redis
 
-## 使用场景
+<sub>本示例使用 go-redis v9.23.0 连接 Redis，实现跨客户端缓存共享。</sub>
 
-| 场景 | 搭配方式 | 解决什么问题 |
-| --- | --- | --- |
-| Bubble Tea / TUI | `Query` + `Updates()` + `tea.Cmd` | 把加载、刷新和错误状态送入消息循环 |
-| CLI / 后台任务 | `Fetch` + `Options.Timeout` | 等待结果，同进程复用缓存并限制加载时间 |
-| HTTP 处理器 | 共享 `Client` + `Fetch(r.Context(), ...)` | 合并同键并发请求，响应请求取消 |
-| MCP 资源 | `FetchWithExpiry` + `Invalidate` + `Stats()` | 跨连接复用资源、按 TTL 过期并在修改后通知重读 |
+soroi 默认把结果缓存在进程内存中。双客户端示例通过可选的 Redis 适配器让两个客户端共享同一份用户资料。
 
-更新操作成功后用 `Invalidate` 使相关查询失效。HTTP 缓存键要包含影响结果的参数、用户或租户范围。各 API 的具体用法见[查询文档](docs/queries.zh-CN.md)与[失效文档](docs/invalidation.zh-CN.md)。
-
-## Bubble Tea 示例
-
-[运行任务看板](examples/bubbletea/)，查看列表、详情和统计三个视图如何订阅同一个查询。切换任务完成状态会刷新三个视图，也可以注入失败，查看保留旧数据和恢复过程。示例需要 Go 1.26+。
-
-订阅与修改流程见 [Bubble Tea 实践文档](docs/bubbletea.zh-CN.md)。
-
-```sh
-cd examples/bubbletea
-go run .
+```text
+source: loading user 7
+A first: Alice, shared hits: 0
+B first: Alice, shared hits: 1
+A again: Alice, shared hits: 1
 ```
 
-## MCP 示例
-
-[完整代码与说明](examples/mcp/)展示资源缓存、变化通知和授权隔离。示例需要 Go 1.25+。
-
-```sh
-cd examples/mcp
-go run .
-```
-
-## Redis 示例
-
-[源码与运行说明](examples/redis/)演示共享结果、缓存故障回源、远端标签和跨实例失效通知。示例需要 Go 1.26+ 与本地 Redis 服务。
-
-配置、预期输出与 API 契约见[共享缓存文档](docs/shared-cache.zh-CN.md)和[共享失效文档](docs/shared-invalidation.zh-CN.md)。
-
-## 可复现的 benchmark
-
-### 八并发缓存操作
-
-图中直接比较 **main（[`80738c3`](https://github.com/Waterkyuu/soroi/commit/80738c390ab00e51477ba39f9c4874f67833a882)）**
-与 **concurrent-cache-candidates（[`d8fa236`](https://github.com/Waterkyuu/soroi/commit/d8fa236bb62d23cb2bb2dbcbf0e2e5afc6569949)）**，
-双方使用完全相同的公共 API 工作负载。main 保持原有实现；候选包含 64 桶及后续缓存优化。
-
-| 场景 | main | 候选 | 配对耗时变化 | 探索性 95% 区间 |
-| --- | ---: | ---: | ---: | --- |
-| Get | 374.75 | 28.38 | -92.37% | [-92.50%, -92.28%] |
-| Set | 305.00 | 36.16 | -88.11% | [-88.35%, -87.23%] |
-| 完整组工作流 | 3328.00 | 381.30 | -88.59% | [-89.04%, -87.48%] |
-
-Get、Set 单位为 ns/op，完整组工作流为 ns/次，越低越好。数值为中位数；
-变化取各对候选/main 比值的中位数，因此不一定等于表中两列中位数直接相除。
-这是八个并发工作者的平均分摊耗时，不是单请求延迟或 P95/P99；各子图独立刻度，均从零开始。
-
-完整缓存流程执行 `Set → Get → Update → Fetch`，并核对最终组通知。
-8 个工作者各拥有一个双 key 组，组在计时前建立，两版使用相同的固定 key。
-数据已预置，计时期间没有实际源加载 I/O；Get 和变化值 Set 使用互不重叠的工作者 key 范围。
-
-测量环境：Apple M3 Pro、macOS 14.6、Go 1.27.1、`GOMAXPROCS=8`，
-1,024 个预置 key、关闭容量限制；每版每项 20 次，每次 2 秒，两版交替配对执行（2026-11-12）。
-主机为电池供电，桌面应用仍在活动。三项结果不能证明所有功能和配置均满足回退限制，
-本机 macOS 数据也不能代替 Linux 实机性能证据。
-
-[方法、源码身份、不确定性及原始结果](https://github.com/Waterkyuu/soroi-performance-diagnostics/blob/e4519e5537b147c02e19ccffaa37862068a93a9a/experiments/main_candidate_readme/RESULTS.md)
-保存在独立诊断仓库，需要该仓库的访问权限。
-
-[业务场景基准](docs/business-benchmarks.zh-CN.md) 测量热点过期、Redis 故障、下游超时和批量读取，
-包含回源次数、P95/P99 延迟、成功与拒绝数量、内存分配，以及附带负载条件的实测记录。
-
-对同一份数据**串行读取 100 次**，比较**无缓存、首次加载和缓存命中**，见 [benchmark 文档](benchmarks/benchmarks.zh-CN.md)。主表展示总耗时和实际加载次数，内部开销与并发诊断单独说明。
-
-```sh
-go test -run '^$' -bench '^BenchmarkCacheBenefit$' -benchmem -count=3 -cpu=1
-```
-
-[独立并发测试](benchmarks/benchmarks.zh-CN.md#独立并发请求测试)固定每批 100 次读取、GOMAXPROCS=4、4 个请求 goroutine，每个读取 25 次，比较同一个 key 与不同 key 的缓存表现。
-
-## 功能文档
-
-在线阅读[中英文文档站](https://waterkyuu.github.io/soroi/)。
-
-| 文档 | 说明 |
-| --- | --- |
-| [HTTP、gRPC 与遥测接入](docs/service-integrations.zh-CN.md) | 可运行的 HTTP 到 gRPC 查询、注入 OpenTelemetry、Prometheus 指标与 HTTP 错误映射 |
-| [查询与条件请求](docs/queries.zh-CN.md) | `Query`、`Queries`、有序状态、可选组合、条件开关、刷新、`Fetch` 和 HTTP 加载函数 |
-| [分页追加查询](docs/infinite-queries.zh-CN.md) | `InfiniteQuery`、累积页、游标、加载更多与刷新已加载序列 |
-| [查询配置](docs/query-options.zh-CN.md) | 共享加载配置、可复用的类型化查询定义、新鲜期、订阅轮询、重试和超时 |
-| [统一查询筛选](docs/query-filters.zh-CN.md) | 为失效、等待刷新、取消和删除复用精确键与条件筛选 |
-| [查询标签](docs/query-tags.zh-CN.md) | 声明关联查询分组，按标签筛选，管理登记和保留规则 |
-| [自动批量加载](docs/batching.zh-CN.md) | 并发 key 组批、通过 LoadMany 加载已知 key、查询 API 集成、逐 key 结果和取消 |
-| [缓存与生命周期](docs/cache.zh-CN.md) | 所有缓存读写、配置、自动删除、取消、删除、关闭及错误处理 |
-| [共享结果缓存](docs/shared-cache.zh-CN.md) | 可选 Redis 缓存、Codec、原始新鲜期、按 key 失效、条件写入与故障处理 |
-| [共享失效通知与标签](docs/shared-invalidation.zh-CN.md) | 跨实例通知、远端标签版本、watcher 生命周期、连接恢复和 Redis 原子标签布局 |
-| [失效与刷新](docs/invalidation.zh-CN.md) | 单键、批量、条件失效，可等待刷新及有界补刷 |
-| [原子缓存更新](docs/updates.zh-CN.md) | 类型安全的缓存转换、共享只读值、并发冲突和显式重试契约 |
-| [写入与关联失效](docs/mutations.zh-CN.md) | 写入状态、可选等待刷新、关联失效及独立的同步错误 |
-| [执行并发预算](docs/execution.zh-CN.md) | 共享并发限制、有界 FIFO 队列、过载处理和取消 |
-| [可观测性](docs/observability.zh-CN.md) | 缓存命中、请求合并、加载结果与耗时、重试和清理统计 |
-| [诊断事件](docs/events.zh-CN.md) | 按 key 记录加载原因与来源、共享加载编号、合并次数、重试、结果丢弃和有界订阅 |
-| [MCP 资源缓存](docs/mcp.zh-CN.md) | 服务端资源复用、剩余 TTL、变化通知、授权隔离和 e2e |
-| [业务场景基准](docs/business-benchmarks.zh-CN.md) | 可复现的故障与批量场景、实际回源、延迟总体、成功率和资源测量 |
-
-完整集成程序在 `examples`，API 细节见功能文档。缓存值作为共享只读数据使用；修改切片或映射前先复制。不同类型不能复用同一个键。
-
-## 版本与升级规则
-
-soroi 遵循[语义化版本](https://semver.org/spec/v2.0.0.html)。在 `v0` 阶段，补丁版本保持兼容；次版本可能包含破坏性变更，并提供迁移说明。从 `v1` 起，公开 API 的破坏性变更必须升级主版本。核心库目前支持 Go 1.22 及以上版本，示例模块可能要求更高的 Go 版本。
-
-公开 API 边界、弃用策略、Go 版本支持和升级方式见[版本与升级规则](docs/versioning.zh-CN.md)。已发布的版本 tag 不会移动或复用。
+A 首次读取时访问数据源，B 首次读取时命中 Redis，A 再次读取时命中本地内存。
 
 ## 参与贡献
 
-本地环境、Go 代码规范、测试、文档和 PR 流程见[贡献指南（英文）](CONTRIBUTING.md)。欢迎通过 GitHub Issues 提交 Bug 报告和功能建议。
+欢迎报告问题、提交补丁、改进文档或优化性能。报告问题时，请附上最小复现示例和预期行为。提交性能优化时，请提供相同负载下[优化前后的基准测试结果](./benchmarks/cache_matrix/)。
+
+[贡献指南](./CONTRIBUTING.md)介绍了如何配置开发环境、运行测试和提交拉取请求。参与社区讨论时，请遵守[行为准则](./CODE_OF_CONDUCT.md)。如需私下报告安全漏洞，请参阅[安全报告指引](./SECURITY.md)。
 
 ## 许可证
 
-soroi 使用 [MIT 许可证](LICENSE)。
+Soroi 采用 [MIT 许可证](./LICENSE)。你可以使用、修改和分发 Soroi，包括用于商业项目。请在软件的所有副本或实质性部分中保留版权声明和许可声明。

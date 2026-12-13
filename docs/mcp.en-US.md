@@ -1,102 +1,123 @@
-# MCP resource caching
+# MCP server and client for PR checks
 
-[简体中文](mcp.zh-CN.md) · [Cache & lifecycle](cache.en-US.md) · [Observability](observability.en-US.md)
+[简体中文](mcp.zh-CN.md)
 
-The [runnable MCP example](../examples/mcp/) caches private resource reads in
-a server handler. It demonstrates cross-connection reuse, credential-scoped
-keys, remaining TTL, mutation invalidation, and resource notifications.
+Two Model Context Protocol (MCP) tools answer different questions about PR #42. One reports the CI status and the other names the failed jobs. When CI passes, a single resource notification lets 100 local watchers see the new status without refreshing PR #43.
 
-## Requirements
+## Complete example
 
-The independent example module pins the official MCP Go SDK to v1.8.0 and requires
-Go 1.25 or later. The core soroi library supports Go 1.22 and has no external
-dependencies. No external service or real credentials are needed.
-
-## Run the example
-
-From the repository root:
+Run the [complete Go example](../examples/mcp/) from the repository root with Go 1.25 or later. Its separate module uses the official MCP Go SDK v1.8.0 and the local soroi checkout. After Go downloads the dependencies, the replay runs offline without credentials, an LLM or a listening port.
 
 ```sh
 cd examples/mcp
 go run .
 ```
 
-The program starts a loopback HTTP server and three MCP clients. Two Alice
-connections read the same settings; Bob reads a different private value under
-the same URI. The backend is read twice. Alice then updates her settings through
-a tool, receives a resource change notification, and reads the new value.
-
-Expected output:
-
 ```text
-alice: theme=light
-alice: theme=light
-bob: theme=blue
-backend reads after three connections: 2
-resource changed: config://app/settings
-alice after update: theme=dark
-backend reads=3 cache hits=1 cache misses=3 loads=3
+soroi  /  PR MISSION CONTROL                       LOCAL MCP
+------------------------------------------------------------
+SERVER  PR #42   40 calls across 2 tools   1 CI read
+CHECKS  PR #42   FAILED   lint, unit
+CLIENT  PR #42   100 watchers   1 resources/read
+UPDATE  PR #42   PASSED   1 refresh   100 watchers updated
+OTHER   PR #43   0 refreshes
 ```
 
-## Server integration
+[The replay](../examples/mcp/main.go) connects one MCP client session to one server with `mcp.NewInMemoryTransports()`. Each run starts with empty caches and a simulated CI service.
 
-The SDK version used by this example supports client-side TTL caching. The example places soroi in
-the server's resource handler, where it shares backend results across connections
-and merges concurrent reads. A local SDK hit does not reach the server and does
-not increment server-side statistics.
-
-| Operation | Integration |
+| Measurement | What the replay counts |
 | --- | --- |
-| `resources/read` | `FetchWithExpiry` loads the backend or reuses a fresh scoped value |
-| Resource TTL | Return the remaining `ttlMs` from the original cache deadline, capped by `MaxAge` |
-| Successful mutation | Write the backend, then `Invalidate` that scope's resource |
-| Resource notification | The SDK sends `notifications/resources/updated` to that scope's subscribers |
-| Client re-read | The SDK invalidates its local resource cache before delivering the notification |
-| Measurement | `Stats()` reports server cache decisions; the backend separately counts actual reads |
+| 1 CI read | The server loader runs once during 20 sequential pairs of tool calls. |
+| 1 resources/read | The server receives one initial read for PR #42 across 100 local query handles. PR #43 has its own initial read. |
+| 1 refresh | One more MCP read for PR #42 delivers `PASSED` to all 100 handles. The replay checks each update channel. |
 
-The [server implementation](../examples/mcp/service.go) uses the 2026-07-28
-stateless Streamable HTTP protocol. The [client](../examples/mcp/client.go) waits
-for subscription acknowledgment before changing the resource, so a notification
-cannot be missed simply because subscription setup is still in progress.
+## Usage
 
-## Freshness and concurrent mutations
+The following excerpts use the types and sessions in the example. Each endpoint owns a separate `soroi.Client` with `StaleTime: time.Minute`. A fresh value can satisfy later reads for one minute unless invalidated earlier. The replay closes its handles, sessions and caches on return.
 
-Reading cached data does not restart its TTL. At the exact deadline, the next
-server-side read loads the backend again. Zero or negative freshness produces
-`ttlMs: 0`, allowing the SDK to re-read on its next access.
+### Share the CI report across tools
 
-An update during a pending read invalidates that operation. Its captured old
-value may finish returning to its original caller, but is advertised with zero
-freshness so it cannot prevent the next read from fetching new data.
+In [server.go](../examples/mcp/server.go), `ci.fetch` resolves the PR number to a pipeline named `run`. The immutable `report` contains the status and failed job names. `Fetch` infers this type from the loader and returns a report or an error. Only a load reaches the simulated source.
 
-## Errors and cancellation
-
-Backend errors are returned as MCP errors. They are not converted into successful
-resource content. Cancellation propagates from the HTTP/MCP request to the loader.
-
-## Private scopes and ownership
-
-Authentication runs before every cache lookup. Keys include a credential
-fingerprint and URI, and responses use `cacheScope: "private"`. Each credential
-has its own SDK server and subscription set, so private changes are not broadcast
-to another user's subscribers. The shared cache belongs to this endpoint instance.
-
-The demo allowlist accepts `alice` and `bob`; production code must supply its own
-token validation and resource authorization. Sessions keep one immutable
-authorization context. This example caches one backend resource, rather than
-automatically wrapping all tools or input-required results.
-
-The [entry point](../examples/mcp/main.go) closes the MCP clients before the HTTP
-endpoint and cache. This terminates subscriptions and releases retained data.
-
-## Verification
-
-From `examples/mcp`:
-
-```sh
-go test -race ./... -count=1
+```go
+return soroi.Fetch(
+	ctx,
+	c.cache,
+	number,
+	func(ctx context.Context) (report, error) {
+		run.loads.Add(1)
+		return *run.current.Load(), ctx.Err()
+	},
+)
 ```
 
-[HTTP MCP e2e tests](../examples/mcp/service_test.go) cover reuse, notifications,
-scoped isolation, concurrent loading, remaining TTL, exact age boundaries,
-immediate staleness, failures, cancellation, and updates during a pending read.
+Each call to `get_pr_checks` or `get_failed_jobs` still executes its handler. Each selects a different field from the same report. The resource handler also uses this lookup.
+
+### Subscribe once per URI
+
+In `replay`, the connected MCP client session waits for subscription acknowledgment before creating local watchers. Closing the session releases both subscriptions.
+
+```go
+for _, number := range []int{42, 43} {
+	if err := session.Subscribe(ctx, &mcp.SubscribeParams{URI: checksURI(number)}); err != nil {
+		return fmt.Errorf("subscribe to PR #%d: %w", number, err)
+	}
+}
+```
+
+### Share a read across local watchers
+
+In [client.go](../examples/mcp/client.go), `watch` returns a new `*soroi.QueryHandle[string]` per consumer. The URI identifies shared data in this session. The background loader performs MCP I/O and `readStatus` checks for one nonempty text result with the requested URI.
+
+```go
+return soroi.Query(cache, uri, func(ctx context.Context) (string, error) {
+	result, err := session.ReadResource(ctx, &mcp.ReadResourceParams{URI: uri})
+	if err != nil {
+		return "", fmt.Errorf("read %s: %w", uri, err)
+	}
+	return readStatus(uri, result.Contents)
+})
+```
+
+### Publish a CI change
+
+After all initial reads finish, `replay` updates the source, expires the server entry and sends the URI in a `notifications/resources/updated` message. This order prevents the next read from reusing the previous fresh report.
+
+```go
+run.current.Store(&report{status: "PASSED"})
+if err := ci.cache.Invalidate(42); err != nil {
+	return fmt.Errorf("expire CI report: %w", err)
+}
+if err := server.ResourceUpdated(ctx, &mcp.ResourceUpdatedNotificationParams{URI: checksURI(42)}); err != nil {
+	return fmt.Errorf("notify watchers: %w", err)
+}
+```
+
+### Refresh the affected watchers
+
+The `ResourceUpdatedHandler` field in `newReviewer` receives the URI. Invalidating the exact key starts a background read for its enabled watchers. `RefetchAfterLoad` requests a bounded follow-up if a load is already running. The replay's cancellation function propagates invalidation failures.
+
+```go
+ResourceUpdatedHandler: func(_ context.Context, req *mcp.ResourceUpdatedNotificationRequest) {
+	if err := cache.Invalidate(req.Params.URI, soroi.InvalidateOptions{RefetchAfterLoad: true}); err != nil {
+		cancel(fmt.Errorf("invalidate resource: %w", err))
+	}
+},
+```
+
+## Error handling and common problems
+
+- If the status never changes, check the subscription acknowledgment and compare the notification URI with the query key. The command times out after ten seconds.
+- A failed read can retain earlier data. `waitStatus` checks `Snapshot.Err` and waits for fresh data with `Fetching` false. A closed channel or cancellation ends the wait.
+
+## Behavior and limitations
+
+The server covers one public repository. Authorize each request before cache access and include the repository, tenant and visibility scope in keys when they affect results. Keep client data scoped to its server and authorization context. Share only safe reads. A repeated write tool call can represent a separate action.
+
+The 100 watchers live in one application. Separate sessions do not share its local queries. A freshness window alone does not schedule periodic reads. Applications that reconnect should reestablish subscriptions and refresh affected keys.
+
+## Complete examples and related guides
+
+- [Replay tests](../examples/mcp/main_test.go) verify read counts, isolation, invalid content and cancellation.
+- [Queries](queries.en-US.md) covers handle lifetimes and updates.
+- [Invalidation](invalidation.en-US.md) covers refresh policies during active loads.

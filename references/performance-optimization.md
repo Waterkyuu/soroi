@@ -27,21 +27,16 @@ harness, completeness checks, tests and guide together when matrix dimensions ch
 
 ## Experiment records
 
-- Append every method and its disposition to [HISTORY.md](../HISTORY.md), including
-  diagnostic controls, rejected candidates, reverted changes and unmerged
-  prototypes. Preserve previous measurements when updating their disposition.
+- Keep experiment records locally under `benchmarks/cache_matrix/results/`.
+  Use a separate directory for each run, including discarded candidates.
 - Identify baseline and candidate revisions, what changed, why, and the outcome.
   Record commands, Go version, OS/architecture, CPU, workload, worker counts,
-  sample count and summary statistic, or link to the tracked report containing them.
+  sample count and summary statistic in the report.
 - Record all 48 cases with before/after ns/op, B/op and allocs/op, including
   zeros, and the time change. Define one operation for additional workloads and
   report them separately. Explain unavailable or inapplicable measurements.
-- Preserve the harness, raw samples, report and candidate patch in Git, directly,
-  in an archive, or through tracked paths and revisions. Keep routine results in
-  `benchmarks/cache_matrix/results/` and link them from HISTORY.md; never overwrite
-  earlier runs. Commit experiment records with the change, or as a results-only
-  commit for discarded prototypes. The commit body must identify the baseline,
-  candidate change and outcome, with numeric results or a link to the tracked report.
+- Retain the raw samples, report and candidate patch together locally. Summarize
+  the baseline, change and measured outcome in the optimization commit.
 - Include regressions and inconclusive results. Do not infer overall improvement
   from selected cases or a combined score. Small changes or noisy ranges require
   additional sampling before making statistical claims.

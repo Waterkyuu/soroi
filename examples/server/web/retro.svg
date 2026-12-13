@@ -1,0 +1,68 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 420 192" role="img" aria-label="Retro skateboard">
+  <defs>
+    <linearGradient id="deck" x2="0.15" y2="1">
+      <stop stop-color="#e6ffa7"/>
+      <stop offset=".5" stop-color="#c0fb68"/>
+      <stop offset="1" stop-color="#94d646"/>
+    </linearGradient>
+    <linearGradient id="metal">
+      <stop stop-color="#55596b"/>
+      <stop offset=".23" stop-color="#f0f4ff"/>
+      <stop offset=".49" stop-color="#a1a6bb"/>
+      <stop offset=".76" stop-color="#52576a"/>
+      <stop offset="1" stop-color="#dfe3f0"/>
+    </linearGradient>
+    <linearGradient id="urethane">
+      <stop stop-color="#aaa5aa"/>
+      <stop offset=".22" stop-color="#fffbed"/>
+      <stop offset=".6" stop-color="#f4edde"/>
+      <stop offset="1" stop-color="#99939c"/>
+    </linearGradient>
+    <pattern id="checks" width="22" height="22" patternUnits="userSpaceOnUse" patternTransform="skewX(-15)">
+      <rect width="22" height="22" fill="#b4afff"/>
+      <path d="M0 0h11v11H0zM11 11h11v11H11z" fill="#202132"/>
+    </pattern>
+    <path id="shape" d="M66 48Q208 52 354 48C386 47 408 63 408 89S388 130 355 130Q210 126 65 130C31 130 12 114 12 89S32 47 66 48Z"/>
+    <clipPath id="outline"><use href="#shape"/></clipPath>
+    <g id="wheel">
+      <rect x="-16" y="-10" width="32" height="20" rx="7" fill="url(#urethane)" stroke="#343444" stroke-width="1.5"/>
+      <ellipse cy="7" rx="14" ry="5" fill="#e6dece" stroke="#f8f6ea"/>
+      <ellipse cy="7" rx="8" ry="3.5" fill="#4b4b58"/>
+      <ellipse cy="7" rx="4.4" ry="2.3" fill="#b3b9cd"/>
+    </g>
+    <g id="truck">
+      <rect x="-22" y="-19" width="44" height="38" rx="5" fill="#282b36" stroke="#10121d" stroke-width="2"/>
+      <rect x="-19" y="-17" width="38" height="32" rx="4" fill="url(#metal)"/>
+      <g fill="#232532">
+        <circle cx="-15" cy="-12" r="2.4"/><circle cx="15" cy="-12" r="2.4"/>
+        <circle cx="-15" cy="11" r="2.4"/><circle cx="15" cy="11" r="2.4"/>
+      </g>
+      <path d="M-6-34H6L8-15 18-6 16 5 8 12 6 33H-6L-8 13-16 5-17-5-8-14Z" fill="url(#metal)" stroke="#343444" stroke-width="1.7"/>
+      <circle r="9" fill="#303344" stroke="#b5b0ff" stroke-width="2.5"/>
+      <path d="M-5 0l2-4h6l2 4-2 4h-6z" fill="#dfe3ec"/>
+      <use href="#wheel" y="-36"/>
+      <use href="#wheel" y="36"/>
+    </g>
+  </defs>
+  <g transform="rotate(-5 210 96)">
+    <use href="#shape" y="10" fill="#6e462f" stroke="#241f1c" stroke-width="2"/>
+    <use href="#shape" y="8" fill="#f3b976"/>
+    <use href="#shape" y="6" fill="#754032"/>
+    <use href="#shape" y="4" fill="#ffdc9d"/>
+    <use href="#shape" y="2" fill="#272939"/>
+    <use href="#shape" fill="url(#deck)"/>
+    <g clip-path="url(#outline)">
+      <path d="M-5 46h74L43 132H-5zM376 46h43v88h-74z" fill="url(#checks)"/>
+      <path d="M74 46l-26 86M370 46l-26 86" stroke="#171c23" stroke-width="4"/>
+      <path d="M95 128l48-80h28l-48 80zM252 128l48-80h32l-48 80z" fill="#6d983b" opacity=".38"/>
+      <path d="M121 116l16-46 139-11 17 48z" fill="#b0a6ff"/>
+      <g transform="translate(208 104) skewX(-14) rotate(-4)">
+        <text text-anchor="middle" font-family="Arial, sans-serif" font-size="62" letter-spacing="-4" font-weight="900" stroke="#131820" stroke-width="2" fill="#131820">soroi</text>
+      </g>
+      <path d="M132 62h21m-28 5h20m124 48h22m-15-5h20" stroke="#181b23" stroke-width="3"/>
+    </g>
+    <use href="#shape" fill="none" stroke="#ffffff" stroke-width="1.4" stroke-opacity=".65"/>
+    <use href="#truck" x="90" y="94"/>
+    <use href="#truck" x="330" y="94"/>
+  </g>
+</svg>

@@ -1,0 +1,252 @@
+<div align="center">
+  <img src="./assets/soroi-ribbon.png" alt="Soroi" width="160" />
+
+  <h1>Soroi</h1>
+  <p lang="ja"><em>揃い（そろい）</em></p>
+
+  <p><strong>Gestiona consultas, deduplicación de solicitudes, lecturas y escrituras en caché, reintentos y procesamiento automático por lotes</strong></p>
+  <p>Un cliente de consultas con seguridad de tipos y sin dependencias externas para Go 1.22 o posterior</p>
+  <p>Comparte datos entre componentes, agrupa solicitudes duplicadas y observa el estado de las consultas.</p>
+
+  <p>
+    <a href="https://waterkyuu.github.io/soroi/"><img src="https://img.shields.io/badge/Docs-soroi-ff8c1a.svg" alt="Docs"/></a>
+    <a href="./LICENSE"><img src="https://img.shields.io/badge/License-MIT-blue.svg" alt="MIT License"/></a>
+    <a href="https://pkg.go.dev/github.com/Waterkyuu/soroi"><img src="https://pkg.go.dev/badge/github.com/Waterkyuu/soroi.svg" alt="Go Reference"/></a>
+  </p>
+  <p><a href="./README.md">English</a> · <a href="./README.zh-CN.md">简体中文</a> · <a href="./README.ja-JP.md">日本語</a> · <a href="./README.ko-KR.md">한국어</a> · <strong>Español</strong> · <a href="./README.fr-FR.md">Français</a></p>
+  <p><a href="#funciones">Funciones</a> · <a href="#instalación">Instalación</a></p>
+</div>
+
+![Consola de pruebas de rendimiento](./assets/soroi-benchmark-console.gif)
+
+## Instalación
+
+```sh
+go get github.com/Waterkyuu/soroi
+```
+
+## ¿Por qué usar soroi?
+
+Si te gustan la gestión del estado de las consultas de TanStack Query, la deduplicación de solicitudes de singleflight, la caché en memoria de Otter, las cargas por lotes de dataloadgen, las esperas progresivas de retry-go o el control de concurrencia de semaphore, te gustará soroi.
+
+Es una biblioteca de consultas todo en uno para Go, rápida, potente y ligera. Te ofrece herramientas para gestionar consultas, reintentar solicitudes fallidas, agrupar solicitudes duplicadas, consultar datos periódicamente y actualizarlos de forma automática.
+
+| Biblioteca | Función principal | Cómo lo hace soroi |
+| --- | --- | --- |
+| TanStack Query | Gestiona consultas, mutaciones y actualizaciones en segundo plano | `Query` comparte el estado y `Mutation` puede actualizar consultas relacionadas después de escribir. |
+| singleflight | Agrupa llamadas simultáneas con la misma clave | `Fetch` y `Query` comparten una carga en curso para la misma clave. |
+| Otter v2 | Carga, actualiza y caduca datos en caché | `StaleTime` controla la vigencia, `MaxAge` limita la antigüedad y `GCTime` elimina entradas inactivas. |
+| Ristretto | Gestiona la admisión y expulsión según un presupuesto de coste | `MaxEntries` limita el número de entradas con expulsión LRU. |
+| dataloadgen | Agrupa lecturas con un DataLoader genérico | `Batcher` agrupa claves distintas y `LoadMany` devuelve los resultados en el orden original. |
+| gocache | Encadena varios almacenes de caché | `SharedStore` combina la caché local con un almacén compartido como Redis. |
+| retry-go | Reintenta operaciones con esperas progresivas | `RetryIf` elige los errores y `RetryDelay` controla la espera. |
+| semaphore | Limita el acceso simultáneo a un recurso | `Executor` limita las tareas activas y en cola. |
+
+Imagina que 100 personas consultan a la vez las existencias del mismo monopatín. Si los controladores comparten cliente y clave, una sola lectura sirve a las 100 solicitudes. Cuando se confirma una compra y se publica la cantidad restante, el siguiente comprador ya ve el dato actualizado.
+
+## Funciones
+
+### Consultas y suscripciones
+
+- [Consultas tipadas compartidas](./docs/queries.en-US.md) — Un cliente gestiona varios tipos de resultado. Las solicitudes simultáneas con la misma clave comparten la carga y cada llamada puede cancelar la espera mediante `context`.
+- [Estado de la consulta](./docs/queries.en-US.md) — Consulta `Snapshot()` o recibe cambios de carga, actualización y errores mediante `Updates()`. Si falla la actualización, los datos disponibles se conservan.
+- [Suscripciones múltiples](./docs/queries.en-US.md) — `Queries` mantiene el orden de entrada y `QueriesWithCombine` combina los estados en un resultado con el tipo que elijas.
+- [Sondeo periódico](./docs/query-options.en-US.md#subscription-polling) — Cada clave usa el menor `RefetchInterval` positivo entre sus suscripciones activas. Si hay una carga en curso, se omite el ciclo. El sondeo termina al salir el último suscriptor con sondeo activo.
+- [Consultas infinitas](./docs/infinite-queries.en-US.md) — `InfiniteQuery` añade páginas por cursor y actualiza la secuencia cargada. Si falla, conserva las páginas existentes.
+- [Definiciones reutilizables](./docs/query-options.en-US.md) — Comparte claves, funciones y opciones con `QueryDefinition`. Controla la carga automática con `Disable` y `SetEnabled`.
+- [Reintentos y tiempos de espera](./docs/query-options.en-US.md) — `QueryOptions` configura las condiciones de reintento, los intervalos de espera y el tiempo límite por consumidor.
+- [Procesamiento por lotes](./docs/batching.en-US.md) — `Batcher` agrupa solicitudes de claves distintas. `LoadMany` recibe una lista de claves y devuelve los resultados en el orden original.
+
+### Caché y sincronización
+
+- [Lectura y precarga](./docs/cache.en-US.md) — `Fetch` espera datos vigentes, `Prefetch` los carga por adelantado y `FetchWithExpiry` conserva una fecha de caducidad absoluta.
+- [Acceso a la caché](./docs/cache.en-US.md) — `Get` lee el valor almacenado, `GetState` devuelve el estado completo y `Set` publica el nuevo valor.
+- [Capacidad y ciclo de vida](./docs/cache.en-US.md) — `MaxEntries` limita las entradas con expulsión LRU. `StaleTime` controla la vigencia, `MaxAge` la antigüedad máxima y `GCTime` la eliminación del estado inactivo.
+- [Actualizaciones atómicas](./docs/updates.en-US.md) — `Update` transforma el valor almacenado. Si hay cambios simultáneos, devuelve `ErrUpdateConflict` y conserva el resultado más reciente.
+- [Mutaciones](./docs/mutations.en-US.md) — `Mutation` permite seguir la escritura, sincronizar la caché y esperar las actualizaciones relacionadas. Los errores de escritura y sincronización se comunican por separado.
+- [Invalidación y actualización](./docs/invalidation.en-US.md) — `Invalidate` marca los datos como obsoletos y actualiza las consultas con suscripciones activas. `InvalidateAndWait` espera el resultado de cada clave.
+- [Etiquetas](./docs/query-tags.en-US.md) — Relaciona detalles, listas y totales con una etiqueta para actualizarlos juntos y mantener independientes sus entradas de caché.
+- [Filtros](./docs/query-filters.en-US.md) — `QueryFilter` selecciona por clave, etiqueta o predicado para invalidar, esperar actualizaciones, cancelar cargas o eliminar resultados.
+- [Caché compartida](./docs/shared-cache.en-US.md) — El adaptador de Redis admite reutilización entre procesos, códecs, escrituras condicionales y lectura desde el origen si falla la caché.
+- [Invalidación entre instancias](./docs/shared-invalidation.en-US.md) — Invalida claves o etiquetas remotas. Las demás instancias reciben avisos con `WatchShared` y actualizan sus consultas locales.
+
+### Concurrencia y observabilidad
+
+- [Límites de ejecución](./docs/execution.en-US.md) — Las consultas, mutaciones y lotes pueden compartir un `Executor`. `MaxConcurrent` limita el trabajo activo y `MaxQueued` la cola FIFO. El exceso devuelve `ErrQueueFull`.
+- [Observabilidad](./docs/observability.en-US.md) — `client.Stats()` informa de aciertos de caché, solicitudes agrupadas, tiempos de carga, fallos, reintentos y limpiezas.
+- [Eventos de diagnóstico](./docs/events.en-US.md) — `SubscribeEvents` permite rastrear por clave el motivo y el origen de una carga, las solicitudes agrupadas y los resultados descartados.
+
+## Primeros pasos
+
+```go
+package main
+
+import (
+	"context"
+	"fmt"
+	"log"
+	"time"
+
+	"github.com/Waterkyuu/soroi"
+)
+
+// main shares one client across two queries with different result types.
+func main() {
+	ctx := context.Background()
+	client := soroi.NewClient(soroi.Options{StaleTime: time.Minute})
+	defer client.Close()
+
+	loadName := func(context.Context) (string, error) {
+		fmt.Println("loading name")
+		return "Retro", nil
+	}
+	loadStock := func(context.Context) (int, error) {
+		fmt.Println("loading stock")
+		return 10, nil
+	}
+
+	for range 2 {
+		name, err := soroi.Fetch(ctx, client, "retro:name", loadName)
+		if err != nil {
+			log.Fatal(err)
+		}
+		stock, err := soroi.Fetch(ctx, client, "retro:stock", loadStock)
+		if err != nil {
+			log.Fatal(err)
+		}
+		fmt.Printf("%s · %d in stock\n", name, stock)
+	}
+}
+```
+
+```text
+loading name
+loading stock
+Retro · 10 in stock
+Retro · 10 in stock
+```
+
+El mismo cliente maneja resultados `string` e `int`. Cada clave tiene su propio tipo, que `Fetch` deduce de la función de carga. En la segunda vuelta, ambas lecturas se resuelven desde la caché.
+
+## ¿Dónde puedes usar soroi? ¡En cualquier parte!
+
+Todos los ejemplos siguientes están en el directorio [`examples`](./examples/).
+
+### Aplicaciones de escritorio
+
+<sub>Esta aplicación de escritorio está desarrollada con MyGo v1.0.0-beta.10.</sub>
+
+#### Paginación con caché
+
+Cada página tiene una clave propia, como `projects/page/1`. Abrir las páginas 1 y 2 genera dos solicitudes al origen. Al volver a la primera página o abrir de nuevo la lista, `Snapshot()` muestra las filas al instante y **Source requests** se mantiene en **2**.
+
+![Paginación con caché](./assets/soroi-mygo-cache.gif)
+
+#### Actualización automática por etiqueta
+
+El detalle del proyecto y el recuento de revisiones pendientes usan claves distintas y comparten la etiqueta `project:northstar`. **Approve project** invalida esa etiqueta una sola vez. Ambas tarjetas conservan sus datos durante la actualización. El estado cambia a **Approved** y los pendientes bajan de **1 a 0**.
+
+![Actualización automática por etiqueta](./assets/soroi-mygo-auto-refresh.gif)
+
+#### Deduplicación entre vistas
+
+El resumen, el selector de proyectos y la vista previa se suscriben a `projects/page/1`. La primera vista inicia la solicitud y las otras dos se suman. Las tres reciben el mismo resultado y `client.Stats()` registra **2 solicitudes agrupadas y 1 carga**.
+
+![Deduplicación entre vistas](./assets/soroi-mygo-request-merging.gif)
+
+### CLI
+
+<sub>Esta herramienta de línea de comandos utiliza la biblioteca estándar de Go.</sub>
+
+#### Matchday
+
+Matchday entrega los marcadores de 100 partidos a 10.000 espectadores con **una sola llamada por lotes**. Un gol en el descuento del partido 42 solo actualiza el marcador de sus 100 espectadores.
+
+![El gol llega a 100 espectadores sin afectar a los otros 9.900](./assets/soroi-cli-matchday.gif)
+
+#### Consulta de proyectos por lotes
+
+`LoadMany` recibe seis identificadores de proyecto, dos de ellos repetidos. Envía los cuatro distintos en **una sola solicitud HTTP** y devuelve los seis resultados en el orden original.
+
+![Consulta de proyectos por lotes](./assets/soroi-cli-batching.gif)
+
+### TUI
+
+<sub>La interfaz de terminal está desarrollada con Bubble Tea v2.3.0.</sub>
+
+Cada una de las 10.000 luces de Swarm tiene su propia suscripción. Todas comparten **una sola carga inicial**. En esta aplicación con Bubble Tea, pulsa la barra espaciadora para cambiar de formación o `R` para ver cómo soroi descarta una respuesta tardía.
+
+![Swarm mantiene la nueva formación cuando llega la respuesta anterior](./assets/soroi-tui-swarm.gif)
+
+### Servidor web
+
+<sub>Este servidor utiliza el paquete net/http de Go.</sub>
+
+La venta de monopatines agrupa 100 consultas de existencias en una lectura y procesa cada compra por separado. Cuando se agota el último monopatín, las 100 consultas siguientes se resuelven desde la caché.
+
+![Una lectura para 100 consultas y 100 aciertos de caché al agotarse las existencias](./assets/soroi-server.gif)
+
+#### Next.js 16.5
+
+Si te dedicas al desarrollo frontend y te gusta Next.js, puedes usar soroi en Next.js 16.5. Aquí tienes un ejemplo.
+
+<sub>La página utiliza Next.js 16.5.1 y TypeScript, y la ruta está escrita en Go.</sub>
+
+Fractal lab conecta una página en TypeScript con una ruta experimental en Go. Ante diez solicitudes simultáneas del mismo conjunto de Julia, Go **genera el PNG una sola vez**. Otras diez solicitudes durante el minuto siguiente se sirven desde la caché.
+
+![Una imagen generada y diez aciertos de caché en Fractal lab](./assets/soroi-next.gif)
+
+### Servicio local en Go
+
+<sub>Wails v3.1.0 conecta la interfaz React 19 con el servicio local en Go.</sub>
+
+Disk Inspector conecta una interfaz React con un servicio local en Go a través de Wails. Cinco paneles comparten un recorrido del directorio. Al abrir una segunda ventana y añadir un archivo de 100 MB, basta otro recorrido para actualizar ambas ventanas.
+
+![Disk Inspector actualiza dos ventanas con un solo recorrido adicional](./assets/soroi-wails.gif)
+
+### MCP
+
+<sub>El servidor y el cliente utilizan el SDK de Go para MCP v1.8.0.</sub>
+
+PR Mission Control ejecuta en memoria un servidor y un cliente de Model Context Protocol con datos simulados de integración continua. No requiere credenciales.
+
+#### Servidor MCP
+
+El servidor responde a 40 llamadas a `get_pr_checks` y `get_failed_jobs` con una sola lectura del informe de CI de la PR #42.
+
+#### Cliente MCP
+
+Cuando la PR #42 supera las comprobaciones, el cliente vuelve a leer el recurso una sola vez para los 100 suscriptores. La PR #43 se mantiene sin cambios.
+
+```text
+SERVER  PR #42   40 calls across 2 tools   1 CI read
+CHECKS  PR #42   FAILED   lint, unit
+CLIENT  PR #42   100 watchers   1 resources/read
+UPDATE  PR #42   PASSED   1 refresh   100 watchers updated
+OTHER   PR #43   0 refreshes
+```
+
+### Redis
+
+<sub>El ejemplo se conecta a Redis mediante go-redis v9.23.0.</sub>
+
+soroi almacena los resultados en la memoria del proceso. En el ejemplo con dos clientes, el adaptador opcional de Redis permite compartir un perfil de usuario.
+
+```text
+source: loading user 7
+A first: Alice, shared hits: 0
+B first: Alice, shared hits: 1
+A again: Alice, shared hits: 1
+```
+
+A consulta el origen. B obtiene el perfil de Redis. A vuelve a leerlo desde la memoria local.
+
+## Cómo contribuir
+
+Puedes informar de errores, enviar parches, mejorar la documentación u optimizar el rendimiento. Al informar de un error, incluye un ejemplo mínimo que lo reproduzca y el comportamiento esperado. Para las optimizaciones, adjunta [mediciones antes y después del cambio](./benchmarks/cache_matrix/) con la misma carga de trabajo.
+
+La [guía de contribución](./CONTRIBUTING.md) explica cómo preparar el entorno, ejecutar las pruebas y enviar solicitudes de incorporación de cambios. Respeta el [código de conducta](./CODE_OF_CONDUCT.md) en las conversaciones de la comunidad. Para comunicar una vulnerabilidad en privado, consulta la [guía de seguridad](./SECURITY.md).
+
+## Licencia
+
+Soroi se distribuye bajo la [licencia MIT](./LICENSE). Puedes usarlo, modificarlo y distribuirlo, incluso con fines comerciales. Conserva los avisos de derechos de autor y de permiso en todas las copias o partes sustanciales del software.

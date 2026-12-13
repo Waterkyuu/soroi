@@ -62,28 +62,22 @@ of Linux performance.
 The Redis fixture owns its server, selected local port, temporary directory,
 client, and cleanup. It never connects to an existing Redis service.
 
-## Recorded environment
-
-Measurements use Apple M3 Pro, Darwin ARM64, Go 1.27.1, and CPU parallelism
-fixed to one or four. Otter is pinned to v2.4.0. The Soroi baseline is commit
-`2daa75e6b1c2a82b03de329305765ebd523228ae`.
+## Compare two revisions
 
 Baseline and optimized binaries must be built with this same benchmark harness
 and dependency graph. Record raw output with the result analysis, including
 cases where Otter remains faster. Run neither binary with race instrumentation
 when recording performance; use race detection for correctness checks separately.
 
-See [recorded results and limitations](RESULTS.md) for measured changes.
-
-### Reproduce both revisions with the same harness
-
-From this directory, export the baseline source and use an alternate module
-file. This keeps the benchmark source, dependencies, and working checkout fixed:
+Set `BASELINE` to a compatible pre-change commit. From this directory, export
+that revision and use an alternate module file to keep the benchmark harness,
+dependencies and working checkout fixed.
 
 ```sh
+BASELINE=${BASELINE:?Set BASELINE to the pre-change commit}
 SOROI_BASELINE_DIR=$(mktemp -d)
 mkdir "$SOROI_BASELINE_DIR/source"
-git -C ../.. archive 2daa75e6b1c2a82b03de329305765ebd523228ae | tar -x -C "$SOROI_BASELINE_DIR/source"
+git -C ../.. archive "$BASELINE" | tar -x -C "$SOROI_BASELINE_DIR/source"
 cp go.mod "$SOROI_BASELINE_DIR/comparison.mod"
 cp go.sum "$SOROI_BASELINE_DIR/comparison.sum"
 go mod edit -modfile="$SOROI_BASELINE_DIR/comparison.mod" \
@@ -95,9 +89,6 @@ go test -c -o "$SOROI_BASELINE_DIR/after.test"
 "$SOROI_BASELINE_DIR/after.test" -test.run='^$' -test.bench=. -test.benchmem \
   -test.benchtime=150ms -test.count=5 -test.cpu=1,4 > "$SOROI_BASELINE_DIR/after.txt"
 ```
-
-The recorded optimized core revision is linked from the results document.
-Future working-tree changes will produce a different after measurement.
 
 ## Profiles
 
@@ -117,9 +108,4 @@ go tool pprof -top /tmp/soroi-comparison.test /tmp/soroi-mutex.pprof
 Use a separate allocation profile to locate heap traffic. Profiling changes
 timing, so profile samples do not replace the uninstrumented comparison.
 
-## Historical samples
-
-Older raw samples are preserved in [the compressed archive](archive/README.md).
-Its index records original source revisions and SHA-256 checksums. The latest
-landed snapshot samples remain in `landed-single-key-snapshots-darwin-arm64.txt`.
 For required soroi before/after comparisons, use [the cache matrix](../cache_matrix/README.md).
