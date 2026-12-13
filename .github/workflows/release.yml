@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: 'Version to publish (for example v0.3.2 or v0.3.2-alpha.0.1)'
+        description: 'Stable versions require main. Prereleases also allow the matching release branch.'
         required: true
         type: string
       dry_run:

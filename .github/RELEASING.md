@@ -1,9 +1,18 @@
 # Releasing soroi
 
-Open **Actions → Release → Run workflow**, select `main` or the matching
-`release/<version>` branch, and enter a version such as `v0.3.2` or
-`v0.3.2-alpha.0.1`. Both use `release/v0.3.2`; the branch must match the version
-without its prerelease suffix. Leave **dry_run** unchecked to publish.
+For a stable release, merge the release PR into `main` and wait for CI on the
+merge commit. In **Actions → Release → Run workflow**, select `main` and enter
+the version, for example `v0.4.0`. Publication checks that the tested commit
+still matches the tip of `origin/main`.
+
+For a prerelease such as `v0.4.0-rc.1`, select `main` or `release/v0.4.0`.
+Release branches accept only prereleases of the matching version.
+Leave **dry_run** unchecked to publish.
+
+Run `task hooks` to enable the local pre-push check for manual tag pushes.
+It checks stable tags against the destination repository's `main` tip.
+This hook applies to configured Git clients. It cannot control tags created
+through the GitHub UI or API.
 
 Pushes and pull requests targeting `main` or `release/**` run CI and security
 checks. Website CI runs for pull requests and relevant pushed file changes.
