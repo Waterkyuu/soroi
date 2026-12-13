@@ -87,10 +87,10 @@ a 16rem sidebar. Starlight owns outer gutters and mobile navigation.
 - Hero top padding: `clamp(11rem, 16vw, 16rem)` on desktop and 10rem on narrow screens.
 - Component gaps: 8, 12, 16, 20, 24, 32, 40, and 48px as appropriate.
 - Card padding: 24px; editor and snapshot spacing: 20–24px.
-- Radii: 4px inline code and type badge, 6px sidebar items, 8px buttons and icon
+- Radii: 4px inline code and type badge, 6px sidebar items, 8px standard buttons and icon
   tiles, 12px editor and feature cards, 16px snapshot and CTA, 24px showcase.
-- Use pills only for the small introductory badge. Primary actions are rounded
-  rectangles with a minimum 40px height and 10px 18px padding.
+- Use pill shapes (`rounded-full`) for the introductory badge and both hero buttons.
+  Keep the buttons at least 40px high with 10px 18px padding.
 
 Keep interface surfaces flat with thin borders. Restrict depth shadows to the
 editor/snapshot composition. Do not add floating decoration, neon effects,
@@ -112,7 +112,8 @@ animated backgrounds, or gradients to ordinary UI cards.
    black documentation action, outlined GitHub action, and copyable install
    command. Keep actions and installation visible before the demonstration.
 3. **Product showcase:** a dark code editor with a filename bar over a soft
-   sky-blue gradient. A white query snapshot card sits beside the editor on wide
+   sky-blue gradient that fades to transparent before reaching the edges.
+   A white query snapshot card sits beside the editor on wide
    screens with a 24px gap. Label the snapshot as an example; it is static
    illustrative content rather than live telemetry. Demonstrate two result types
    on the same client and a repeated read of a fresh key that hits the cache.
@@ -152,7 +153,7 @@ capabilities, code, and guide destinations.
 
 | Component        | Contract                                                                      |
 | ---------------- | ----------------------------------------------------------------------------- |
-| Primary button   | Black with white text; `#1a1a1a` on hover/press; 8px radius                   |
+| Primary button   | Black with white text and `#1a1a1a` on hover or press                         |
 | Secondary button | White, strong hairline border, ink text; pale hover fill                      |
 | Prose/guide link | Blue; underline on hover with visible focus                                   |
 | Feature card     | 24px padding, 12px radius, outlined; neutral icon tile; full-card link        |

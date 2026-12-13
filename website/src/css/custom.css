@@ -167,6 +167,9 @@ html:not([data-has-sidebar]) .sl-container {
 	justify-content: center;
 	gap: 12px;
 }
+.home-actions > a {
+	border-radius: 9999px;
+}
 .home-button,
 .home-secondary {
 	display: inline-flex;
@@ -218,13 +221,22 @@ html:not([data-has-sidebar]) .sl-container {
 	color: var(--color-body) !important;
 }
 .home-showcase {
+	position: relative;
+	isolation: isolate;
 	padding: 48px 48px 32px;
 	border-radius: 24px;
+}
+.home-showcase::before {
+	content: "";
+	position: absolute;
+	inset: -40px 0 0;
+	z-index: -1;
+	pointer-events: none;
 	background: radial-gradient(
-		ellipse at 50% 45%,
+		ellipse 50% 50% at center,
 		var(--color-gradient-sky-mid),
-		var(--color-gradient-sky-light) 45%,
-		var(--color-canvas) 76%
+		var(--color-gradient-sky-light) 60%,
+		transparent 100%
 	);
 }
 .home-workspace {
