@@ -205,13 +205,13 @@ Four recommended products come from three brands. The Go resolvers collect the b
 
 #### Next.js 16.5
 
-If you’re a frontend developer and you like Next.js, you can use soroi in Next.js 16.5. Here’s an example.
-
 <sub>This example pairs a Next.js 16.5.1 page written in TypeScript with a Go route.</sub>
 
-In Fractal lab, ten concurrent requests for the same Julia set trigger **one PNG render** in the experimental Go route. Send ten more within a minute to see ten cache hits.
+In the [waveform editor](./examples/next/), select seconds 4–8, zoom in, loop the selection and export a WAV clip. The Go route **scans the track once**. The overview and detail view share the same peak index through `soroi.Fetch`, even as you change the zoom level.
 
-![Fractal lab shows one render and ten more cache hits](./assets/soroi-next.gif)
+![Selecting and looping four seconds of audio while the scan count stays at one](./assets/soroi-next.gif)
+
+[Watch with sound](./assets/soroi-next.mp4)
 
 ### Local Go backend
 

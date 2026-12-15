@@ -205,13 +205,13 @@ Swarm 把 10,000 个独立订阅画成 10,000 个光点。启动时只加载**�
 
 #### Next.js 16.5
 
-如果你是前端开发者，也喜欢 Next.js，那么你可以在 Next.js 16.5 中使用 soroi。下面就是一个例子。
-
 <sub>本示例使用 Next.js 16.5.1 和 TypeScript 构建页面，使用 Go 编写路由。</sub>
 
-在 Fractal lab 中，同时向实验性的 Go 路由请求同一幅 Julia 集图像 10 次，后端只需**计算并生成一张 PNG**。一分钟内再发 10 个请求，全部命中缓存。
+在[音频波形编辑器](./examples/next/)里选中第 4 到第 8 秒，放大波形、循环试听，再导出 WAV 片段。Go 路由**只扫描一次整条音轨**。全曲概览和局部波形通过 `soroi.Fetch` 共享同一份峰值索引，缩放时也能复用。
 
-![Fractal lab 展示一次渲染和后续十次缓存命中](./assets/soroi-next.gif)
+![选取并循环试听 4 秒音频，多次缩放后整曲扫描次数仍为 1](./assets/soroi-next.gif)
+
+[观看有声录屏](./assets/soroi-next.mp4)
 
 ### 本地 Go 服务
 

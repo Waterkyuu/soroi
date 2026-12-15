@@ -205,13 +205,13 @@ Les quatre produits recommandés proviennent de trois marques. Les résolveurs G
 
 #### Next.js 16.5
 
-Si vous faites du développement frontend et que vous aimez Next.js, vous pouvez utiliser soroi dans Next.js 16.5. En voici un exemple.
-
 <sub>Cette page Next.js 16.5.1 écrite en TypeScript appelle une route Go.</sub>
 
-Dans Fractal lab, dix demandes simultanées pour le même ensemble de Julia déclenchent **un seul rendu PNG** dans la route Go expérimentale. Les dix demandes suivantes, envoyées dans la minute, sont servies par le cache.
+Dans l’[éditeur de formes d’onde](./examples/next/), sélectionnez le passage de 4 à 8 secondes, zoomez, écoutez-le en boucle et exportez-le au format WAV. La route Go **analyse la piste une seule fois**. Grâce à `soroi.Fetch`, la vue d’ensemble et la vue détaillée partagent le même index de crêtes, quel que soit le niveau de zoom.
 
-![Un seul rendu et dix réponses du cache dans Fractal lab](./assets/soroi-next.gif)
+![Sélection et lecture en boucle de quatre secondes avec une seule analyse de la piste](./assets/soroi-next.gif)
+
+[Voir la vidéo avec le son](./assets/soroi-next.mp4)
 
 ### Service Go local
 
