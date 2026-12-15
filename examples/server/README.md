@@ -50,6 +50,24 @@ curl -s http://127.0.0.1:8080/stats
 
 The counts are `10`, `10`, `9`, `9`. The stats show one source read and two hits. The live server uses the same [stock and checkout handlers](sale.go) without pausing the source. Restart to reset the three products.
 
-This is a single-process example. Every POST attempts a separate purchase. A deployed service needs durable conditional stock updates and idempotency for retries. The read budget limits simultaneous source calls, independently of request rate.
+This is a single-process example. Every `POST /buy/{sku}` attempts a separate purchase. A deployed service needs durable conditional stock updates and idempotency for retries. The read budget limits simultaneous source calls, independently of request rate.
+
+## GraphQL DataLoader
+
+With the server running on port 8080, open [GraphQL DataLoader](http://127.0.0.1:8080/graphql.html) and select **Run query**. Six stock fields share one bulk lookup for three distinct SKUs. The [resolver](graphql.go) uses a request-scoped `soroi.Batcher` and `LoadMany` to return each result in its original position.
+
+![Six stock fields share one batch](../../assets/soroi-server-graphql.gif)
+
+[Watch the MP4 recording](../../assets/soroi-server-graphql.mp4)
+
+Try a shorter query against the same inventory.
+
+```sh
+curl -s http://127.0.0.1:8080/graphql \
+  -H 'Content-Type: application/json' \
+  -d '{"query":"{ boards(skus: [\"retro\", \"runner\", \"retro\", \"court\"]) { sku stock } }"}'
+```
+
+The result includes four rows and `"extensions":{"batches":1,"keys":3}`. The two Retro rows have the same count. A purchase changes both values on the next request. The [HTTP tests](graphql_test.go) also cover missing SKUs and queries that omit stock.
 
 [English guide](../../docs/server.en-US.md) · [简体中文](../../docs/server.zh-CN.md) · [Tests](server_test.go)
