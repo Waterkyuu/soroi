@@ -244,6 +244,16 @@ flowchart LR
 
 On completion, the panel and the follow-up task share **one MCP resource read**. The assistant then checks approval and merge conflicts before reporting that the PR is ready.
 
+```mermaid
+flowchart TD
+    updated["notifications/resources/updated"] --> invalidate["cache.Invalidate(uri)"]
+    invalidate --> read["resources/read × 1"]
+    read --> panel["Status panel"]
+    read --> task["Follow-up task"]
+    task -->|PASSED| readiness[get_merge_readiness]
+    task -->|FAILED| failures[get_failed_checks]
+```
+
 ### Redis
 
 <sub>This example connects to Redis with go-redis v9.23.0.</sub>

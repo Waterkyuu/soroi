@@ -244,6 +244,16 @@ flowchart LR
 
 重跑结束时，面板和跟踪任务只需**读取一次 MCP 资源**。助手再核对审批结果和合并冲突，给出能否合并的结论。
 
+```mermaid
+flowchart TD
+    updated["notifications/resources/updated"] --> invalidate["cache.Invalidate(uri)"]
+    invalidate --> read["resources/read × 1"]
+    read --> panel["状态面板"]
+    read --> task["跟踪任务"]
+    task -->|PASSED| readiness[get_merge_readiness]
+    task -->|FAILED| failures[get_failed_checks]
+```
+
 ### Redis
 
 <sub>本示例使用 go-redis v9.23.0 连接 Redis，实现跨客户端缓存共享。</sub>

@@ -244,6 +244,16 @@ flowchart LR
 
 재실행이 끝나면 패널과 추적 작업이 **MCP 리소스를 한 번만 읽어** 결과를 공유합니다. 도우미는 승인 여부와 병합 충돌을 확인한 뒤 병합 가능 여부를 알려 줍니다.
 
+```mermaid
+flowchart TD
+    updated["notifications/resources/updated"] --> invalidate["cache.Invalidate(uri)"]
+    invalidate --> read["resources/read × 1"]
+    read --> panel["상태 패널"]
+    read --> task["추적 작업"]
+    task -->|PASSED| readiness[get_merge_readiness]
+    task -->|FAILED| failures[get_failed_checks]
+```
+
 ### Redis
 
 <sub>go-redis v9.23.0으로 Redis에 연결합니다.</sub>

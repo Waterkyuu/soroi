@@ -244,6 +244,16 @@ flowchart LR
 
 再実行が終わると、パネルと追跡タスクは **1 回の MCP リソース読み取り**で結果を共有します。アシスタントは承認状況と競合の有無を確認し、マージできるかどうかを報告します。
 
+```mermaid
+flowchart TD
+    updated["notifications/resources/updated"] --> invalidate["cache.Invalidate(uri)"]
+    invalidate --> read["resources/read × 1"]
+    read --> panel["ステータスパネル"]
+    read --> task["追跡タスク"]
+    task -->|PASSED| readiness[get_merge_readiness]
+    task -->|FAILED| failures[get_failed_checks]
+```
+
 ### Redis
 
 <sub>go-redis v9.23.0 で Redis に接続しています。</sub>
