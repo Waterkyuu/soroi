@@ -186,6 +186,10 @@ Swarm의 불빛 10,000개는 각자 구독을 갖지만 처음에 데이터를 *
 
 ![재고를 한 번만 조회하고 품절 후 100건은 캐시에서 처리](./assets/soroi-server.gif)
 
+#### 동시 재고 조회 수 제한
+
+[판매 서버](./examples/server/)는 `Executor`에 `MaxConcurrent: 2`와 `MaxQueued: 0`을 설정합니다. Retro 재고 조회 100건이 슬롯 하나를 공유하고 Runner가 나머지 슬롯을 사용합니다. 이때 Court 재고를 조회하면 즉시 **HTTP 503**이 반환됩니다. 두 조회가 끝난 뒤 클라이언트가 다시 요청하면 **HTTP 200**을 받습니다.
+
 #### Next.js 16.5
 
 프런트엔드 개발자이고 Next.js를 좋아한다면 Next.js 16.5에서 soroi를 사용할 수 있습니다. 아래 예제를 살펴보세요.

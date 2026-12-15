@@ -186,6 +186,10 @@ La venta de monopatines agrupa 100 consultas de existencias en una lectura y pro
 
 ![Una lectura para 100 consultas y 100 aciertos de caché al agotarse las existencias](./assets/soroi-server.gif)
 
+#### Límite de lecturas simultáneas de existencias
+
+El [servidor de la tienda](./examples/server/) configura `Executor` con `MaxConcurrent: 2` y `MaxQueued: 0`. Las 100 consultas de Retro comparten una lectura y Runner ocupa la segunda plaza disponible. Una consulta de Court recibe **HTTP 503** de inmediato. Cuando terminan ambas lecturas, el cliente vuelve a consultar Court y recibe **HTTP 200**.
+
 #### Next.js 16.5
 
 Si te dedicas al desarrollo frontend y te gusta Next.js, puedes usar soroi en Next.js 16.5. Aquí tienes un ejemplo.

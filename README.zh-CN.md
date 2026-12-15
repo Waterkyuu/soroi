@@ -186,6 +186,10 @@ Swarm 把 10,000 个独立订阅画成 10,000 个光点。启动时只加载**�
 
 ![100 个库存查询合并为一次读取，售罄后再查 100 次全部命中缓存](./assets/soroi-server.gif)
 
+#### 限制库存读取的并发数
+
+[滑板抢购服务](./examples/server/) 将 `Executor` 配置为 `MaxConcurrent: 2`、`MaxQueued: 0`。100 次 Retro 库存查询共用一个并发名额，Runner 占用另一个。此时查询 Court 库存会立即收到 **HTTP 503**。前两次读取完成后，客户端重试，收到 **HTTP 200**。
+
 #### Next.js 16.5
 
 如果你是前端开发者，也喜欢 Next.js，那么你可以在 Next.js 16.5 中使用 soroi。下面就是一个例子。

@@ -186,6 +186,10 @@ La vente de skateboards regroupe 100 consultations du stock en une lecture et tr
 
 ![Une lecture pour 100 demandes puis 100 réponses du cache](./assets/soroi-server.gif)
 
+#### Limiter les lectures simultanées du stock
+
+Le [serveur de la boutique](./examples/server/) configure `Executor` avec `MaxConcurrent: 2` et `MaxQueued: 0`. Les 100 demandes pour Retro partagent une seule lecture. Runner occupe la seconde place. Une demande pour Court reçoit immédiatement une réponse **HTTP 503**. Une fois les deux lectures terminées, le client renouvelle sa demande pour Court et reçoit une réponse **HTTP 200**.
+
 #### Next.js 16.5
 
 Si vous faites du développement frontend et que vous aimez Next.js, vous pouvez utiliser soroi dans Next.js 16.5. En voici un exemple.

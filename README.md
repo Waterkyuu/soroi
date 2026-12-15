@@ -186,6 +186,10 @@ The skateboard sale merges 100 stock checks into one read and handles every purc
 
 ![100 stock checks share one read, then 100 cache hits after checkout](./assets/soroi-server.gif)
 
+#### Limiting concurrent stock reads
+
+The [sale server](./examples/server/) configures `Executor` with `MaxConcurrent: 2` and `MaxQueued: 0`. All 100 checks for Retro share one slot. Runner takes the second. A check for Court gets **HTTP 503** immediately. Once the reads finish, the client retries Court and gets **HTTP 200**.
+
 #### Next.js 16.5
 
 If you’re a frontend developer and you like Next.js, you can use soroi in Next.js 16.5. Here’s an example.

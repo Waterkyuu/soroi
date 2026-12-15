@@ -186,6 +186,10 @@ Bubble Tea で作った Swarm では、10,000 個の光点がそれぞれ独立�
 
 ![在庫を 1 回読み込み、完売後の 100 件にはキャッシュから応答](./assets/soroi-server.gif)
 
+#### 在庫の同時読み込み数を制限する
+
+[販売サーバー](./examples/server/) では `Executor` に `MaxConcurrent: 2` と `MaxQueued: 0` を設定します。Retro の在庫確認 100 件で 1 枠を共有し、Runner がもう 1 枠を使います。この状態で Court の在庫を確認すると、すぐに **HTTP 503** が返ります。読み込み完了後にクライアントが再試行すると、**HTTP 200** が返ります。
+
 #### Next.js 16.5
 
 フロントエンド開発者で Next.js が好きな方は、Next.js 16.5 でも soroi を使えます。こちらがその例です。
