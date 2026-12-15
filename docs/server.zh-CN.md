@@ -58,6 +58,36 @@ curl -s http://127.0.0.1:8080/stats
 {"active":0,"cache_hits":2,"merged":0,"rejected":0,"source_reads":1}
 ```
 
+### GraphQL 批量读取库存
+
+打开 [GraphQL DataLoader](http://127.0.0.1:8080/graphql.html)，点击 **Run query**。6 个 `Board.stock` 字段对应 3 个不同的 SKU。页面回放一次实际 GraphQL 请求的结果，服务端通过 `extensions` 返回去重后的键数和批量回调次数。
+
+也可以重启服务重置库存，再运行以下较短的查询。
+
+```sh
+curl -s http://127.0.0.1:8080/graphql \
+  -H 'Content-Type: application/json' \
+  -d '{"query":"{ boards(skus: [\"retro\", \"runner\", \"retro\", \"court\"]) { sku stock } }"}'
+```
+
+```json
+{
+  "data": {
+    "boards": [
+      {"sku":"retro","stock":10},
+      {"sku":"runner","stock":25},
+      {"sku":"retro","stock":10},
+      {"sku":"court","stock":40}
+    ]
+  },
+  "extensions": {"batches":1,"keys":3}
+}
+```
+
+[库存解析器](../examples/server/graphql.go) 登记选中的库存字段，等 graphql-go 遍历完同级字段后再求值。第一个延迟求值的字段把完整列表交给 [`Batcher.LoadMany`](batching.zh-CN.md)。两处 Retro 都能在原来的位置取得同一份结果。只选择 `sku` 时无需读取库存。未知 SKU 的 `stock` 返回 `null`，同时产生一条 GraphQL 字段错误，其他行仍然可用。
+
+每个 HTTP 请求独享一个批处理器，直接读取购买接口使用的库存记录，跳过 REST 缓存。每批最多包含 64 个不同的键，占用一个共享执行名额，并使 `source_reads` 增加 1。示例使用内存记录模拟批量读取。接入数据库时，可在每次批量回调中用一条查询取回该批的所有记录。
+
 ## 使用方式
 
 以下片段来自[库存处理器](../examples/server/sale.go)。应用在启动时创建一个客户端，所有请求共享该客户端。
@@ -94,7 +124,7 @@ left, err := soroi.Fetch(
 
 ### 发布剩余库存
 
-POST 处理器对单款商品加锁，库存为零时返回 409。持锁期间按以下顺序更新缓存与内存库存，保证并发购买时的发布顺序。
+购买处理器对单款商品加锁，库存为零时返回 409。持锁期间按以下顺序更新缓存与内存库存，保证并发购买时的发布顺序。
 
 ```go
 left := p.left - 1
@@ -109,5 +139,5 @@ if err == nil {
 ## 行为与限制
 
 - 重启后 Retro、Runner、Court 的库存分别重置为 10、25、40 块。查询的新鲜期为一分钟，购买始终检查实际库存记录。
-- 每次 POST 都会尝试购买一块滑板。多实例部署需要在持久化存储中保证库存扣减条件和请求幂等，提交成功后再同步缓存。
+- 每次 `POST /buy/{sku}` 都会尝试购买一块滑板。多实例部署需要在持久化存储中保证库存扣减条件和请求幂等，提交成功后再同步缓存。
 - 参见 [HTTP 测试](../examples/server/server_test.go)、[执行并发预算](execution.zh-CN.md)和 [HTTP 与 gRPC 接入](service-integrations.zh-CN.md)。
