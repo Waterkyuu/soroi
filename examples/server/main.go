@@ -40,7 +40,7 @@ func run(port uint) error {
 		ReadHeaderTimeout: 5 * time.Second,
 	}
 	fmt.Printf(
-		"Open the skateboard sale replay at http://%s/\nGET /stock/retro   POST /buy/retro   GET /stats\n",
+		"Open the skateboard sale replay at http://%s/\nGET /stock/retro   POST /buy/retro   GET /stats   POST /graphql\n",
 		server.Addr,
 	)
 	return server.ListenAndServe()
@@ -54,6 +54,7 @@ var page embed.FS
 // dashboard isolates replay traffic from purchases made through the persistent API.
 func dashboard(s *sale) http.Handler {
 	mux := s.routes(readStock)
+	mux.Handle("POST /graphql", s.graphQL())
 	files, err := fs.Sub(page, "web")
 	if err != nil {
 		panic(err)
