@@ -37,7 +37,7 @@ Cette bibliothèque de requêtes tout-en-un pour Go est rapide, puissante et lé
 | singleflight | Regroupe les appels simultanés pour une même clé | `Fetch` et `Query` partagent le chargement en cours pour la même clé. |
 | otter v2 | Gère le chargement, le rafraîchissement et l’expiration du cache | `StaleTime` règle la fraîcheur, `MaxAge` limite l’âge et `GCTime` nettoie les entrées inactives. |
 | ristretto | Gère l’admission et l’éviction selon un budget de coût | `MaxEntries` limite le nombre d’entrées par éviction LRU. |
-| [dataloader](https://github.com/graphql/dataloader) | Regroupe plusieurs recherches par clé en une seule requête | `Batcher` regroupe les clés distinctes et `LoadMany` restitue les résultats dans l’ordre initial. |
+| dataloader | Regroupe plusieurs recherches par clé en une seule requête | `Batcher` regroupe les clés distinctes et `LoadMany` restitue les résultats dans l’ordre initial. |
 | gocache | Enchaîne plusieurs caches | `SharedStore` associe le cache local à un stockage partagé tel que Redis. |
 | retry-go | Relance les opérations avec des délais progressifs | `RetryIf` choisit les erreurs et `RetryDelay` règle le délai. |
 | semaphore | Limite les accès simultanés à une ressource | `Executor` limite les tâches actives et en attente. |
@@ -205,7 +205,7 @@ Le [serveur de la boutique](./examples/server/) configure `Executor` avec `MaxCo
 
 Si vous faites du développement frontend et que vous aimez Next.js, vous pouvez utiliser soroi dans Next.js 16.5. En voici un exemple.
 
-<sub>Cette page Next.js 16.5.1 écrite en TypeScript appelle une route Go. · <a href="https://nextjs.org/blog/native-languages-in-nextjs">Native Languages in Next.js</a></sub>
+<sub>Cette page Next.js 16.5.1 écrite en TypeScript appelle une route Go.</sub>
 
 Dans Fractal lab, dix demandes simultanées pour le même ensemble de Julia déclenchent **un seul rendu PNG** dans la route Go expérimentale. Les dix demandes suivantes, envoyées dans la minute, sont servies par le cache.
 

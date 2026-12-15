@@ -37,7 +37,7 @@ go get github.com/Waterkyuu/soroi
 | singleflight | 同一个键的并发调用共享一次执行 | `Fetch` 和 `Query` 同时请求同一个键时，只触发一次加载。 |
 | otter v2 | 自动加载、刷新和清理过期数据 | `StaleTime` 控制新鲜期，`MaxAge` 限制数据年龄，`GCTime` 清理闲置条目。 |
 | ristretto | 按成本预算管理缓存准入和淘汰 | `MaxEntries` 按条目数限制容量，使用 LRU 淘汰。 |
-| [dataloader](https://github.com/graphql/dataloader) | 将多次单键查询合并为一次批量查询 | `Batcher` 合并不同键的请求，`LoadMany` 按输入顺序返回结果。 |
+| dataloader | 将多次单键查询合并为一次批量查询 | `Batcher` 合并不同键的请求，`LoadMany` 按输入顺序返回结果。 |
 | gocache | 将多个缓存存储串联起来 | 通过 `SharedStore` 将本地缓存与 Redis 等共享存储配合使用。 |
 | retry-go | 为失败的操作设置重试和退避策略 | `RetryIf` 指定哪些错误可以重试，`RetryDelay` 控制重试间隔。 |
 | semaphore | 限制同时访问资源的任务数 | `Executor` 同时限制并发数和排队数。 |
@@ -205,7 +205,7 @@ Swarm 把 10,000 个独立订阅画成 10,000 个光点。启动时只加载**�
 
 如果你是前端开发者，也喜欢 Next.js，那么你可以在 Next.js 16.5 中使用 soroi。下面就是一个例子。
 
-<sub>本示例使用 Next.js 16.5.1 和 TypeScript 构建页面，使用 Go 编写路由。 · <a href="https://nextjs.org/blog/native-languages-in-nextjs">Native Languages in Next.js</a></sub>
+<sub>本示例使用 Next.js 16.5.1 和 TypeScript 构建页面，使用 Go 编写路由。</sub>
 
 在 Fractal lab 中，同时向实验性的 Go 路由请求同一幅 Julia 集图像 10 次，后端只需**计算并生成一张 PNG**。一分钟内再发 10 个请求，全部命中缓存。
 

@@ -37,7 +37,7 @@ soroi는 빠르고 강력하면서도 가벼운 Go용 올인원 쿼리 라이브
 | singleflight | 같은 키의 동시 호출을 하나로 병합 | 같은 키에 대한 `Fetch`와 `Query`는 진행 중인 조회를 공유합니다. |
 | otter v2 | 자동 로딩, 갱신, 캐시 만료 관리 | `StaleTime`으로 최신 상태 유지 시간, `MaxAge`로 최대 수명, `GCTime`으로 유휴 항목 정리를 제어합니다. |
 | ristretto | 비용 한도에 따라 캐시 저장 및 퇴출 관리 | `MaxEntries`로 항목 수를 제한하고 LRU로 퇴출합니다. |
-| [dataloader](https://github.com/graphql/dataloader) | 키별 조회를 하나의 요청으로 묶음 | `Batcher`가 서로 다른 키를 묶고 `LoadMany`가 입력 순서대로 결과를 반환합니다. |
+| dataloader | 키별 조회를 하나의 요청으로 묶음 | `Batcher`가 서로 다른 키를 묶고 `LoadMany`가 입력 순서대로 결과를 반환합니다. |
 | gocache | 여러 캐시 저장소 연결 | `SharedStore`로 로컬 캐시와 Redis 같은 공유 저장소를 함께 사용합니다. |
 | retry-go | 실패한 작업의 재시도와 백오프 | `RetryIf`로 오류를 선택하고 `RetryDelay`로 대기 간격을 조절합니다. |
 | semaphore | 리소스에 대한 동시 접근 제한 | `Executor`로 실행 수와 대기열 길이를 제한합니다. |
@@ -205,7 +205,7 @@ Swarm의 불빛 10,000개는 각자 구독을 갖지만 처음에 데이터를 *
 
 프런트엔드 개발자이고 Next.js를 좋아한다면 Next.js 16.5에서 soroi를 사용할 수 있습니다. 아래 예제를 살펴보세요.
 
-<sub>Next.js 16.5.1과 TypeScript로 화면을 만들고 Go로 라우트를 구현했습니다. · <a href="https://nextjs.org/blog/native-languages-in-nextjs">Native Languages in Next.js</a></sub>
+<sub>Next.js 16.5.1과 TypeScript로 화면을 만들고 Go로 라우트를 구현했습니다.</sub>
 
 Fractal lab에서 같은 줄리아 집합을 동시에 10번 요청해도 실험적 Go 라우트가 **PNG를 한 번만 생성**합니다. 1분 안에 다시 10번 요청하면 모두 캐시에 적중합니다.
 

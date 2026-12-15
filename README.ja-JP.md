@@ -37,7 +37,7 @@ soroi は高速でパワフル、しかも軽量な Go 向けのオールイン�
 | singleflight | 同じキーへの同時呼び出しを集約 | 同じキーへの `Fetch` と `Query` が進行中の読み込みを共有します。 |
 | otter v2 | 自動読み込み、更新、期限切れの管理 | `StaleTime` で鮮度、`MaxAge` で最大保持期間、`GCTime` で未使用状態の回収を制御します。 |
 | ristretto | コストに応じたキャッシュの受け入れと追い出し | `MaxEntries` で件数を制限し、LRU で追い出します。 |
-| [dataloader](https://github.com/graphql/dataloader) | キーごとの問い合わせを 1 回のリクエストにまとめる | `Batcher` で異なるキーをまとめ、`LoadMany` で入力順に結果を返します。 |
+| dataloader | キーごとの問い合わせを 1 回のリクエストにまとめる | `Batcher` で異なるキーをまとめ、`LoadMany` で入力順に結果を返します。 |
 | gocache | 複数のキャッシュを連結 | `SharedStore` を使ってローカルキャッシュと Redis などの共有ストアを組み合わせます。 |
 | retry-go | バックオフを伴う再試行 | `RetryIf` で対象のエラーを選び、`RetryDelay` で間隔を設定します。 |
 | semaphore | リソースへの同時アクセス数を制限 | `Executor` で同時実行数と待ち行列の長さを制限します。 |
@@ -205,7 +205,7 @@ Bubble Tea で作った Swarm では、10,000 個の光点がそれぞれ独立�
 
 フロントエンド開発者で Next.js が好きな方は、Next.js 16.5 でも soroi を使えます。こちらがその例です。
 
-<sub>Next.js 16.5.1 と TypeScript でページを、Go でルートを実装しています。 · <a href="https://nextjs.org/blog/native-languages-in-nextjs">Native Languages in Next.js</a></sub>
+<sub>Next.js 16.5.1 と TypeScript でページを、Go でルートを実装しています。</sub>
 
 Fractal lab では、TypeScript のページから実験的な Go ルートを呼び出します。同じジュリア集合に 10 件のリクエストが同時に届いても、Go が **PNG を生成するのは 1 回**です。1 分以内にもう 10 件送ると、すべてキャッシュにヒットします。
 
