@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>soroi · GraphQL DataLoader</title>
+    <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="sale.css" />
+    <link rel="stylesheet" href="graphql.css" />
+    <script defer src="graphql.js"></script>
+  </head>
+  <body>
+    <main>
+      <header>
+        <svg
+          width="35"
+          height="35"
+          viewBox="0 0 36 36"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="3"
+          stroke-linejoin="round"
+          aria-hidden="true"
+        >
+          <path d="m2 10 16-8 16 8-16 8zM2 18l16 8 16-8M2 26l16 8 16-8" />
+        </svg>
+        <b>soroi</b><span class="divider">/</span><span>GraphQL DataLoader</span>
+        <a class="tag" href="/">Sale replay</a>
+        <button id="play">Run query</button>
+      </header>
+      <section aria-live="polite">
+        <h1>Six stock checks. <em>How many reads?</em></h1>
+        <p>Run a GraphQL query with repeated SKUs to see how soroi batches the stock fields.</p>
+      </section>
+      <div class="board">
+        <div class="operation">
+          <small>POST /graphql</small>
+          <code><b>query</b> { boards(skus: [<span id="args"></span>]) { sku stock } }</code>
+        </div>
+        <div class="columns">
+          <small>Board.stock</small>
+          <small>Batcher.LoadMany</small>
+          <small>Inventory</small>
+        </div>
+        <div class="diagram">
+          <svg viewBox="0 0 1000 300" preserveAspectRatio="none" aria-hidden="true"></svg>
+          <div id="fields"></div>
+          <div id="keys"></div>
+          <div id="store">
+            <svg viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="3" aria-hidden="true">
+              <ellipse cx="32" cy="14" rx="23" ry="9"/>
+              <path d="M9 14v35a23 9 0 0 0 46 0V14M9 31a23 9 0 0 0 46 0"/>
+            </svg>
+            <strong>Ready</strong>
+          </div>
+        </div>
+      </div>
+      <footer>
+        <span id="status" role="status">Ready to run on localhost</span>
+      </footer>
+    </main>
+  </body>
+</html>

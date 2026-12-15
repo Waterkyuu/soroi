@@ -70,6 +70,7 @@ small {
   font-weight: 600;
 }
 .tag {
+  text-decoration: none;
   font-size: 0.98cqw;
   padding: 0.42cqw 0.65cqw;
   border-radius: 0.4cqw;
