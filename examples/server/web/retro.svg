@@ -56,8 +56,8 @@
       <path d="M74 46l-26 86M370 46l-26 86" stroke="#171c23" stroke-width="4"/>
       <path d="M95 128l48-80h28l-48 80zM252 128l48-80h32l-48 80z" fill="#6d983b" opacity=".38"/>
       <path d="M121 116l16-46 139-11 17 48z" fill="#b0a6ff"/>
-      <g transform="translate(208 104) skewX(-14) rotate(-4)">
-        <text text-anchor="middle" font-family="Arial, sans-serif" font-size="62" letter-spacing="-4" font-weight="900" stroke="#131820" stroke-width="2" fill="#131820">soroi</text>
+      <g transform="translate(210 90) skewX(-15) rotate(-4)" fill="#171c23">
+        <path d="M-67 19l30-38h19l-30 38zm33 0L-5-19h19l-30 38zM-1 19l30-38h19L18 19zm33 0 30-38h13L45 19z"/>
       </g>
       <path d="M132 62h21m-28 5h20m124 48h22m-15-5h20" stroke="#181b23" stroke-width="3"/>
     </g>

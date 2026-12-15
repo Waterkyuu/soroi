@@ -1,10 +1,14 @@
-# Fractal lab
+# Waveform editor
 
-The [Next.js Go route](app/api/fractal/route.go) uses soroi to share one [Julia set render](app/api/fractal/render.go) across ten concurrent requests. The [React page written in TypeScript](app/page.tsx) reads the actual counters from the PNG response headers.
+Select a passage in *Afterglow*, loop it and export a WAV clip. The [Next.js page](app/page.tsx) requests different waveforms for the full track and the visible section. The [Go route](app/api/waveform/route.go) uses `soroi.Fetch` to share one scan of the audio samples across both views.
+
+[Watch the recording with sound](../../assets/soroi-next.mp4) · [English guide](../../docs/next.en-US.md) · [简体中文](../../docs/next.zh-CN.md)
+
+![Selecting, looping and exporting four seconds of Afterglow](../../assets/soroi-next.gif)
 
 ## Run
 
-Use Go 1.24+, Node.js 24 and pnpm 11. From the repository root, run
+Use Go 1.24 or later, Node.js 24 and pnpm 11. From the repository root, run
 
 ```sh
 cd examples/next
@@ -12,21 +16,28 @@ pnpm install --frozen-lockfile
 pnpm dev
 ```
 
-Open [localhost:3000](http://localhost:3000). On a fresh server, **Renders** starts at 1 and **Merged** plus **Cache hits** totals 9. Click **Send 10 requests** within a minute to add ten hits. Select **Coral** or **Lace** to render a different key.
+Open [localhost:3000](http://localhost:3000). The original 24-second [WAV track](app/api/waveform/afterglow-v1.wav) is bundled with the route.
 
-The counters cover all requests to this route in the current Go process. Restarting it clears the cache. The example uses Next.js 16.5.1 with Turbopack and the experimental [route.go convention](https://nextjs.org/docs/app/api-reference/file-conventions/route-go). Keep the repository checkout intact so that the local Go module replacement resolves.
+1. Drag from **4s** to **8s** in the main waveform. Click **+** to zoom in around the selection.
+2. Enable **Loop** and press **Play**. Use **Export clip** to save the four seconds as a WAV file.
+3. Clear the selection and drag in the lower overview. Releasing the pointer loads a new view if the visible range changed.
+
+With focus on the main waveform, **Space** toggles playback. The arrow keys move by 100 ms. Hold **Shift** while moving to extend a selection.
+
+## Read the counters
+
+On a fresh Go process, **Peak scans** reaches 1. If the second view arrives during the scan, **Joined** increases. If the scan has finished, **Cache hits** increases instead. Zooming reuses the [peak index](app/api/waveform/peaks.go) for up to an hour. Playback and clip export read the original samples directly.
+
+The example uses Next.js 16.5.1 with Turbopack and the experimental [Go route convention](https://nextjs.org/docs/app/api-reference/file-conventions/route-go). Keep the repository checkout intact so the local Go module replacement resolves.
 
 ## Verify
 
-From a second terminal in `examples/next`, run the following checks with no other traffic. Set `BASE_URL` if the server uses another port.
+In a second terminal, run the following commands from `examples/next`. Set `BASE_URL` if the server uses another port.
 
 ```sh
 go test -race ./...
 pnpm typecheck
 pnpm test:e2e
-curl -sS -D - -o /dev/null 'http://localhost:3000/api/fractal?preset=spiral'
 ```
 
-To test the compiled route, stop the development server, run `pnpm build && pnpm start` and repeat the checks.
-
-[English guide](../../docs/next.en-US.md) · [简体中文](../../docs/next.zh-CN.md)
+To verify the production build, stop the development server, run `pnpm build && pnpm start` and repeat the HTTP tests.

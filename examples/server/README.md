@@ -1,55 +1,63 @@
-# Skateboard sale over HTTP
+# Product catalog server
 
-100 shoppers check the same skateboard. One stock read reaches the store. At checkout, every purchase is processed separately.
+Visitors follow a shared link to the Retro skateboard while other shoppers browse the catalog. The Go server shares public product details by SKU and limits concurrent catalog calls. The recommendation panel resolves brand names in one GraphQL batch.
 
-## What this demonstrates
-
-| Action | Observed result | Mechanism |
-| --- | --- | --- |
-| Request Retro stock 100 times concurrently | 1 source read, 99 joins | One shared client and `soroi.Fetch` keyed by SKU |
-| Check Runner while Retro loads | Both reads fit in two slots | Joiners share the first slot |
-| Check Court while both slots are busy | HTTP 503, then 200 on an explicit retry | `Executor` rejects excess reads with `ErrQueueFull` |
-| Send 100 purchases for 10 boards | 10 created, 90 sold out | A per-product lock protects inventory |
-| Check Retro another 100 times | All return zero, 100 cache hits, no new reads | Each successful checkout publishes the remaining count with `soroi.Set` |
-
-## Replay
-
-Run from the repository root with Go 1.22 or later. No external services are required.
-
-```sh
-go run ./examples/server
-```
-
-```text
-soroi  /  SKATEBOARD SALE                                 LOCAL HTTP
---------------------------------------------------------------------
-RETRO     100 requests   99 merged   1 source read
-RUNNER    Second SKU admitted   2/2 slots busy
-COURT     HTTP 503   retry 200 after release
-CHECKOUT  100 buyers   10 sold   90 declined
-RETRO     0 left   100 cache hits   0 extra reads
-```
-
-[The replay](replay.go) starts a loopback HTTP server and pauses two source reads with channels to make contention reproducible. The numbers describe this controlled workload. They do not measure throughput.
-
-## Try the same handlers
+Run from the repository root with Go 1.22 or later. The product and brand sources use local data.
 
 ```sh
 go run ./examples/server -port 8080
 ```
 
-In a second terminal, run these requests within one minute of each other.
+## Product details and concurrency
+
+Open [Product details](http://127.0.0.1:8080/) and select **Run traffic**. The [replay](replay.go) makes overlapping HTTP requests to a fresh instance of the [product API](catalog.go). Only this run adds 500 ms of catalog latency. The browser plays back sampled counters at a slower pace.
+
+![Product traffic, shared reads and bounded concurrency](../../assets/soroi-server.gif)
+
+[Watch the product API recording](../../assets/soroi-server.mp4)
+
+On a fresh live server, request the same product twice within a minute. The second request hits the cache. The replay uses a separate cache.
 
 ```sh
-curl -s http://127.0.0.1:8080/stock/retro
-curl -s http://127.0.0.1:8080/stock/retro
-curl -s -X POST http://127.0.0.1:8080/buy/retro
-curl -s http://127.0.0.1:8080/stock/retro
+curl -s http://127.0.0.1:8080/products/retro
+curl -s http://127.0.0.1:8080/products/retro
 curl -s http://127.0.0.1:8080/stats
 ```
 
-The counts are `10`, `10`, `9`, `9`. The stats show one source read and two hits. The live server uses the same [stock and checkout handlers](sale.go) without pausing the source. Restart to reset the three products.
+```json
+{"sku":"retro","name":"Retro","description":"A maple deck with a mellow concave for cruising city streets.","width":8.25}
+{"sku":"retro","name":"Retro","description":"A maple deck with a mellow concave for cruising city streets.","width":8.25}
+{"Reads":1,"Merged":0,"Hits":1,"Active":0,"Queued":0,"Rejected":0}
+```
 
-This is a single-process example. Every POST attempts a separate purchase. A deployed service needs durable conditional stock updates and idempotency for retries. The read budget limits simultaneous source calls, independently of request rate.
+The executor admits two concurrent product loads and queues one. Further distinct cold loads receive HTTP 503 with `Retry-After: 1`. A cache hit or a caller joining a pending load needs no extra slot.
 
-[English guide](../../docs/server.en-US.md) · [简体中文](../../docs/server.zh-CN.md) · [Tests](server_test.go)
+## GraphQL recommendations
+
+Open [GraphQL](http://127.0.0.1:8080/graphql.html) and select **Run query**. The [brand resolvers](graphql.go) use a request-scoped `Batcher.LoadMany`. Runner and Drift share one brand ID.
+
+![Four product cards share one brand directory lookup](../../assets/soroi-server-graphql.gif)
+
+[Watch the GraphQL recording](../../assets/soroi-server-graphql.mp4)
+
+```sh
+curl -s http://127.0.0.1:8080/graphql \
+  -H 'Content-Type: application/json' \
+  -d '{"query":"{ related(sku: \"retro\") { name brand } }"}'
+```
+
+```json
+{
+  "data": {
+    "related": [
+      {"brand":"Arc","name":"Runner"},
+      {"brand":"Field","name":"Court"},
+      {"brand":"Arc","name":"Drift"},
+      {"brand":"North","name":"Ridge"}
+    ]
+  },
+  "extensions": {"batches":1,"keys":3}
+}
+```
+
+[English guide](../../docs/server.en-US.md) · [简体中文](../../docs/server.zh-CN.md) · [Product tests](catalog_test.go) · [GraphQL tests](graphql_test.go)

@@ -27,22 +27,33 @@ go get github.com/Waterkyuu/soroi
 
 ## ¿Por qué usar soroi?
 
-Si te gustan la gestión del estado de las consultas de TanStack Query, la deduplicación de solicitudes de singleflight, la caché en memoria de Otter, las cargas por lotes de dataloadgen, las esperas progresivas de retry-go o el control de concurrencia de semaphore, te gustará soroi ❤️.
+Si te gustan la gestión del estado de las consultas de tanstack query, la deduplicación de solicitudes de singleflight, la caché en memoria de otter, las cargas por lotes de dataloader, las esperas progresivas de retry-go o el control de concurrencia de semaphore, te gustará soroi ❤️.
 
 Es una biblioteca de consultas todo en uno para Go, rápida, potente y ligera. Te ofrece herramientas para gestionar consultas, reintentar solicitudes fallidas, agrupar solicitudes duplicadas, consultar datos periódicamente y actualizarlos de forma automática.
 
 | Biblioteca | Función principal | Cómo lo hace soroi |
 | --- | --- | --- |
-| TanStack Query | Gestiona consultas, mutaciones y actualizaciones en segundo plano | `Query` comparte el estado y `Mutation` puede actualizar consultas relacionadas después de escribir. |
+| tanstack query | Gestiona consultas, mutaciones y actualizaciones en segundo plano | `Query` comparte el estado y `Mutation` puede actualizar consultas relacionadas después de escribir. |
 | singleflight | Agrupa llamadas simultáneas con la misma clave | `Fetch` y `Query` comparten una carga en curso para la misma clave. |
-| Otter v2 | Carga, actualiza y caduca datos en caché | `StaleTime` controla la vigencia, `MaxAge` limita la antigüedad y `GCTime` elimina entradas inactivas. |
-| Ristretto | Gestiona la admisión y expulsión según un presupuesto de coste | `MaxEntries` limita el número de entradas con expulsión LRU. |
-| dataloadgen | Agrupa lecturas con un DataLoader genérico | `Batcher` agrupa claves distintas y `LoadMany` devuelve los resultados en el orden original. |
+| otter v2 | Carga, actualiza y caduca datos en caché | `StaleTime` controla la vigencia, `MaxAge` limita la antigüedad y `GCTime` elimina entradas inactivas. |
+| ristretto | Gestiona la admisión y expulsión según un presupuesto de coste | `MaxEntries` limita el número de entradas con expulsión LRU. |
+| dataloader | Agrupa consultas por clave en una sola petición | `Batcher` agrupa claves distintas y `LoadMany` devuelve los resultados en el orden original. |
 | gocache | Encadena varios almacenes de caché | `SharedStore` combina la caché local con un almacén compartido como Redis. |
 | retry-go | Reintenta operaciones con esperas progresivas | `RetryIf` elige los errores y `RetryDelay` controla la espera. |
 | semaphore | Limita el acceso simultáneo a un recurso | `Executor` limita las tareas activas y en cola. |
 
-Imagina que 100 personas consultan a la vez las existencias del mismo monopatín. Si los controladores comparten cliente y clave, una sola lectura sirve a las 100 solicitudes. Cuando se confirma una compra y se publica la cantidad restante, el siguiente comprador ya ve el dato actualizado.
+Cuando varias personas abren el mismo enlace a un producto, el servidor Go agrupa las consultas por SKU y lee el catálogo una sola vez. Las siguientes visitas reutilizan la descripción y las especificaciones en caché.
+
+### Rendimiento
+
+Las [pruebas de v0.4.0](https://github.com/Waterkyuu/soroi/releases/tag/v0.4.0) usaron 8 workers y la política de caché predeterminada. Se midieron por separado las lecturas y las sobrescrituras de valores ya almacenados en caché.
+
+| Operación | 1 clave compartida | 1024 claves |
+| --- | ---: | ---: |
+| Lectura (`Get`) | **3.561 ns/op** (280.82 M ops/s) | **5.8815 ns/op** (170.02 M ops/s) |
+| Sobrescritura (`Set`) | **203.55 ns/op** (4.91 M ops/s) | **42.56 ns/op** (23.50 M ops/s) |
+
+<sub>Apple M3 Pro · Go 1.27.1 · Mediana de cuatro ejecuciones de 300 ms. Las tasas indican el rendimiento total de los 8 workers.</sub>
 
 ## Funciones
 
@@ -182,19 +193,25 @@ Cada una de las 10.000 luces de Swarm tiene su propia suscripción. Todas compar
 
 <sub>Este servidor utiliza el paquete net/http de Go.</sub>
 
-La venta de monopatines agrupa 100 consultas de existencias en una lectura y procesa cada compra por separado. Cuando se agota el último monopatín, las 100 consultas siguientes se resuelven desde la caché.
+La [API de productos](./examples/server/) comparte las lecturas de cada SKU con `soroi.Fetch`. El `Executor` admite dos consultas simultáneas al catálogo y una en espera. Si la cola está llena, una solicitud para otro SKU sin datos en caché recibe **HTTP 503**. Los aciertos de caché y las solicitudes que se unen a una lectura en curso no ocupan plazas adicionales.
 
-![Una lectura para 100 consultas y 100 aciertos de caché al agotarse las existencias](./assets/soroi-server.gif)
+![Consultas de productos, aciertos de caché y límite de concurrencia](./assets/soroi-server.gif)
+
+#### Recomendaciones con GraphQL
+
+Los cuatro productos recomendados pertenecen a tres marcas. Los resolvers de Go reúnen los identificadores de marca, llaman a `Batcher.LoadMany` una vez y devuelven los nombres en el orden de los productos.
+
+![Una sola consulta de marcas para cuatro fichas de producto](./assets/soroi-server-graphql.gif)
 
 #### Next.js 16.5
 
-Si te dedicas al desarrollo frontend y te gusta Next.js, puedes usar soroi en Next.js 16.5. Aquí tienes un ejemplo.
+<sub>La página utiliza Next.js 16.5.1 y TypeScript, y la ruta está escrita en Go.</sub>
 
-<sub>La página utiliza Next.js 16.5.1 y TypeScript, y la ruta está escrita en Go. · <a href="https://nextjs.org/blog/native-languages-in-nextjs">Native Languages in Next.js</a></sub>
+En el [editor de formas de onda](./examples/next/), selecciona el intervalo de 4 a 8 segundos, amplíalo, escúchalo en bucle y expórtalo en WAV. La ruta en Go **analiza la pista una sola vez**. Gracias a `soroi.Fetch`, la vista general y la vista detallada comparten el índice de picos incluso al cambiar el zoom.
 
-Fractal lab conecta una página en TypeScript con una ruta experimental en Go. Ante diez solicitudes simultáneas del mismo conjunto de Julia, Go **genera el PNG una sola vez**. Otras diez solicitudes durante el minuto siguiente se sirven desde la caché.
+![Selección y reproducción en bucle de cuatro segundos de audio con un solo análisis](./assets/soroi-next.gif)
 
-![Una imagen generada y diez aciertos de caché en Fractal lab](./assets/soroi-next.gif)
+[Ver con sonido](./assets/soroi-next.mp4)
 
 ### Servicio local en Go
 
@@ -206,24 +223,37 @@ Disk Inspector conecta una interfaz React con un servicio local en Go a través 
 
 ### MCP
 
-<sub>El servidor y el cliente utilizan el SDK de Go para MCP v1.8.0.</sub>
+<sub>El servidor y el cliente utilizan el SDK de Go para MCP v1.9.0.</sub>
 
-PR Mission Control ejecuta en memoria un servidor y un cliente de Model Context Protocol con datos simulados de integración continua. No requiere credenciales.
+**[Asistente de revisión de PR](./examples/mcp/)**
+
+¿Qué bloquea la PR #42? La prueba de integración agotó el tiempo de espera al conectarse a la base de datos. Cuando se restablece el servicio, el revisor pide al asistente que repita la prueba y le avise si puede fusionar la PR.
 
 #### Servidor MCP
 
-El servidor responde a 40 llamadas a `get_pr_checks` y `get_failed_jobs` con una sola lectura del informe de CI de la PR #42.
+El panel de estado y las dos herramientas de diagnóstico comparten **una sola lectura del informe de CI**. Cuando CI acepta la nueva ejecución, el servidor invalida el informe anterior y el panel muestra `RUNNING`.
+
+```mermaid
+flowchart LR
+    readiness[get_merge_readiness] --> fetch["soroi.Fetch"]
+    failures[get_failed_checks] --> fetch
+    fetch -->|Cargar informe| ci["CI API"]
+    rerun[rerun_failed_checks] --> ci
+    ci -->|Nueva ejecución aceptada| invalidate["soroi.Client.Invalidate"]
+```
 
 #### Cliente MCP
 
-Cuando la PR #42 supera las comprobaciones, el cliente vuelve a leer el recurso una sola vez para los 100 suscriptores. La PR #43 se mantiene sin cambios.
+Al terminar, el panel y la tarea de seguimiento comparten **una sola lectura del recurso MCP**. El asistente comprueba la aprobación y los posibles conflictos antes de confirmar que la PR se puede fusionar.
 
-```text
-SERVER  PR #42   40 calls across 2 tools   1 CI read
-CHECKS  PR #42   FAILED   lint, unit
-CLIENT  PR #42   100 watchers   1 resources/read
-UPDATE  PR #42   PASSED   1 refresh   100 watchers updated
-OTHER   PR #43   0 refreshes
+```mermaid
+flowchart TD
+    updated["notifications/resources/updated"] --> invalidate["cache.Invalidate(uri)"]
+    invalidate --> read["resources/read × 1"]
+    read --> panel["Panel de estado"]
+    read --> task["Tarea de seguimiento"]
+    task -->|PASSED| readiness[get_merge_readiness]
+    task -->|FAILED| failures[get_failed_checks]
 ```
 
 ### Redis

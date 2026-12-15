@@ -1,10 +1,9 @@
-// Command server replays a skateboard sale or serves the same stock API on localhost.
+// Command server samples product traffic or serves a product catalog on localhost.
 package main
 
 import (
 	"context"
 	"embed"
-	"encoding/json"
 	"flag"
 	"fmt"
 	"io/fs"
@@ -29,7 +28,7 @@ func run(port uint) error {
 	if port == 0 {
 		return replay(context.Background(), os.Stdout)
 	}
-	s, err := newSale()
+	s, err := newCatalog(readProduct)
 	if err != nil {
 		return err
 	}
@@ -40,7 +39,7 @@ func run(port uint) error {
 		ReadHeaderTimeout: 5 * time.Second,
 	}
 	fmt.Printf(
-		"Open the skateboard sale replay at http://%s/\nGET /stock/retro   POST /buy/retro   GET /stats\n",
+		"Open the catalog dashboard at http://%s/\nGET /products/retro   GET /stats   POST /graphql\n",
 		server.Addr,
 	)
 	return server.ListenAndServe()
@@ -51,9 +50,10 @@ func run(port uint) error {
 //go:embed web
 var page embed.FS
 
-// dashboard isolates replay traffic from purchases made through the persistent API.
-func dashboard(s *sale) http.Handler {
-	mux := s.routes(readStock)
+// dashboard isolates replay traffic from the live catalog cache.
+func dashboard(s *catalog) http.Handler {
+	mux := s.routes()
+	mux.Handle("POST /graphql", s.graphQL())
 	files, err := fs.Sub(page, "web")
 	if err != nil {
 		panic(err)
@@ -71,8 +71,7 @@ func dashboard(s *sale) http.Handler {
 			http.Error(w, "The replay did not finish. Try again.", http.StatusServiceUnavailable)
 			return
 		}
-		w.Header().Set("Content-Type", "application/json")
-		_ = json.NewEncoder(w).Encode(report)
+		writeJSON(w, report)
 	})
 	return mux
 }

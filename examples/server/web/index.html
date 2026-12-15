@@ -3,10 +3,10 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>soroi · Skateboard sale</title>
+    <title>soroi · Product details</title>
     <link rel="icon" href="data:," />
-    <link rel="stylesheet" href="sale.css" />
-    <script defer src="replay.js"></script>
+    <link rel="stylesheet" href="catalog.css" />
+    <script defer src="catalog.js"></script>
   </head>
   <body>
     <main>
@@ -23,61 +23,46 @@
         >
           <path d="m2 10 16-8 16 8-16 8zM2 18l16 8 16-8M2 26l16 8 16-8" />
         </svg>
-        <b>soroi</b><span class="divider">/</span><span>Skateboard sale</span>
-        <small class="tag">HTTP replay</small>
-        <button id="screen" aria-label="Toggle fullscreen" title="Fullscreen">
-          <svg viewBox="0 0 24 24" width="20" fill="none" stroke="currentColor" stroke-width="2">
-            <path d="M8 4H4v4m12-4h4v4M4 16v4h4m12-4v4h-4" />
-          </svg>
-        </button>
-        <button id="play">Play sale</button>
+        <b>soroi</b><span class="divider">/</span> Catalog API
+        <nav>
+          <a href="/" aria-current="page">Product details</a>
+          <a href="/graphql.html">GraphQL</a>
+        </nav>
+        <button id="run">Run traffic</button>
       </header>
-      <section class="hero">
-        <div aria-live="polite">
-          <small id="eyebrow">Skateboard drop &nbsp; / &nbsp; Go HTTP server</small>
-          <h1 id="title">100 buyers. <em>10 boards.</em></h1>
-          <p id="caption">Follow a flash sale from the first stock check to the last board.</p>
+      <section aria-live="polite">
+        <div>
+          <code>GET /products/{sku}</code>
+          <h1>One popular <em>product.</em></h1>
+          <p>A shared link brings visitors to Retro while other shoppers browse the catalog.</p>
         </div>
-        <div class="product">
-          <img src="retro.svg" alt="Retro skateboard with a lime soroi deck and four white wheels" />
-          <div class="stock">
-            <small>Retro</small><strong id="left">10 left</strong>
-            <div id="gauge"></div>
-          </div>
-        </div>
+        <img src="retro.svg" alt="Retro skateboard" />
       </section>
-      <section class="board" aria-label="Request flow">
-        <div class="metrics">
-          <div><small></small><b></b></div>
-          <div><small></small><b></b></div>
-          <div><small></small><b></b></div>
-        </div>
-        <svg class="flow" viewBox="0 0 1140 142" aria-hidden="true">
-          <defs>
-            <pattern id="paper" width="16" height="16" patternUnits="userSpaceOnUse">
-              <circle cx="8" cy="8" r=".9" fill="#303436" />
-            </pattern>
-          </defs>
-          <rect width="1140" height="142" fill="url(#paper)" />
-          <g id="wires"></g>
-          <g id="people"></g>
-          <g id="center"></g>
-          <g id="target"></g>
-        </svg>
-        <div class="labels"><code></code><code></code><code></code></div>
-      </section>
-      <nav aria-label="Replay chapters">
-        <button disabled>Merge</button><button disabled>Capacity</button><button disabled>Retry</button>
-        <button disabled>Checkout</button><button disabled>Cache</button>
-      </nav>
+      <div class="board">
+        <article>
+          <h2>HTTP requests <strong id="requests">0</strong></h2>
+          <div id="visits"></div>
+        </article>
+        <article>
+          <h2>soroi.Fetch</h2>
+          <dl>
+            <div><dt>Catalog reads</dt><dd id="reads">0</dd></div>
+            <div><dt>Merged</dt><dd id="merged">0</dd></div>
+            <div><dt>Cache hits</dt><dd id="hits">0</dd></div>
+          </dl>
+        </article>
+        <article>
+          <h2>soroi.Executor</h2>
+          <div class="capacity">Active reads <b id="active">0 / 2</b></div>
+          <div id="slots"><i></i><i></i></div>
+          <div class="capacity">Queued <b id="queued">0 / 1</b></div>
+          <div id="queue"><i></i></div>
+          <div class="capacity busy">HTTP 503 <b id="busy">0</b></div>
+        </article>
+      </div>
       <footer>
-        <button id="restart" disabled aria-label="Restart replay">
-          <svg width="19" viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="2">
-            <path d="M4 10a8 8 0 1 1 1.7 7M4 3v7h7" />
-          </svg>
-        </button>
-        <time>00:00 / 00:20</time>
-        <span id="status" role="status">Ready to run on localhost</span>
+        <progress max="1" value="0" aria-label="Playback"></progress>
+        <span role="status">Local HTTP replay</span>
       </footer>
     </main>
   </body>

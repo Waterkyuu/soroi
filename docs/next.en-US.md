@@ -1,12 +1,12 @@
-# Serve a PNG from a Next.js Go route
+# Share waveform analysis in a Next.js Go route
 
 [简体中文](next.zh-CN.md)
 
-Fractal lab requests the same Julia set ten times. The Go route uses soroi to render and encode one PNG, then returns the bytes to each caller. Switch presets to see which requests can share work.
+The [waveform editor](../examples/next/) shows a 24-second track and a zoomed-in section. Each view needs a different number of peaks over a different time range. The Go route scans the audio once and uses the same peak index to draw both views.
 
-## Complete example
+## Run the editor
 
-Run [Fractal lab](../examples/next/) from the repository root with Go 1.24 or later, Node.js 24 and pnpm 11. [Next.js 16.5.1](https://nextjs.org/docs/app/api-reference/file-conventions/route-go) treats Go routes as experimental. The example enables `experimental.goRoutes` and sets `turbopack.root` to the repository root so that Turbopack can resolve the local soroi module in `../..`.
+Use Go 1.24 or later, Node.js 24 and pnpm 11. From the repository root, run
 
 ```sh
 cd examples/next
@@ -14,71 +14,62 @@ pnpm install --frozen-lockfile
 pnpm dev
 ```
 
-Open [localhost:3000](http://localhost:3000) on a fresh server. The page requests `GET /api/fractal?preset=spiral` ten times. The table shows one browser run with no other traffic. Complete all three actions within one minute.
+Open [localhost:3000](http://localhost:3000). Drag across seconds 4–8 of the main waveform, zoom in with **+**, enable **Loop** and press **Play**. Zoom out twice and select **Export clip**. The resulting WAV contains the original 96,000 samples from that interval.
 
-| Action | Renders | Merged | Cache hits |
+The [recording with sound](../assets/soroi-next.mp4) shows a fresh production process with no other traffic.
+
+| Action | Peak scans | Joined | Cache hits |
 | --- | ---: | ---: | ---: |
-| Open the page | 1 | 5 | 4 |
-| Click **Send 10 requests** | 1 | 5 | 14 |
-| Select **Coral** | 2 | 10 | 18 |
+| Open the overview and the 2× detail view | 1 | 1 | 0 |
+| Select the clip and zoom to 4× | 1 | 1 | 1 |
+| Zoom back to 2× and then 1× | 1 | 1 | 3 |
+| Export the clip | 1 | 1 | 3 |
 
-Requests arriving during a render join it. Later requests reuse the finished PNG. The split varies with scheduling. For the first batch, **Merged** and **Cache hits** add up to nine.
+A request that arrives during analysis joins the scan. If the scan finishes first, the second request counts as a cache hit. The counters come from `client.Stats()` and include every caller in the Go process.
 
-## Usage
+## Verify the HTTP responses
 
-### Share one client across requests
+On a fresh server, run both commands before opening the page. Both responses use `Cache-Control: no-store`.
 
-In [route.go](../examples/next/app/api/fractal/route.go), Next.js calls the exported `GET` function. The handler captures one client at package initialization. Creating it performs no rendering or network I/O. The Go process owns the client for its lifetime. In [tests](../examples/next/app/api/fractal/route_test.go), each test owns and closes its own client.
-
-```go
-var serveFractal = newHandler(soroi.NewClient(soroi.Options{StaleTime: time.Minute}))
-
-// GET serves a Julia set through the Next.js App Router.
-func GET(w http.ResponseWriter, r *http.Request) {
-	serveFractal(w, r)
-}
+```sh
+curl -fsS 'http://localhost:3000/api/waveform?start=4000&end=8000&bins=4'
+curl -fsS 'http://localhost:3000/api/waveform?start=4000&end=8000&bins=2'
 ```
 
-### Cache the encoded image by preset
+The second view combines each pair of bins by taking the larger amplitude. Only `hits` increases.
 
-Inside `newHandler`, the validated preset selects a complex constant `c` for the [renderer](../examples/next/app/api/fractal/render.go). The fixed dimensions and palette leave only three possible keys. `soroi.Fetch` infers `[]byte` from the loader and waits for the result. The handler treats the returned bytes as immutable.
+```jsonl
+{"duration":24000,"peaks":[25861,24622,21733,18743],"scans":1,"hits":0,"merged":0}
+{"duration":24000,"peaks":[25861,21733],"scans":1,"hits":1,"merged":0}
+```
+
+## Choose the cache key
+
+The [page](../examples/next/app/page.tsx) requests 180 bins for the full track and 480 for the first 12 seconds. In the [Go route](../examples/next/app/api/waveform/route.go), both requests use the track version as the key. The [analyzer](../examples/next/app/api/waveform/peaks.go) takes the largest absolute sample value in each millisecond. The handler reads the requested slice of this immutable index and reduces it to the display width.
 
 ```go
-data, err := soroi.Fetch(
+peaks, err := soroi.Fetch(
 	r.Context(),
 	client,
-	preset,
-	func(ctx context.Context) ([]byte, error) {
-		return render(ctx, c)
-	},
+	"afterglow-v1",
+	func(ctx context.Context) ([]int, error) { return scan(ctx, pcm) },
 )
 if err != nil {
 	if r.Context().Err() == nil {
-		http.Error(w, "render failed", http.StatusInternalServerError)
+		http.Error(w, "analysis failed", http.StatusInternalServerError)
 	}
 	return
 }
+display := reduce(peaks[start:end], bins)
 ```
 
-The request context lets a disconnected caller stop waiting. The renderer checks the shared load context between rows. An unknown or missing preset returns HTTP 400 before any cache lookup. A render failure returns HTTP 500 to a connected caller.
+The route shares a single client with `StaleTime: time.Hour`. A new range or resolution reuses a fresh index. Changing the source audio or analysis algorithm requires a new key. Restarting the process clears the cache and counters. Separate instances maintain independent caches.
 
-### Verify reuse over HTTP
+## Request limits
 
-On a fresh server, run these commands before opening the page. Each response has `Cache-Control: no-store`, so both requests reach Go.
+- `GET /api/waveform` accepts integer millisecond bounds `0 <= start < end <= 24000`. The range includes `start` and excludes `end`. The default covers the full track.
+- `bins` ranges from 1 to `min(1024, end-start)` and defaults to `min(512, end-start)`. Each JSON peak is an integer from 0 to 32768.
+- `format=wav` serves the original samples for playback or export and skips peak analysis. The route assumes the bundled 24 kHz, 16-bit mono PCM file with a 44-byte header. It accepts no uploads.
+- Invalid ranges, invalid waveform bin counts and unsupported formats return HTTP 400. Analysis failures return HTTP 500 to connected callers.
 
-```sh
-curl -sS -D - -o /dev/null 'http://localhost:3000/api/fractal?preset=spiral'
-curl -sS -D - -o /dev/null 'http://localhost:3000/api/fractal?preset=spiral'
-```
-
-| Header from `client.Stats()` | First response | Second response |
-| --- | ---: | ---: |
-| `X-Soroi-Loads` | 1 | 1 |
-| `X-Soroi-Merged` | 0 | 0 |
-| `X-Soroi-Hits` | 0 | 1 |
-
-## Behavior and limitations
-
-The counters cover all presets and callers of this client. After one minute, the next request for that key starts another render. A process restart or development rebuild resets the in-memory cache and counters. Separate instances render independently. If callers can choose image dimensions or palettes, include them in the key and bound the number of retained entries.
-
-See [query options](query-options.en-US.md) for freshness policies and [cache management](cache.en-US.md) for retention limits.
+[Next.js 16.5.1](https://nextjs.org/docs/app/api-reference/file-conventions/route-go) treats Go routes as experimental. The [configuration](../examples/next/next.config.ts) enables `experimental.goRoutes` and sets `turbopack.root` to the repository root so the local soroi module resolves.

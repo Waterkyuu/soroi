@@ -27,22 +27,33 @@ go get github.com/Waterkyuu/soroi
 
 ## 为什么用 soroi？
 
-如果你喜欢 TanStack Query 的查询状态管理、singleflight 的请求合并、Otter 的内存缓存、dataloadgen 的批量加载、retry-go 的重试退避，或 semaphore 的并发控制，你也会喜欢 soroi ❤️。
+如果你喜欢 tanstack query 的查询状态管理、singleflight 的请求合并、otter 的内存缓存、dataloader 的批量加载、retry-go 的重试退避，或 semaphore 的并发控制，你也会喜欢 soroi ❤️。
 
 它是一个快速、强大且轻量的一体化 Go 查询库，提供丰富的工具，帮你管理应用中的数据查询、失败重试、请求合并、轮询和自动刷新。
 
 | 库 | 主要做法 | soroi 中的对应能力 |
 | --- | --- | --- |
-| TanStack Query | 管理查询、写入和后台刷新 | `Query` 让多个订阅者共享状态，`Mutation` 可在写入成功后刷新关联查询。 |
+| tanstack query | 管理查询、写入和后台刷新 | `Query` 让多个订阅者共享状态，`Mutation` 可在写入成功后刷新关联查询。 |
 | singleflight | 同一个键的并发调用共享一次执行 | `Fetch` 和 `Query` 同时请求同一个键时，只触发一次加载。 |
-| Otter v2 | 自动加载、刷新和清理过期数据 | `StaleTime` 控制新鲜期，`MaxAge` 限制数据年龄，`GCTime` 清理闲置条目。 |
-| Ristretto | 按成本预算管理缓存准入和淘汰 | `MaxEntries` 按条目数限制容量，使用 LRU 淘汰。 |
-| dataloadgen | 用泛型 DataLoader 批量加载数据 | `Batcher` 合并不同键的请求，`LoadMany` 按输入顺序返回结果。 |
+| otter v2 | 自动加载、刷新和清理过期数据 | `StaleTime` 控制新鲜期，`MaxAge` 限制数据年龄，`GCTime` 清理闲置条目。 |
+| ristretto | 按成本预算管理缓存准入和淘汰 | `MaxEntries` 按条目数限制容量，使用 LRU 淘汰。 |
+| dataloader | 将多次单键查询合并为一次批量查询 | `Batcher` 合并不同键的请求，`LoadMany` 按输入顺序返回结果。 |
 | gocache | 将多个缓存存储串联起来 | 通过 `SharedStore` 将本地缓存与 Redis 等共享存储配合使用。 |
 | retry-go | 为失败的操作设置重试和退避策略 | `RetryIf` 指定哪些错误可以重试，`RetryDelay` 控制重试间隔。 |
 | semaphore | 限制同时访问资源的任务数 | `Executor` 同时限制并发数和排队数。 |
 
-假设 100 位顾客同时查看同一款滑板的库存。只要各个请求共用一个客户端和同一个库存键，就只需查一次库存，另外 99 个请求共享结果。结账后把剩余数量写入缓存，下一位顾客就能看到最新库存。
+一条商品链接被分享后，许多人同时打开同一个详情页。Go 服务按 SKU 合并请求，只查一次商品目录。后续访客可以直接复用缓存中的商品介绍和规格。
+
+### 性能
+
+[v0.4.0 基准测试](https://github.com/Waterkyuu/soroi/releases/tag/v0.4.0)采用默认缓存策略，使用 8 个并发 worker，分别测试预热后的缓存命中读取和覆盖写入。
+
+| 操作 | 1 个热点键 | 1,024 个键 |
+| --- | ---: | ---: |
+| 读取 (`Get`) | **3.561 ns/op** (280.82 M ops/s) | **5.8815 ns/op** (170.02 M ops/s) |
+| 写入 (`Set`) | **203.55 ns/op** (4.91 M ops/s) | **42.56 ns/op** (23.50 M ops/s) |
+
+<sub>Apple M3 Pro · Go 1.27.1 · 每项测试运行 4 次，每次 300 ms，取中位数。表中速率为 8 个 worker 的总吞吐量。</sub>
 
 ## 功能
 
@@ -182,19 +193,25 @@ Swarm 把 10,000 个独立订阅画成 10,000 个光点。启动时只加载**�
 
 <sub>本示例使用 Go 标准库的 net/http 构建 Web 服务器。</sub>
 
-滑板抢购服务把 100 次库存查询合并为一次读取，每笔订单单独处理。滑板售罄后，接下来的 100 次查询全部命中缓存。
+[商品详情服务](./examples/server/)用 `soroi.Fetch` 合并同一 SKU 的读取。`Executor` 允许两个商品同时回源，另一个排队。队列满时，新的未缓存商品请求会收到 **HTTP 503**。命中缓存或加入已有读取的请求不占用额外名额。
 
-![100 个库存查询合并为一次读取，售罄后再查 100 次全部命中缓存](./assets/soroi-server.gif)
+![商品详情请求合并、缓存命中与回源并发控制](./assets/soroi-server.gif)
+
+#### GraphQL 商品推荐
+
+4 件推荐商品来自 3 个品牌。Go 服务端的字段解析器收集品牌 ID，通过一次 `Batcher.LoadMany` 批量查询品牌目录，再按商品顺序返回品牌名称。
+
+![4 张商品卡片只需查询一次品牌目录](./assets/soroi-server-graphql.gif)
 
 #### Next.js 16.5
 
-如果你是前端开发者，也喜欢 Next.js，那么你可以在 Next.js 16.5 中使用 soroi。下面就是一个例子。
+<sub>本示例使用 Next.js 16.5.1 和 TypeScript 构建页面，使用 Go 编写路由。</sub>
 
-<sub>本示例使用 Next.js 16.5.1 和 TypeScript 构建页面，使用 Go 编写路由。 · <a href="https://nextjs.org/blog/native-languages-in-nextjs">Native Languages in Next.js</a></sub>
+在[音频波形编辑器](./examples/next/)里选中第 4 到第 8 秒，放大波形、循环试听，再导出 WAV 片段。Go 路由**只扫描一次整条音轨**。全曲概览和局部波形通过 `soroi.Fetch` 共享同一份峰值索引，缩放时也能复用。
 
-在 Fractal lab 中，同时向实验性的 Go 路由请求同一幅 Julia 集图像 10 次，后端只需**计算并生成一张 PNG**。一分钟内再发 10 个请求，全部命中缓存。
+![选取并循环试听 4 秒音频，多次缩放后整曲扫描次数仍为 1](./assets/soroi-next.gif)
 
-![Fractal lab 展示一次渲染和后续十次缓存命中](./assets/soroi-next.gif)
+[观看有声录屏](./assets/soroi-next.mp4)
 
 ### 本地 Go 服务
 
@@ -206,24 +223,37 @@ Disk Inspector 的五个面板共用一次目录扫描。打开第二个窗口�
 
 ### MCP
 
-<sub>本示例使用 MCP Go SDK v1.8.0 构建服务端和客户端。</sub>
+<sub>本示例使用 MCP Go SDK v1.9.0 构建服务端和客户端。</sub>
 
-PR Mission Control 在内存中运行 Model Context Protocol 服务端和客户端，使用模拟的 CI 数据，无需凭证。
+**[PR 审查助手](./examples/mcp/)**
+
+PR #42 为什么不能合并？助手发现集成测试连接数据库超时。数据库恢复后，审查者让助手重跑失败的检查，并在完成后告知能否合并。
 
 #### MCP 服务端
 
-服务端只读取一次 PR #42 的 CI 报告，就能响应 `get_pr_checks` 和 `get_failed_jobs` 两个工具的共 40 次调用。
+状态面板和两个诊断工具共用同一份报告，排查期间只需**读取一次 CI 报告**。CI 接受重跑请求后，服务端立即使旧报告失效，面板随即显示 `RUNNING`。
+
+```mermaid
+flowchart LR
+    readiness[get_merge_readiness] --> fetch["soroi.Fetch"]
+    failures[get_failed_checks] --> fetch
+    fetch -->|加载报告| ci["CI API"]
+    rerun[rerun_failed_checks] --> ci
+    ci -->|已接受重跑请求| invalidate["soroi.Client.Invalidate"]
+```
 
 #### MCP 客户端
 
-PR #42 通过检查后，客户端只刷新一次资源，就能更新全部 100 个订阅者。PR #43 的订阅者不受影响。
+重跑结束时，面板和跟踪任务只需**读取一次 MCP 资源**。助手再核对审批结果和合并冲突，给出能否合并的结论。
 
-```text
-SERVER  PR #42   40 calls across 2 tools   1 CI read
-CHECKS  PR #42   FAILED   lint, unit
-CLIENT  PR #42   100 watchers   1 resources/read
-UPDATE  PR #42   PASSED   1 refresh   100 watchers updated
-OTHER   PR #43   0 refreshes
+```mermaid
+flowchart TD
+    updated["notifications/resources/updated"] --> invalidate["cache.Invalidate(uri)"]
+    invalidate --> read["resources/read × 1"]
+    read --> panel["状态面板"]
+    read --> task["跟踪任务"]
+    task -->|PASSED| readiness[get_merge_readiness]
+    task -->|FAILED| failures[get_failed_checks]
 ```
 
 ### Redis

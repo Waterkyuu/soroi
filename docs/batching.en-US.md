@@ -61,6 +61,8 @@ bulk calls: 2
 
 The two rows for 43 share a lookup. `LoadMany` splits three distinct keys into two batches and dispatches the final partial batch without waiting an hour. The deliberately long `Wait` makes that behavior visible. Use a short collection window for independent `Load` calls.
 
+In the [GraphQL recommendations example](../examples/server/), four product cards reference three distinct brand IDs. Field resolvers collect the IDs for one `LoadMany` call and receive brand names in card order.
+
 <details>
 <summary>Complete example · main.go</summary>
 

@@ -51,9 +51,9 @@ func main() {
 	}, &reviewSource{wait: waitForReview})
 	mygo.App.WhenReady(func() {
 		window := mygo.NewWindow(mygo.WindowOptions{
-			Title:          "soroi · Project directory",
-			Width:          860,
-			Height:         538,
+			Title:          "soroi · Desktop examples",
+			Width:          960,
+			Height:         600,
 			UseContentSize: true,
 			MinWidth:       680,
 			MinHeight:      538,

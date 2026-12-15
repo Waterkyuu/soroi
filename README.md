@@ -27,22 +27,33 @@ go get github.com/Waterkyuu/soroi
 
 ## Why use soroi?
 
-If you like how TanStack Query manages query state, singleflight merges duplicate requests, Otter caches data in memory, dataloadgen batches reads, retry-go backs off between retries, or semaphore limits concurrency, you’ll like soroi ❤️.
+If you like how tanstack query manages query state, singleflight merges duplicate requests, otter caches data in memory, dataloader batches reads, retry-go backs off between retries, or semaphore limits concurrency, you’ll like soroi ❤️.
 
 It’s a fast, powerful, and lightweight all-in-one query library for Go. It gives you the tools to manage queries, retry failed requests, merge duplicate requests, poll for updates, and refresh data automatically.
 
 | Library | What it does | How soroi handles it |
 | --- | --- | --- |
-| TanStack Query | Tracks queries, mutations, and background refreshes | `Query` shares state across subscribers. `Mutation` can refresh related queries after a write. |
+| tanstack query | Tracks queries, mutations, and background refreshes | `Query` shares state across subscribers. `Mutation` can refresh related queries after a write. |
 | singleflight | Shares one in-flight call per key | Concurrent `Fetch` and `Query` calls for the same key share a load. |
-| Otter v2 | Loads, refreshes, and expires cached data | `StaleTime` controls freshness, `MaxAge` limits data age, and `GCTime` removes idle entries. |
-| Ristretto | Uses admission and eviction policies to manage a cost budget | `MaxEntries` bounds the number of retained results with LRU eviction. |
-| dataloadgen | Batches lookups with a generic DataLoader | `Batcher` groups distinct keys. `LoadMany` returns results in input order. |
+| otter v2 | Loads, refreshes, and expires cached data | `StaleTime` controls freshness, `MaxAge` limits data age, and `GCTime` removes idle entries. |
+| ristretto | Uses admission and eviction policies to manage a cost budget | `MaxEntries` bounds the number of retained results with LRU eviction. |
+| dataloader | Combines individual key lookups into a single batch | `Batcher` groups distinct keys. `LoadMany` returns results in input order. |
 | gocache | Chains cache stores | `SharedStore` connects the local cache to a shared store such as Redis. |
 | retry-go | Retries failed operations with backoff | `RetryIf` selects retryable errors and `RetryDelay` controls the delay. |
 | semaphore | Limits concurrent access to a resource | `Executor` bounds both concurrent work and the waiting queue. |
 
-Imagine 100 shoppers checking the same skateboard. Give each handler the same client and stock key. One read reaches the store, 99 requests share the result, and the next shopper sees the updated count as soon as checkout publishes it.
+When shoppers follow a link to the same product, their page requests can share a single catalog read. The Go server uses the SKU as the cache key, so later visitors can reuse the description and specifications.
+
+### Performance
+
+The [v0.4.0 benchmarks](https://github.com/Waterkyuu/soroi/releases/tag/v0.4.0) used 8 workers and the default cache policy. Each test measured either cache hits or overwrites on preloaded keys.
+
+| Operation | 1 hot key | 1,024 keys |
+| --- | ---: | ---: |
+| Read (`Get`) | **3.561 ns/op** (280.82 M ops/s) | **5.8815 ns/op** (170.02 M ops/s) |
+| Write (`Set`) | **203.55 ns/op** (4.91 M ops/s) | **42.56 ns/op** (23.50 M ops/s) |
+
+<sub>Apple M3 Pro · Go 1.27.1 · Median of four 300 ms runs. Rates show aggregate throughput across all 8 workers.</sub>
 
 ## Features
 
@@ -182,19 +193,25 @@ Each of the 10,000 lights in Swarm has its own subscription. They share **one in
 
 <sub>This web server uses Go’s net/http package.</sub>
 
-The skateboard sale merges 100 stock checks into one read and handles every purchase separately. After the last board sells, the next 100 checks hit the cache.
+The [product API](./examples/server/) uses `soroi.Fetch` to share reads by SKU. An `Executor` allows two catalog calls at a time and queues one more. When the queue fills, a new cold SKU receives **HTTP 503**. Cache hits and requests joining an existing read need no extra slot.
 
-![100 stock checks share one read, then 100 cache hits after checkout](./assets/soroi-server.gif)
+![Product traffic, cache hits and bounded catalog reads](./assets/soroi-server.gif)
+
+#### GraphQL recommendations
+
+Four recommended products come from three brands. The Go resolvers collect the brand IDs and call `Batcher.LoadMany` once. Each card gets the right name in display order.
+
+![Four product cards share one brand directory lookup](./assets/soroi-server-graphql.gif)
 
 #### Next.js 16.5
 
-If you’re a frontend developer and you like Next.js, you can use soroi in Next.js 16.5. Here’s an example.
+<sub>This example pairs a Next.js 16.5.1 page written in TypeScript with a Go route.</sub>
 
-<sub>This example pairs a Next.js 16.5.1 page written in TypeScript with a Go route. · <a href="https://nextjs.org/blog/native-languages-in-nextjs">Native Languages in Next.js</a></sub>
+In the [waveform editor](./examples/next/), select seconds 4–8, zoom in, loop the selection and export a WAV clip. The Go route **scans the track once**. The overview and detail view share the same peak index through `soroi.Fetch`, even as you change the zoom level.
 
-In Fractal lab, ten concurrent requests for the same Julia set trigger **one PNG render** in the experimental Go route. Send ten more within a minute to see ten cache hits.
+![Selecting and looping four seconds of audio while the scan count stays at one](./assets/soroi-next.gif)
 
-![Fractal lab shows one render and ten more cache hits](./assets/soroi-next.gif)
+[Watch with sound](./assets/soroi-next.mp4)
 
 ### Local Go backend
 
@@ -206,24 +223,37 @@ In Disk Inspector, five panels share one folder scan. Open a second window and a
 
 ### MCP
 
-<sub>The server and client use the MCP Go SDK v1.8.0.</sub>
+<sub>The server and client use the MCP Go SDK v1.9.0.</sub>
 
-PR Mission Control runs a Model Context Protocol server and client in memory with simulated CI data. No credentials are required.
+**[PR review assistant](./examples/mcp/)**
+
+Why is PR #42 blocked? The integration check timed out connecting to the test database. Once the database recovers, the reviewer asks the assistant to rerun the check and report whether the PR is ready to merge.
 
 #### MCP server
 
-The server answers 40 calls to `get_pr_checks` and `get_failed_jobs` with one read of the CI report for PR #42.
+The status panel and both diagnostic tools share **one CI report read**. When CI accepts the rerun, the server invalidates the old report so the panel can show `RUNNING` immediately.
+
+```mermaid
+flowchart LR
+    readiness[get_merge_readiness] --> fetch["soroi.Fetch"]
+    failures[get_failed_checks] --> fetch
+    fetch -->|Load report| ci["CI API"]
+    rerun[rerun_failed_checks] --> ci
+    ci -->|Rerun accepted| invalidate["soroi.Client.Invalidate"]
+```
 
 #### MCP client
 
-When PR #42 passes, the client refreshes the resource once for all 100 watchers. PR #43 stays untouched.
+On completion, the panel and the follow-up task share **one MCP resource read**. The assistant then checks approval and merge conflicts before reporting that the PR is ready.
 
-```text
-SERVER  PR #42   40 calls across 2 tools   1 CI read
-CHECKS  PR #42   FAILED   lint, unit
-CLIENT  PR #42   100 watchers   1 resources/read
-UPDATE  PR #42   PASSED   1 refresh   100 watchers updated
-OTHER   PR #43   0 refreshes
+```mermaid
+flowchart TD
+    updated["notifications/resources/updated"] --> invalidate["cache.Invalidate(uri)"]
+    invalidate --> read["resources/read × 1"]
+    read --> panel["Status panel"]
+    read --> task["Follow-up task"]
+    task -->|PASSED| readiness[get_merge_readiness]
+    task -->|FAILED| failures[get_failed_checks]
 ```
 
 ### Redis

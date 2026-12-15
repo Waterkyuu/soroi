@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>soroi · GraphQL</title>
+    <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="catalog.css" />
+    <script defer src="graphql.js"></script>
+  </head>
+  <body>
+    <main>
+      <header>
+        <svg
+          width="35"
+          height="35"
+          viewBox="0 0 36 36"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="3"
+          stroke-linejoin="round"
+          aria-hidden="true"
+        >
+          <path d="m2 10 16-8 16 8-16 8zM2 18l16 8 16-8M2 26l16 8 16-8" />
+        </svg>
+        <b>soroi</b><span class="divider">/</span> Catalog API
+        <nav>
+          <a href="/">Product details</a>
+          <a href="/graphql.html" aria-current="page">GraphQL</a>
+        </nav>
+        <button id="run">Run query</button>
+      </header>
+      <section aria-live="polite">
+        <div>
+          <code>POST /graphql</code>
+          <h1>Also worth <em>a look.</em></h1>
+          <p>Retro’s product page recommends four other boards. Each card needs a brand name.</p>
+        </div>
+        <img src="retro.svg" alt="Retro skateboard" />
+      </section>
+      <div class="board recommendations">
+        <code>query { related(sku: "retro") { sku name brand } }</code>
+        <div id="cards"></div>
+        <div id="summary">
+          <span>Brand fields <b>—</b></span>
+          <span>Unique IDs <b>—</b></span>
+          <span>Directory calls <b>—</b></span>
+        </div>
+      </div>
+      <footer>
+        <progress max="4" value="0" aria-label="Playback"></progress>
+        <span role="status">Request-scoped DataLoader</span>
+      </footer>
+    </main>
+  </body>
+</html>

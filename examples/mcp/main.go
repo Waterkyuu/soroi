@@ -27,9 +27,8 @@ func main() {
 func replay(ctx context.Context, out io.Writer) error {
 	ci := newCI()
 	defer ci.cache.Close()
-	server := ci.server()
 	st, ct := mcp.NewInMemoryTransports()
-	ss, err := server.Connect(ctx, st, nil)
+	ss, err := ci.server.Connect(ctx, st, nil)
 	if err != nil {
 		return fmt.Errorf("connect server: %w", err)
 	}
@@ -46,79 +45,80 @@ func replay(ctx context.Context, out io.Writer) error {
 	}
 	defer func() { _ = session.Close() }()
 
+	uri := checksURI(42)
+	if err := session.Subscribe(ctx, &mcp.SubscribeParams{URI: uri}); err != nil {
+		return fmt.Errorf("subscribe to PR #42: %w", err)
+	}
+	panel := watch(cache, session, uri)
+	defer panel.Close()
+	initial, err := waitStatus(ctx, panel)
+	if err != nil {
+		return err
+	}
+	readiness, err := callTool(ctx, session, "get_merge_readiness")
+	if err != nil {
+		return err
+	}
+	details, err := callTool(ctx, session, "get_failed_checks")
+	if err != nil {
+		return err
+	}
 	run := ci.runs[42]
-	var status, failures string
-	// rounds represents reviewers that each request both views of the same CI report.
-	const rounds = 20
-	for range rounds {
-		status, err = callTool(ctx, session, "get_pr_checks")
-		if err != nil {
-			return err
-		}
-		failures, err = callTool(ctx, session, "get_failed_jobs")
-		if err != nil {
-			return err
-		}
-	}
-	toolLoads := run.loads.Load()
-
-	// Subscribe once per URI before starting local watchers. Closing the session releases both subscriptions.
-	for _, number := range []int{42, 43} {
-		if err := session.Subscribe(ctx, &mcp.SubscribeParams{URI: checksURI(number)}); err != nil {
-			return fmt.Errorf("subscribe to PR #%d: %w", number, err)
-		}
-	}
-	other := watch(cache, session, checksURI(43))
-	defer other.Close()
-	if err := checkWatchers(ctx, []*soroi.QueryHandle[string]{other}, "RUNNING"); err != nil {
+	diagnosisReads := run.loads.Load()
+	rerun, err := callTool(ctx, session, "rerun_failed_checks")
+	if err != nil {
 		return err
 	}
-	watchers := make([]*soroi.QueryHandle[string], 100)
-	for i := range watchers {
-		watchers[i] = watch(cache, session, checksURI(42))
-		defer watchers[i].Close()
-	}
-	if err := checkWatchers(ctx, watchers, status); err != nil {
+	running, err := waitStatus(ctx, panel)
+	if err != nil {
 		return err
 	}
-	initial := run.reads.Load()
-	otherInitial := ci.runs[43].reads.Load()
 
-	// The external CI job completes. Expire the server result before inviting clients to read again.
+	// The follow-up task joins the panel's existing query for the duration of the rerun.
+	task := watch(cache, session, uri)
+	defer task.Close()
+	beforeCompletion := run.reads.Load()
+
+	// Simulate the CI completion webhook once the panel has observed the rerun.
 	run.current.Store(&report{status: "PASSED"})
-	if err := ci.cache.Invalidate(42); err != nil {
-		return fmt.Errorf("expire CI report: %w", err)
-	}
-	if err := server.ResourceUpdated(ctx, &mcp.ResourceUpdatedNotificationParams{URI: checksURI(42)}); err != nil {
-		return fmt.Errorf("notify watchers: %w", err)
-	}
-	if err := checkWatchers(ctx, watchers, "PASSED"); err != nil {
+	if err := ci.notify(ctx, 42); err != nil {
 		return err
 	}
-	select {
-	case <-other.Updates():
-		return fmt.Errorf("unrelated PR #43 received an update")
-	default:
+	final, err := waitStatus(ctx, panel)
+	if err != nil {
+		return err
+	}
+	verdict, err := reviewAfterChecks(ctx, session, task)
+	if err != nil {
+		return err
 	}
 	_, err = fmt.Fprintf(
 		out,
-		`soroi  /  PR MISSION CONTROL                       LOCAL MCP
-------------------------------------------------------------
-SERVER  PR #42   %d calls across 2 tools   %d CI read
-CHECKS  PR #42   %s   %s
-CLIENT  PR #42   %d watchers   %d resources/read
-UPDATE  PR #42   PASSED   %d refresh   %d watchers updated
-OTHER   PR #43   %d refreshes
+		`PR #42 | Why is this pull request blocked?
+Panel    %s
+Review   %s
+Details  %s
+
+The database is back. Rerun the failed check and tell me when I can merge.
+CI       %s
+Panel    %s
+Panel    %s
+Review   %s
+
+CI report reads: %d (%d during diagnosis)
+MCP resource reads: %d (%d on completion)
 `,
-		rounds*2,
-		toolLoads,
-		status,
-		failures,
-		len(watchers),
 		initial,
-		run.reads.Load()-initial,
-		len(watchers),
-		ci.runs[43].reads.Load()-otherInitial,
+		readiness,
+		details,
+		rerun,
+		running,
+		final,
+		verdict,
+		run.loads.Load(),
+		diagnosisReads,
+		run.reads.Load(),
+		run.reads.Load()-beforeCompletion,
 	)
 	return err
 }

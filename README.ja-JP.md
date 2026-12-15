@@ -27,22 +27,33 @@ go get github.com/Waterkyuu/soroi
 
 ## soroi を使う理由
 
-TanStack Query のクエリ状態管理、singleflight のリクエスト集約、Otter のインメモリキャッシュ、dataloadgen の一括取得、retry-go のバックオフ、semaphore の並行数制限が好きなら、きっと soroi も気に入るはずです ❤️。
+tanstack query のクエリ状態管理、singleflight のリクエスト集約、otter のインメモリキャッシュ、dataloader の一括取得、retry-go のバックオフ、semaphore の並行数制限が好きなら、きっと soroi も気に入るはずです ❤️。
 
 soroi は高速でパワフル、しかも軽量な Go 向けのオールインワンのクエリライブラリです。アプリのクエリ管理、リトライ、リクエストの集約、ポーリング、自動更新に必要なツールがそろっています。
 
 | ライブラリ | 主な機能 | soroi での使い方 |
 | --- | --- | --- |
-| TanStack Query | クエリ、書き込み、バックグラウンド更新の管理 | `Query` で状態を共有し、`Mutation` で書き込み成功後に関連クエリを更新できます。 |
+| tanstack query | クエリ、書き込み、バックグラウンド更新の管理 | `Query` で状態を共有し、`Mutation` で書き込み成功後に関連クエリを更新できます。 |
 | singleflight | 同じキーへの同時呼び出しを集約 | 同じキーへの `Fetch` と `Query` が進行中の読み込みを共有します。 |
-| Otter v2 | 自動読み込み、更新、期限切れの管理 | `StaleTime` で鮮度、`MaxAge` で最大保持期間、`GCTime` で未使用状態の回収を制御します。 |
-| Ristretto | コストに応じたキャッシュの受け入れと追い出し | `MaxEntries` で件数を制限し、LRU で追い出します。 |
-| dataloadgen | ジェネリックな DataLoader による一括取得 | `Batcher` で異なるキーをまとめ、`LoadMany` で入力順に結果を返します。 |
+| otter v2 | 自動読み込み、更新、期限切れの管理 | `StaleTime` で鮮度、`MaxAge` で最大保持期間、`GCTime` で未使用状態の回収を制御します。 |
+| ristretto | コストに応じたキャッシュの受け入れと追い出し | `MaxEntries` で件数を制限し、LRU で追い出します。 |
+| dataloader | キーごとの問い合わせを 1 回のリクエストにまとめる | `Batcher` で異なるキーをまとめ、`LoadMany` で入力順に結果を返します。 |
 | gocache | 複数のキャッシュを連結 | `SharedStore` を使ってローカルキャッシュと Redis などの共有ストアを組み合わせます。 |
 | retry-go | バックオフを伴う再試行 | `RetryIf` で対象のエラーを選び、`RetryDelay` で間隔を設定します。 |
 | semaphore | リソースへの同時アクセス数を制限 | `Executor` で同時実行数と待ち行列の長さを制限します。 |
 
-100 人が同じスケートボードの在庫を同時に確認するとします。各ハンドラーが同じクライアントとキーを使えば、在庫の問い合わせは 1 回で済み、残りの 99 件もその結果を共有できます。決済後に残数を書き込むと、次の人には新しい在庫数が表示されます。
+共有されたリンクから複数の人が同じ商品ページを開くと、Go サーバーは SKU ごとにカタログへの問い合わせをまとめます。後から訪れた人には、キャッシュした商品説明と仕様を返せます。
+
+### パフォーマンス
+
+[v0.4.0 のベンチマーク](https://github.com/Waterkyuu/soroi/releases/tag/v0.4.0)では、デフォルトのキャッシュ設定で 8 つのワーカーを使用し、キャッシュに登録済みのキーの読み取りと上書きを個別に測定しました。
+
+| 操作 | ホットキー 1 個 | 1,024 個のキー |
+| --- | ---: | ---: |
+| 読み取り (`Get`) | **3.561 ns/op** (280.82 M ops/s) | **5.8815 ns/op** (170.02 M ops/s) |
+| 上書き (`Set`) | **203.55 ns/op** (4.91 M ops/s) | **42.56 ns/op** (23.50 M ops/s) |
+
+<sub>Apple M3 Pro · Go 1.27.1 · 各テストを 300 ms ずつ 4 回実行した中央値です。スループットは 8 ワーカーの合計です。</sub>
 
 ## 機能
 
@@ -182,19 +193,25 @@ Bubble Tea で作った Swarm では、10,000 個の光点がそれぞれ独立�
 
 <sub>この Web サーバーは Go の net/http パッケージを使用しています。</sub>
 
-スケートボードの販売デモでは、100 件の在庫確認を 1 回にまとめ、注文は個別に処理します。完売後の 100 件はすべてキャッシュにヒットします。
+[商品詳細 API](./examples/server/) は `soroi.Fetch` で同じ SKU の読み込みを共有します。`Executor` はカタログへの同時アクセスを 2 件に制限し、さらに 1 件を待機させます。待ち行列が満杯のとき、未取得の別の SKU には **HTTP 503** を返します。キャッシュの利用や進行中の読み込みへの参加に追加の実行枠は不要です。
 
-![在庫を 1 回読み込み、完売後の 100 件にはキャッシュから応答](./assets/soroi-server.gif)
+![商品詳細の読み込みの共有、キャッシュヒット、同時実行数の制限](./assets/soroi-server.gif)
+
+#### GraphQL によるおすすめ商品
+
+おすすめの 4 商品は 3 つのブランドに属します。Go のリゾルバーはブランド ID を集めて `Batcher.LoadMany` を 1 回呼び出し、商品の表示順にブランド名を返します。
+
+![4 枚の商品カードでブランドの一括取得を共有](./assets/soroi-server-graphql.gif)
 
 #### Next.js 16.5
 
-フロントエンド開発者で Next.js が好きな方は、Next.js 16.5 でも soroi を使えます。こちらがその例です。
+<sub>Next.js 16.5.1 と TypeScript でページを、Go でルートを実装しています。</sub>
 
-<sub>Next.js 16.5.1 と TypeScript でページを、Go でルートを実装しています。 · <a href="https://nextjs.org/blog/native-languages-in-nextjs">Native Languages in Next.js</a></sub>
+[波形エディター](./examples/next/)で 4 秒から 8 秒までの区間を選択し、波形を拡大してループ再生した後、WAV ファイルに書き出せます。Go ルートが**音源全体を解析するのは 1 回だけ**です。全体表示と拡大表示は `soroi.Fetch` を通じて同じピーク値のインデックスを共有し、倍率を変えても再利用します。
 
-Fractal lab では、TypeScript のページから実験的な Go ルートを呼び出します。同じジュリア集合に 10 件のリクエストが同時に届いても、Go が **PNG を生成するのは 1 回**です。1 分以内にもう 10 件送ると、すべてキャッシュにヒットします。
+![4 秒間の音声を選択してループ再生し、拡大率を変えても解析回数は 1 回のまま](./assets/soroi-next.gif)
 
-![PNG を 1 回生成し、続く 10 件はキャッシュから返す様子](./assets/soroi-next.gif)
+[音声付きの動画を見る](./assets/soroi-next.mp4)
 
 ### ローカルの Go バックエンド
 
@@ -206,24 +223,37 @@ Disk Inspector では、Wails の 5 つのパネルが 1 回のフォルダー�
 
 ### MCP
 
-<sub>サーバーとクライアントには MCP Go SDK v1.8.0 を使用しています。</sub>
+<sub>サーバーとクライアントには MCP Go SDK v1.9.0 を使用しています。</sub>
 
-PR Mission Control は模擬 CI データを使って Model Context Protocol のサーバーとクライアントをメモリ内で実行します。認証情報は不要です。
+**[PR レビューアシスタント](./examples/mcp/)**
+
+PR #42 をマージできない原因は、結合テストでデータベースへの接続がタイムアウトしたことでした。データベースの復旧後、レビュアーはアシスタントにテストの再実行とマージ可否の確認を依頼します。
 
 #### MCP サーバー
 
-サーバーは PR #42 の CI レポートを 1 回だけ読み込み、`get_pr_checks` と `get_failed_jobs` の計 40 回の呼び出しに応答します。
+ステータスパネルと 2 つの診断ツールがレポートを共有するため、原因の調査に必要な **CI レポートの読み取りは 1 回**です。CI が再実行を受け付けると、サーバーは古いレポートを無効化し、パネルに `RUNNING` が表示されます。
+
+```mermaid
+flowchart LR
+    readiness[get_merge_readiness] --> fetch["soroi.Fetch"]
+    failures[get_failed_checks] --> fetch
+    fetch -->|レポート取得| ci["CI API"]
+    rerun[rerun_failed_checks] --> ci
+    ci -->|再実行を受理| invalidate["soroi.Client.Invalidate"]
+```
 
 #### MCP クライアント
 
-PR #42 のチェックが通ると、クライアントはリソースを 1 回再取得し、100 人全員に通知します。PR #43 の購読者には通知が届きません。
+再実行が終わると、パネルと追跡タスクは **1 回の MCP リソース読み取り**で結果を共有します。アシスタントは承認状況と競合の有無を確認し、マージできるかどうかを報告します。
 
-```text
-SERVER  PR #42   40 calls across 2 tools   1 CI read
-CHECKS  PR #42   FAILED   lint, unit
-CLIENT  PR #42   100 watchers   1 resources/read
-UPDATE  PR #42   PASSED   1 refresh   100 watchers updated
-OTHER   PR #43   0 refreshes
+```mermaid
+flowchart TD
+    updated["notifications/resources/updated"] --> invalidate["cache.Invalidate(uri)"]
+    invalidate --> read["resources/read × 1"]
+    read --> panel["ステータスパネル"]
+    read --> task["追跡タスク"]
+    task -->|PASSED| readiness[get_merge_readiness]
+    task -->|FAILED| failures[get_failed_checks]
 ```
 
 ### Redis

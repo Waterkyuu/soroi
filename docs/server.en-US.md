@@ -1,113 +1,96 @@
-# Flash sale inventory API
+# Product details and GraphQL recommendations
 
 [简体中文](server.zh-CN.md)
 
-In the [skateboard sale](../examples/server/), 100 shoppers check one SKU and then compete for 10 boards. All 100 reads can share a single result. Each purchase needs a separate decision against the inventory record.
+A shared link brings shoppers to the same product page. The [Go server](../examples/server/) loads descriptions and specifications once per SKU while the lookup is in flight. Other shoppers can browse different products within the catalog service’s concurrency limit.
 
-## What this demonstrates
+## Run the server
 
-| Action | Observed result | Mechanism |
-| --- | --- | --- |
-| Check Retro concurrently | 100 requests, 1 source read, 99 joins | A shared `Client` and `Fetch` keyed by SKU |
-| Check Runner during the first read | The second SKU takes the second slot | Joined requests use no additional execution slots |
-| Check Court while both slots are busy | HTTP 503, then 200 on an explicit retry | `Executor` rejects excess work with `ErrQueueFull` |
-| Submit 100 purchases | 10 responses with 201, 90 with 409 | A per-product mutex protects stock in this process |
-| Check Retro 100 more times | All return zero without another source read | `Set` publishes the remaining count after each sale |
+Use Go 1.22 or later from the repository root. Local fixtures supply product details and brand names.
 
-## Complete example
+```sh
+go run ./examples/server -port 8080
+```
 
-Use Go 1.22 or later. Run from the repository root without an external database or server.
+Open [Product details](http://127.0.0.1:8080/) and select **Run traffic**. The browser replays measurements from an isolated HTTP workload. The following command runs the same workload once in the terminal. This sample shows one possible result.
 
 ```sh
 go run ./examples/server
 ```
 
 ```text
-soroi  /  SKATEBOARD SALE                                 LOCAL HTTP
---------------------------------------------------------------------
-RETRO     100 requests   99 merged   1 source read
-RUNNER    Second SKU admitted   2/2 slots busy
-COURT     HTTP 503   retry 200 after release
-CHECKOUT  100 buyers   10 sold   90 declined
-RETRO     0 left   100 cache hits   0 extra reads
+Product details   16 requests   4 catalog reads   6 merged   5 cache hits
+Peak sampled      2 active   1 queued   1 HTTP 503 responses
 ```
 
-The [replay](../examples/server/replay.go) starts a loopback HTTP server. It holds the first read until 99 callers have joined and holds the second until the third SKU receives 503. Channels control the overlap. These counts describe the controlled workload and cannot predict production throughput.
+The [traffic sample](../examples/server/replay.go) schedules visits 65 ms apart and simulates 500 ms of source latency. Counts vary with scheduling. The sample adds no latency or cache entries to the live API.
 
-### Run the API continuously
+## Share product details
 
-```sh
-go run ./examples/server -port 8080
-```
-
-Open [the replay page](http://127.0.0.1:8080/) and select **Play sale**. The server runs the same HTTP workload in an isolated sale, then animates the recorded outcomes over 20 seconds. Pause, jump to a chapter, restart the playback or enter fullscreen. **Run again** collects a new report. Playback leaves the API inventory and counters unchanged.
-
-In another terminal, run the following commands within one minute of startup.
+On a fresh server, run these requests within one minute. The first visit reads the catalog and the second uses the cached result. Width is measured in inches.
 
 ```sh
-curl -s http://127.0.0.1:8080/stock/retro
-curl -s http://127.0.0.1:8080/stock/retro
-curl -s -X POST http://127.0.0.1:8080/buy/retro
-curl -s http://127.0.0.1:8080/stock/retro
+curl -s http://127.0.0.1:8080/products/retro
+curl -s http://127.0.0.1:8080/products/retro
 curl -s http://127.0.0.1:8080/stats
 ```
 
-The responses are `10`, `10`, `9`, `9`, followed by the counters below. The second and fourth requests hit the cache. This mode reads the in-memory store immediately, so a manual run may have no overlapping loads.
+```json
+{"sku":"retro","name":"Retro","description":"A maple deck with a mellow concave for cruising city streets.","width":8.25}
+{"sku":"retro","name":"Retro","description":"A maple deck with a mellow concave for cruising city streets.","width":8.25}
+{"Reads":1,"Merged":0,"Hits":1,"Active":0,"Queued":0,"Rejected":0}
+```
+
+The [product handler](../examples/server/catalog.go) validates the SKU against a lightweight listing index before calling `soroi.Fetch`. Overlapping requests for the same SKU join the active lookup. The handler passes the HTTP request context so a disconnected visitor can stop waiting. The shared client retains fresh results for one minute.
+
+Only public product information belongs under a SKU key. Include market or language in the key if they change the result. Keep personalized discounts and stock checks separate.
+
+## Bound catalog concurrency
+
+The server shares one [executor](execution.en-US.md) across product requests.
+
+```go
+budget, err := soroi.NewExecutor(soroi.ExecutionOptions{MaxConcurrent: 2, MaxQueued: 1})
+if err != nil {
+    return nil, fmt.Errorf("configure catalog budget: %w", err)
+}
+client := soroi.NewClient(soroi.Options{StaleTime: time.Minute, Executor: budget})
+```
+
+| Request | Handler behavior |
+| --- | --- |
+| Unknown SKU | HTTP 404 before cache lookup |
+| Fresh or pending SKU | Return cached data or join the pending read without taking a slot |
+| New cold SKU | Start a read if a slot is available, otherwise queue one load |
+| Both slots and the queue full | Reject additional cold work with HTTP 503 and `Retry-After: 1` |
+| Catalog failure | HTTP 502 |
+
+`GET /stats` reports cumulative catalog calls, joins, hits and rejected loads, plus current active and queued work. One rejected load can affect several callers. The replay counts HTTP 503 responses separately. This budget is local to one process and limits simultaneous loads, independently of request rate.
+
+## Batch brand lookups with GraphQL
+
+Open [GraphQL](http://127.0.0.1:8080/graphql.html) and select **Run query**, or submit a selection directly.
+
+```sh
+curl -s http://127.0.0.1:8080/graphql \
+  -H 'Content-Type: application/json' \
+  -d '{"query":"{ related(sku: \"retro\") { name brand } }"}'
+```
 
 ```json
-{"active":0,"cache_hits":2,"merged":0,"rejected":0,"source_reads":1}
-```
-
-## Usage
-
-The following fragments come from the [stock handlers](../examples/server/sale.go). The application creates one client at startup and shares it across all requests.
-
-### Bound source concurrency
-
-`newSale` creates a shared budget. Invalid limits return an error before the server starts. Two distinct loaders can run at once. A third cold key receives an immediate error because there is no queue. This limits concurrent reads, independently of HTTP requests per second.
-
-```go
-budget, err := soroi.NewExecutor(soroi.ExecutionOptions{MaxConcurrent: 2, MaxQueued: 0})
-if err != nil {
-	return nil, fmt.Errorf("configure stock reads: %w", err)
-}
-client := soroi.NewClient(soroi.Options{Executor: budget, StaleTime: time.Minute})
-```
-
-### Share one read per SKU
-
-The GET handler validates the public SKU and resolves its inventory record `p`. The callback returns an integer and runs only when a source read is needed. The caller's request context controls its wait. The example counts actual loader invocations separately from cache misses.
-
-```go
-left, err := soroi.Fetch(
-	r.Context(),
-	s.client,
-	sku,
-	func(ctx context.Context) (int, error) {
-		s.reads.Add(1)
-		return load(ctx, p)
-	},
-)
-```
-
-The handler maps `ErrQueueFull` to HTTP 503 with `Retry-After: 1`. The replay client explicitly retries after the other calls finish. Unknown SKUs return 404 before cache lookup.
-
-### Publish remaining stock
-
-The POST handler locks the product and rejects zero stock with 409. While holding that lock, it updates the cache and in-memory record in the same order for all buyers.
-
-```go
-left := p.left - 1
-err := soroi.Set(s.client, sku, left)
-if err == nil {
-	p.left = left
+{
+  "data": {
+    "related": [
+      {"brand":"Arc","name":"Runner"},
+      {"brand":"Field","name":"Court"},
+      {"brand":"Arc","name":"Drift"},
+      {"brand":"North","name":"Ridge"}
+    ]
+  },
+  "extensions": {"batches":1,"keys":3}
 }
 ```
 
-A successful checkout returns 201 and the new count. If publication fails, the record stays unchanged and checkout returns 503. When `Set` cancels an older read, a still-connected caller can recover the published count through `soroi.Get[int]`.
+The [GraphQL resolver](../examples/server/graphql.go) returns related products in display order. Selecting `brand` registers one ID per card. Once graphql-go has visited sibling fields, the first deferred resolver calls [`LoadMany`](batching.en-US.md) with the entire list. The two Arc cards share a lookup. The response reports distinct IDs and actual bulk calls in `extensions`.
 
-## Behavior and limitations
-
-- Restarting resets Retro, Runner and Court to 10, 25 and 40 boards. The one-minute freshness window applies to reads. Checkout always checks the authoritative record.
-- Each POST attempts a new purchase. For multiple replicas, enforce stock availability and request idempotency in durable storage. Commit the write there before synchronizing caches.
-- See the [HTTP tests](../examples/server/server_test.go), [execution budgets](execution.en-US.md) and [HTTP and gRPC integration](service-integrations.en-US.md).
+The brand directory is a separate data source with a fresh batcher per request. It uses no product read slots. Omitting `brand` skips the directory. A missing brand returns `null` and a field error without losing other cards.

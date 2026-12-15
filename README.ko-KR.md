@@ -27,22 +27,33 @@ go get github.com/Waterkyuu/soroi
 
 ## soroi를 사용하는 이유
 
-TanStack Query의 쿼리 상태 관리, singleflight의 중복 요청 병합, Otter의 인메모리 캐시, dataloadgen의 일괄 조회, retry-go의 재시도 백오프, semaphore의 동시성 제어를 좋아한다면 soroi도 좋아하실 겁니다 ❤️.
+tanstack query의 쿼리 상태 관리, singleflight의 중복 요청 병합, otter의 인메모리 캐시, dataloader의 일괄 조회, retry-go의 재시도 백오프, semaphore의 동시성 제어를 좋아한다면 soroi도 좋아하실 겁니다 ❤️.
 
 soroi는 빠르고 강력하면서도 가벼운 Go용 올인원 쿼리 라이브러리입니다. 애플리케이션의 쿼리 관리, 실패한 요청 재시도, 중복 요청 병합, 폴링, 자동 새로 고침을 위한 다양한 도구를 제공합니다.
 
 | 라이브러리 | 주요 기능 | soroi의 관련 기능 |
 | --- | --- | --- |
-| TanStack Query | 쿼리, 뮤테이션, 백그라운드 갱신 관리 | `Query`로 상태를 공유하고 `Mutation`으로 쓰기 성공 후 관련 쿼리를 갱신할 수 있습니다. |
+| tanstack query | 쿼리, 뮤테이션, 백그라운드 갱신 관리 | `Query`로 상태를 공유하고 `Mutation`으로 쓰기 성공 후 관련 쿼리를 갱신할 수 있습니다. |
 | singleflight | 같은 키의 동시 호출을 하나로 병합 | 같은 키에 대한 `Fetch`와 `Query`는 진행 중인 조회를 공유합니다. |
-| Otter v2 | 자동 로딩, 갱신, 캐시 만료 관리 | `StaleTime`으로 최신 상태 유지 시간, `MaxAge`로 최대 수명, `GCTime`으로 유휴 항목 정리를 제어합니다. |
-| Ristretto | 비용 한도에 따라 캐시 저장 및 퇴출 관리 | `MaxEntries`로 항목 수를 제한하고 LRU로 퇴출합니다. |
-| dataloadgen | 제네릭 DataLoader로 일괄 조회 | `Batcher`가 서로 다른 키를 묶고 `LoadMany`가 입력 순서대로 결과를 반환합니다. |
+| otter v2 | 자동 로딩, 갱신, 캐시 만료 관리 | `StaleTime`으로 최신 상태 유지 시간, `MaxAge`로 최대 수명, `GCTime`으로 유휴 항목 정리를 제어합니다. |
+| ristretto | 비용 한도에 따라 캐시 저장 및 퇴출 관리 | `MaxEntries`로 항목 수를 제한하고 LRU로 퇴출합니다. |
+| dataloader | 키별 조회를 하나의 요청으로 묶음 | `Batcher`가 서로 다른 키를 묶고 `LoadMany`가 입력 순서대로 결과를 반환합니다. |
 | gocache | 여러 캐시 저장소 연결 | `SharedStore`로 로컬 캐시와 Redis 같은 공유 저장소를 함께 사용합니다. |
 | retry-go | 실패한 작업의 재시도와 백오프 | `RetryIf`로 오류를 선택하고 `RetryDelay`로 대기 간격을 조절합니다. |
 | semaphore | 리소스에 대한 동시 접근 제한 | `Executor`로 실행 수와 대기열 길이를 제한합니다. |
 
-100명이 같은 스케이트보드의 재고를 동시에 확인한다고 가정해 보세요. 각 핸들러가 클라이언트와 키를 공유하면 재고를 한 번만 조회하고 나머지 99개 요청도 결과를 함께 받습니다. 결제 후 남은 수량을 캐시에 쓰면 다음 고객은 바로 새 재고를 확인할 수 있습니다.
+공유된 링크를 통해 여러 사람이 같은 상품 상세 페이지를 열면 Go 서버는 SKU별로 상품 조회를 하나로 합칩니다. 이후 방문자에게는 캐시된 상품 설명과 사양을 반환할 수 있습니다.
+
+### 성능
+
+[v0.4.0 벤치마크](https://github.com/Waterkyuu/soroi/releases/tag/v0.4.0)에서는 기본 캐시 정책과 워커 8개를 사용해 캐시에 미리 저장한 값을 읽는 작업과 덮어쓰는 작업을 각각 측정했습니다.
+
+| 작업 | 핫 키 1개 | 키 1,024개 |
+| --- | ---: | ---: |
+| 읽기 (`Get`) | **3.561 ns/op** (280.82 M ops/s) | **5.8815 ns/op** (170.02 M ops/s) |
+| 덮어쓰기 (`Set`) | **203.55 ns/op** (4.91 M ops/s) | **42.56 ns/op** (23.50 M ops/s) |
+
+<sub>Apple M3 Pro · Go 1.27.1 · 각 테스트를 300 ms씩 4회 실행한 결과의 중앙값입니다. 처리량은 워커 8개의 합계입니다.</sub>
 
 ## 기능
 
@@ -182,19 +193,25 @@ Swarm의 불빛 10,000개는 각자 구독을 갖지만 처음에 데이터를 *
 
 <sub>이 웹 서버는 Go의 net/http 패키지를 사용합니다.</sub>
 
-스케이트보드 판매 서비스는 재고 조회 100건을 한 번의 읽기로 처리하고 주문은 개별 처리합니다. 마지막 제품이 팔린 뒤 이어지는 조회 100건은 모두 캐시에서 응답합니다.
+[상품 상세 API](./examples/server/)는 `soroi.Fetch`로 같은 SKU의 조회를 공유합니다. `Executor`는 동시에 두 건의 카탈로그 조회를 허용하고 한 건을 대기시킵니다. 대기열이 가득 차면 캐시에 없는 새 SKU 요청에 **HTTP 503**을 반환합니다. 캐시 적중과 진행 중인 조회에 합류하는 요청은 추가 실행 슬롯을 사용하지 않습니다.
 
-![재고를 한 번만 조회하고 품절 후 100건은 캐시에서 처리](./assets/soroi-server.gif)
+![상품 상세 조회 병합, 캐시 적중 및 동시 실행 제어](./assets/soroi-server.gif)
+
+#### GraphQL 상품 추천
+
+추천 상품 4개에 해당하는 브랜드는 3개입니다. Go 리졸버가 브랜드 ID를 모아 `Batcher.LoadMany`를 한 번 호출하고 상품 표시 순서대로 브랜드 이름을 반환합니다.
+
+![상품 카드 4개의 브랜드를 한 번에 조회](./assets/soroi-server-graphql.gif)
 
 #### Next.js 16.5
 
-프런트엔드 개발자이고 Next.js를 좋아한다면 Next.js 16.5에서 soroi를 사용할 수 있습니다. 아래 예제를 살펴보세요.
+<sub>Next.js 16.5.1과 TypeScript로 화면을 만들고 Go로 라우트를 구현했습니다.</sub>
 
-<sub>Next.js 16.5.1과 TypeScript로 화면을 만들고 Go로 라우트를 구현했습니다. · <a href="https://nextjs.org/blog/native-languages-in-nextjs">Native Languages in Next.js</a></sub>
+[오디오 파형 편집기](./examples/next/)에서 4초부터 8초까지 구간을 선택해 확대하고, 반복 재생한 뒤 WAV 파일로 내보낼 수 있습니다. Go 라우트는 **전체 트랙을 한 번만 분석**합니다. 전체 파형과 상세 파형은 `soroi.Fetch`로 같은 피크 인덱스를 공유하며 확대 배율을 바꿔도 이를 재사용합니다.
 
-Fractal lab에서 같은 줄리아 집합을 동시에 10번 요청해도 실험적 Go 라우트가 **PNG를 한 번만 생성**합니다. 1분 안에 다시 10번 요청하면 모두 캐시에 적중합니다.
+![4초 구간을 선택해 반복 재생하고 배율을 바꿔도 전체 분석 횟수는 1회로 유지됩니다](./assets/soroi-next.gif)
 
-![이미지 렌더링 1회와 캐시 적중 10회](./assets/soroi-next.gif)
+[소리와 함께 보기](./assets/soroi-next.mp4)
 
 ### 로컬 Go 서비스
 
@@ -206,24 +223,37 @@ Disk Inspector의 패널 5개가 폴더를 한 번 스캔한 결과를 공유합
 
 ### MCP
 
-<sub>서버와 클라이언트는 MCP Go SDK v1.8.0으로 구현했습니다.</sub>
+<sub>서버와 클라이언트는 MCP Go SDK v1.9.0으로 구현했습니다.</sub>
 
-PR Mission Control은 모의 CI 데이터로 Model Context Protocol 서버와 클라이언트를 메모리에서 실행합니다. 인증 정보가 필요 없습니다.
+**[PR 리뷰 도우미](./examples/mcp/)**
+
+PR #42를 병합할 수 없는 이유는 통합 테스트에서 데이터베이스 연결 시간이 초과되었기 때문입니다. 데이터베이스가 복구되면 리뷰어는 도우미에게 테스트를 다시 실행하고 병합할 수 있는지 알려 달라고 요청합니다.
 
 #### MCP 서버
 
-서버는 PR #42의 CI 보고서를 한 번만 읽어 `get_pr_checks`와 `get_failed_jobs` 호출 총 40건에 응답합니다.
+상태 패널과 두 진단 도구가 보고서를 공유하므로 원인을 파악하는 동안 **CI 보고서를 한 번만 읽습니다**. CI가 재실행 요청을 수락하면 서버는 이전 보고서를 무효화하고 패널에 `RUNNING`이 표시됩니다.
+
+```mermaid
+flowchart LR
+    readiness[get_merge_readiness] --> fetch["soroi.Fetch"]
+    failures[get_failed_checks] --> fetch
+    fetch -->|보고서 읽기| ci["CI API"]
+    rerun[rerun_failed_checks] --> ci
+    ci -->|재실행 수락| invalidate["soroi.Client.Invalidate"]
+```
 
 #### MCP 클라이언트
 
-PR #42가 검사를 통과하면 클라이언트는 리소스를 한 번만 다시 읽어 구독자 100명 모두에게 전달합니다. PR #43은 갱신되지 않습니다.
+재실행이 끝나면 패널과 추적 작업이 **MCP 리소스를 한 번만 읽어** 결과를 공유합니다. 도우미는 승인 여부와 병합 충돌을 확인한 뒤 병합 가능 여부를 알려 줍니다.
 
-```text
-SERVER  PR #42   40 calls across 2 tools   1 CI read
-CHECKS  PR #42   FAILED   lint, unit
-CLIENT  PR #42   100 watchers   1 resources/read
-UPDATE  PR #42   PASSED   1 refresh   100 watchers updated
-OTHER   PR #43   0 refreshes
+```mermaid
+flowchart TD
+    updated["notifications/resources/updated"] --> invalidate["cache.Invalidate(uri)"]
+    invalidate --> read["resources/read × 1"]
+    read --> panel["상태 패널"]
+    read --> task["추적 작업"]
+    task -->|PASSED| readiness[get_merge_readiness]
+    task -->|FAILED| failures[get_failed_checks]
 ```
 
 ### Redis
