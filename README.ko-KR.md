@@ -27,7 +27,7 @@ go get github.com/Waterkyuu/soroi
 
 ## soroi를 사용하는 이유
 
-TanStack Query의 쿼리 상태 관리, singleflight의 중복 요청 병합, Otter의 인메모리 캐시, dataloadgen의 일괄 조회, retry-go의 재시도 백오프, semaphore의 동시성 제어를 좋아한다면 soroi도 좋아하실 겁니다 ❤️.
+TanStack Query의 쿼리 상태 관리, singleflight의 중복 요청 병합, Otter의 인메모리 캐시, DataLoader의 일괄 조회, retry-go의 재시도 백오프, semaphore의 동시성 제어를 좋아한다면 soroi도 좋아하실 겁니다 ❤️.
 
 soroi는 빠르고 강력하면서도 가벼운 Go용 올인원 쿼리 라이브러리입니다. 애플리케이션의 쿼리 관리, 실패한 요청 재시도, 중복 요청 병합, 폴링, 자동 새로 고침을 위한 다양한 도구를 제공합니다.
 
@@ -37,7 +37,7 @@ soroi는 빠르고 강력하면서도 가벼운 Go용 올인원 쿼리 라이브
 | singleflight | 같은 키의 동시 호출을 하나로 병합 | 같은 키에 대한 `Fetch`와 `Query`는 진행 중인 조회를 공유합니다. |
 | Otter v2 | 자동 로딩, 갱신, 캐시 만료 관리 | `StaleTime`으로 최신 상태 유지 시간, `MaxAge`로 최대 수명, `GCTime`으로 유휴 항목 정리를 제어합니다. |
 | Ristretto | 비용 한도에 따라 캐시 저장 및 퇴출 관리 | `MaxEntries`로 항목 수를 제한하고 LRU로 퇴출합니다. |
-| dataloadgen | 제네릭 DataLoader로 일괄 조회 | `Batcher`가 서로 다른 키를 묶고 `LoadMany`가 입력 순서대로 결과를 반환합니다. |
+| [DataLoader](https://github.com/graphql/dataloader) | 키별 조회를 하나의 요청으로 묶음 | `Batcher`가 서로 다른 키를 묶고 `LoadMany`가 입력 순서대로 결과를 반환합니다. |
 | gocache | 여러 캐시 저장소 연결 | `SharedStore`로 로컬 캐시와 Redis 같은 공유 저장소를 함께 사용합니다. |
 | retry-go | 실패한 작업의 재시도와 백오프 | `RetryIf`로 오류를 선택하고 `RetryDelay`로 대기 간격을 조절합니다. |
 | semaphore | 리소스에 대한 동시 접근 제한 | `Executor`로 실행 수와 대기열 길이를 제한합니다. |

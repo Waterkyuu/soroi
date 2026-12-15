@@ -27,7 +27,7 @@ go get github.com/Waterkyuu/soroi
 
 ## ¿Por qué usar soroi?
 
-Si te gustan la gestión del estado de las consultas de TanStack Query, la deduplicación de solicitudes de singleflight, la caché en memoria de Otter, las cargas por lotes de dataloadgen, las esperas progresivas de retry-go o el control de concurrencia de semaphore, te gustará soroi ❤️.
+Si te gustan la gestión del estado de las consultas de TanStack Query, la deduplicación de solicitudes de singleflight, la caché en memoria de Otter, las cargas por lotes de DataLoader, las esperas progresivas de retry-go o el control de concurrencia de semaphore, te gustará soroi ❤️.
 
 Es una biblioteca de consultas todo en uno para Go, rápida, potente y ligera. Te ofrece herramientas para gestionar consultas, reintentar solicitudes fallidas, agrupar solicitudes duplicadas, consultar datos periódicamente y actualizarlos de forma automática.
 
@@ -37,7 +37,7 @@ Es una biblioteca de consultas todo en uno para Go, rápida, potente y ligera. T
 | singleflight | Agrupa llamadas simultáneas con la misma clave | `Fetch` y `Query` comparten una carga en curso para la misma clave. |
 | Otter v2 | Carga, actualiza y caduca datos en caché | `StaleTime` controla la vigencia, `MaxAge` limita la antigüedad y `GCTime` elimina entradas inactivas. |
 | Ristretto | Gestiona la admisión y expulsión según un presupuesto de coste | `MaxEntries` limita el número de entradas con expulsión LRU. |
-| dataloadgen | Agrupa lecturas con un DataLoader genérico | `Batcher` agrupa claves distintas y `LoadMany` devuelve los resultados en el orden original. |
+| [DataLoader](https://github.com/graphql/dataloader) | Agrupa consultas por clave en una sola petición | `Batcher` agrupa claves distintas y `LoadMany` devuelve los resultados en el orden original. |
 | gocache | Encadena varios almacenes de caché | `SharedStore` combina la caché local con un almacén compartido como Redis. |
 | retry-go | Reintenta operaciones con esperas progresivas | `RetryIf` elige los errores y `RetryDelay` controla la espera. |
 | semaphore | Limita el acceso simultáneo a un recurso | `Executor` limita las tareas activas y en cola. |

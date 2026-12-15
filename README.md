@@ -27,7 +27,7 @@ go get github.com/Waterkyuu/soroi
 
 ## Why use soroi?
 
-If you like how TanStack Query manages query state, singleflight merges duplicate requests, Otter caches data in memory, dataloadgen batches reads, retry-go backs off between retries, or semaphore limits concurrency, you’ll like soroi ❤️.
+If you like how TanStack Query manages query state, singleflight merges duplicate requests, Otter caches data in memory, DataLoader batches reads, retry-go backs off between retries, or semaphore limits concurrency, you’ll like soroi ❤️.
 
 It’s a fast, powerful, and lightweight all-in-one query library for Go. It gives you the tools to manage queries, retry failed requests, merge duplicate requests, poll for updates, and refresh data automatically.
 
@@ -37,7 +37,7 @@ It’s a fast, powerful, and lightweight all-in-one query library for Go. It giv
 | singleflight | Shares one in-flight call per key | Concurrent `Fetch` and `Query` calls for the same key share a load. |
 | Otter v2 | Loads, refreshes, and expires cached data | `StaleTime` controls freshness, `MaxAge` limits data age, and `GCTime` removes idle entries. |
 | Ristretto | Uses admission and eviction policies to manage a cost budget | `MaxEntries` bounds the number of retained results with LRU eviction. |
-| dataloadgen | Batches lookups with a generic DataLoader | `Batcher` groups distinct keys. `LoadMany` returns results in input order. |
+| [DataLoader](https://github.com/graphql/dataloader) | Combines individual key lookups into a single batch | `Batcher` groups distinct keys. `LoadMany` returns results in input order. |
 | gocache | Chains cache stores | `SharedStore` connects the local cache to a shared store such as Redis. |
 | retry-go | Retries failed operations with backoff | `RetryIf` selects retryable errors and `RetryDelay` controls the delay. |
 | semaphore | Limits concurrent access to a resource | `Executor` bounds both concurrent work and the waiting queue. |

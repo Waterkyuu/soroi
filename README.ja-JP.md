@@ -27,7 +27,7 @@ go get github.com/Waterkyuu/soroi
 
 ## soroi を使う理由
 
-TanStack Query のクエリ状態管理、singleflight のリクエスト集約、Otter のインメモリキャッシュ、dataloadgen の一括取得、retry-go のバックオフ、semaphore の並行数制限が好きなら、きっと soroi も気に入るはずです ❤️。
+TanStack Query のクエリ状態管理、singleflight のリクエスト集約、Otter のインメモリキャッシュ、DataLoader の一括取得、retry-go のバックオフ、semaphore の並行数制限が好きなら、きっと soroi も気に入るはずです ❤️。
 
 soroi は高速でパワフル、しかも軽量な Go 向けのオールインワンのクエリライブラリです。アプリのクエリ管理、リトライ、リクエストの集約、ポーリング、自動更新に必要なツールがそろっています。
 
@@ -37,7 +37,7 @@ soroi は高速でパワフル、しかも軽量な Go 向けのオールイン�
 | singleflight | 同じキーへの同時呼び出しを集約 | 同じキーへの `Fetch` と `Query` が進行中の読み込みを共有します。 |
 | Otter v2 | 自動読み込み、更新、期限切れの管理 | `StaleTime` で鮮度、`MaxAge` で最大保持期間、`GCTime` で未使用状態の回収を制御します。 |
 | Ristretto | コストに応じたキャッシュの受け入れと追い出し | `MaxEntries` で件数を制限し、LRU で追い出します。 |
-| dataloadgen | ジェネリックな DataLoader による一括取得 | `Batcher` で異なるキーをまとめ、`LoadMany` で入力順に結果を返します。 |
+| [DataLoader](https://github.com/graphql/dataloader) | キーごとの問い合わせを 1 回のリクエストにまとめる | `Batcher` で異なるキーをまとめ、`LoadMany` で入力順に結果を返します。 |
 | gocache | 複数のキャッシュを連結 | `SharedStore` を使ってローカルキャッシュと Redis などの共有ストアを組み合わせます。 |
 | retry-go | バックオフを伴う再試行 | `RetryIf` で対象のエラーを選び、`RetryDelay` で間隔を設定します。 |
 | semaphore | リソースへの同時アクセス数を制限 | `Executor` で同時実行数と待ち行列の長さを制限します。 |
