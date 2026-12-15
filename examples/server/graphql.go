@@ -11,75 +11,81 @@ import (
 	"github.com/graphql-go/graphql"
 )
 
-// stockBatch models one bulk inventory lookup with one outcome per distinct SKU.
-func (s *sale) stockBatch(ctx context.Context, skus []string) (map[string]soroi.BatchResult[int], error) {
-	if err := ctx.Err(); err != nil {
-		return nil, err
-	}
-	s.reads.Add(1)
-	rows := make(map[string]soroi.BatchResult[int], len(skus))
-	for _, sku := range skus {
-		p := s.products[sku]
-		if p == nil {
-			rows[sku] = soroi.BatchResult[int]{Err: errors.New("unknown product")}
-			continue
-		}
-		left, err := readStock(ctx, p)
-		if err != nil {
+// brandBatch simulates one directory query for all distinct brand IDs on a page.
+func (c *catalog) brandBatch(ctx context.Context, ids []string) (map[string]soroi.BatchResult[string], error) {
+	rows := make(map[string]soroi.BatchResult[string], len(ids))
+	for _, id := range ids {
+		if err := ctx.Err(); err != nil {
 			return nil, err
 		}
-		rows[sku] = soroi.BatchResult[int]{Data: left}
+		name, ok := c.brands[id]
+		if !ok {
+			rows[id] = soroi.BatchResult[string]{Err: errors.New("unknown brand")}
+			continue
+		}
+		rows[id] = soroi.BatchResult[string]{Data: name}
 	}
 	return rows, nil
 }
 
-// stockLoader collects the stock fields selected in one GraphQL operation.
-type stockLoader struct {
-	// batcher deduplicates SKUs and matches bulk results to their original positions.
-	batcher *soroi.Batcher[string, int]
-	// skus contains one entry for every stock resolver, including duplicates.
-	skus []string
-	// results holds the ordered outcomes shared by deferred field resolvers.
-	results []soroi.BatchResult[int]
+// brandLoader collects the selected brand fields for a single GraphQL request.
+type brandLoader struct {
+	// batcher deduplicates IDs and restores card order after the bulk query.
+	batcher *soroi.Batcher[string, string]
+	// ids contains one entry per selected brand field.
+	ids []string
+	// results belongs to the deferred field resolvers of this operation.
+	results []soroi.BatchResult[string]
 }
 
-// resolveStock registers a field now and returns its value after graphql-go visits all siblings.
-func resolveStock(p graphql.ResolveParams) (any, error) {
-	loader := p.Info.RootValue.(map[string]any)["loader"].(*stockLoader)
-	index := len(loader.skus)
-	loader.skus = append(loader.skus, p.Source.(string))
-	// graphql-go evaluates these functions serially after collecting sibling fields.
-	// The first one dispatches the entire list without a timer or a goroutine per field.
+// resolveBrand registers a brand lookup only if the caller selected this field.
+func resolveBrand(p graphql.ResolveParams) (any, error) {
+	loader := p.Info.RootValue.(map[string]any)["loader"].(*brandLoader)
+	index := len(loader.ids)
+	loader.ids = append(loader.ids, p.Source.(listing).brandID)
+	// graphql-go evaluates deferred functions serially after visiting sibling fields.
+	// The first one can dispatch the entire list without a timer per resolver.
 	return func() (any, error) {
 		if loader.results == nil {
-			loader.results = loader.batcher.LoadMany(p.Context, loader.skus)
+			loader.results = loader.batcher.LoadMany(p.Context, loader.ids)
 		}
 		result := loader.results[index]
 		return result.Data, result.Err
 	}, nil
 }
 
-// boardSchema keeps inventory access lazy so selecting only sku costs no stock reads.
-func boardSchema() graphql.Schema {
-	board := graphql.NewObject(graphql.ObjectConfig{
-		Name: "Board",
+// related returns other boards in catalog order without fetching their full detail pages.
+func (c *catalog) related(p graphql.ResolveParams) (any, error) {
+	sku := p.Args["sku"].(string)
+	if _, ok := c.lookup(sku); !ok {
+		return nil, errors.New("unknown product")
+	}
+	cards := make([]listing, 0, len(c.products)-1)
+	for _, card := range c.products {
+		if card.SKU != sku {
+			cards = append(cards, card)
+		}
+	}
+	return cards, nil
+}
+
+// cardSchema exposes public recommendation fields while keeping internal brand IDs private.
+func (c *catalog) cardSchema() graphql.Schema {
+	card := graphql.NewObject(graphql.ObjectConfig{
+		Name: "Product",
 		Fields: graphql.Fields{
-			"sku": {
-				Type:    graphql.NewNonNull(graphql.String),
-				Resolve: func(p graphql.ResolveParams) (any, error) { return p.Source, nil },
-			},
-			"stock": {Type: graphql.Int, Resolve: resolveStock},
+			"sku":   {Type: graphql.NewNonNull(graphql.String)},
+			"name":  {Type: graphql.NewNonNull(graphql.String)},
+			"brand": {Type: graphql.String, Resolve: resolveBrand},
 		},
 	})
 	query := graphql.NewObject(graphql.ObjectConfig{
 		Name: "Query",
 		Fields: graphql.Fields{
-			"boards": {
-				Type: graphql.NewNonNull(graphql.NewList(graphql.NewNonNull(board))),
-				Args: graphql.FieldConfigArgument{
-					"skus": {Type: graphql.NewNonNull(graphql.NewList(graphql.NewNonNull(graphql.String)))},
-				},
-				Resolve: func(p graphql.ResolveParams) (any, error) { return p.Args["skus"], nil },
+			"related": {
+				Type:    graphql.NewList(graphql.NewNonNull(card)),
+				Args:    graphql.FieldConfigArgument{"sku": {Type: graphql.NewNonNull(graphql.String)}},
+				Resolve: c.related,
 			},
 		},
 	})
@@ -90,9 +96,9 @@ func boardSchema() graphql.Schema {
 	return schema
 }
 
-// graphQL shares the schema and the sale's read budget but scopes batching to one HTTP request.
-func (s *sale) graphQL() http.Handler {
-	schema := boardSchema()
+// graphQL shares the schema and the brand directory but scopes batching to one HTTP request.
+func (c *catalog) graphQL() http.Handler {
+	schema := c.cardSchema()
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		var input struct {
 			// Query contains the GraphQL document.
@@ -109,15 +115,15 @@ func (s *sale) graphQL() http.Handler {
 		var batches, keys atomic.Int64
 		batcher, err := soroi.NewBatcher(
 			r.Context(),
-			func(ctx context.Context, skus []string) (map[string]soroi.BatchResult[int], error) {
+			func(ctx context.Context, ids []string) (map[string]soroi.BatchResult[string], error) {
 				batches.Add(1)
-				keys.Add(int64(len(skus)))
-				return s.stockBatch(ctx, skus)
+				keys.Add(int64(len(ids)))
+				return c.brandBatch(ctx, ids)
 			},
-			soroi.BatchOptions{MaxBatchSize: 64, Executor: s.budget},
+			soroi.BatchOptions{MaxBatchSize: 64},
 		)
 		if err != nil {
-			http.Error(w, "stock loader unavailable", http.StatusServiceUnavailable)
+			http.Error(w, "brand loader unavailable", http.StatusServiceUnavailable)
 			return
 		}
 		defer batcher.Close()
@@ -127,10 +133,9 @@ func (s *sale) graphQL() http.Handler {
 			RequestString:  input.Query,
 			VariableValues: input.Variables,
 			OperationName:  input.OperationName,
-			RootObject:     map[string]any{"loader": &stockLoader{batcher: batcher, skus: []string{}}},
+			RootObject:     map[string]any{"loader": &brandLoader{batcher: batcher, ids: []string{}}},
 		})
 		result.Extensions = map[string]any{"batches": batches.Load(), "keys": keys.Load()}
-		w.Header().Set("Content-Type", "application/json")
-		_ = json.NewEncoder(w).Encode(result)
+		writeJSON(w, result)
 	})
 }

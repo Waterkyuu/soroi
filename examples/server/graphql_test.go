@@ -3,92 +3,58 @@ package main
 import (
 	"context"
 	"encoding/json"
-	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
 )
 
-// TestStockBatch verifies that a missing SKU does not hide a real zero or a sibling result.
-func TestStockBatch(t *testing.T) {
-	s, err := newSale()
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer s.client.Close()
-	s.products["retro"].left = 0
-	keys := []string{"retro", "unknown", "runner"}
-	got, err := s.stockBatch(context.Background(), keys)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(got) != len(keys) || got["unknown"].Err == nil {
-		t.Fatalf("missing per-key error in %v", got)
-	}
-	for sku, want := range map[string]int{"retro": 0, "runner": 25} {
-		if result, ok := got[sku]; !ok || result.Err != nil || result.Data != want {
-			t.Errorf("%s returned %+v, want %d", sku, result, want)
-		}
+// TestBrandBatch keeps a missing brand local to the affected recommendation.
+func TestBrandBatch(t *testing.T) {
+	c := testCatalog(t, readProduct)
+	keys := []string{"arc", "missing"}
+	rows, err := c.brandBatch(context.Background(), keys)
+	if err != nil || rows["arc"].Data != "Arc" || rows["missing"].Err == nil {
+		t.Fatal(rows, err)
 	}
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
-	if _, err := s.stockBatch(ctx, keys); err != context.Canceled {
-		t.Fatalf("canceled batch returned %v", err)
+	if _, err := c.brandBatch(ctx, keys); err != context.Canceled {
+		t.Fatal(err)
 	}
 }
 
-// TestGraphQLStock exercises sibling field resolution, partial errors and request isolation over HTTP.
-func TestGraphQLStock(t *testing.T) {
-	s, err := newSale()
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer s.client.Close()
-	server := httptest.NewServer(dashboard(s))
+// TestRecommendations checks ordering, shared brand IDs, selection and request isolation over HTTP.
+func TestRecommendations(t *testing.T) {
+	c := testCatalog(t, readProduct)
+	server := httptest.NewServer(dashboard(c))
 	defer server.Close()
-
-	query := `{"query":"query Stock($ids: [String!]!) { boards(skus: $ids) { sku stock } }",
-		"variables":{"ids":["runner","retro","runner","court"]}}`
-	for _, tc := range []struct {
-		// body is a GraphQL request sent against the same live inventory.
-		body string
-		// data captures the expected order and selected fields.
-		data string
-		// keys counts distinct SKUs observed by the bulk callback.
-		keys int
-		// failures counts expected GraphQL errors.
-		failures int
-	}{
-		{
-			body: query, keys: 3,
-			data: `{"boards":[{"sku":"runner","stock":25},{"sku":"retro","stock":10},` +
-				`{"sku":"runner","stock":25},{"sku":"court","stock":40}]}`,
-		},
-		{body: `{"query":"{ boards(skus: [\"retro\"]) { sku } }"}`, data: `{"boards":[{"sku":"retro"}]}`},
-		{body: `{"query":"{ boards(skus: []) { stock } }"}`, data: `{"boards":[]}`},
-		{
-			body: `{"query":"{ boards(skus: [\"unknown\", \"retro\"]) { stock } }"}`,
-			data: `{"boards":[{"stock":null},{"stock":10}]}`, keys: 2, failures: 1,
-		},
-	} {
-		got := postGraphQL(t, server, tc.body)
-		if string(got.Data) != tc.data || len(got.Errors) != tc.failures {
-			t.Fatalf("%s returned %s, errors %v", tc.body, got.Data, got.Errors)
+	query := `{"query":"query Cards($id: String!) { related(sku: $id) { sku brand } }","variables":{"id":"retro"}}`
+	for range 2 {
+		got := postGraphQL(t, server, query)
+		want := `{"related":[{"brand":"Arc","sku":"runner"},{"brand":"Field","sku":"court"},` +
+			`{"brand":"Arc","sku":"drift"},{"brand":"North","sku":"ridge"}]}`
+		if string(got.Data) != want || len(got.Errors) != 0 {
+			t.Fatalf("%s %s", got.Data, got.Errors)
 		}
-		want := 0
-		if tc.keys > 0 {
-			want = 1
-		}
-		if got.Extensions["keys"] != tc.keys || got.Extensions["batches"] != want {
-			t.Fatalf("unexpected bulk work: %v", got.Extensions)
+		if got.Extensions["keys"] != 3 || got.Extensions["batches"] != 1 {
+			t.Fatal(got.Extensions)
 		}
 	}
-	if err := request(context.Background(), server, "POST /buy/retro").expect(http.StatusCreated, "9"); err != nil {
-		t.Fatal(err)
+	plain := postGraphQL(t, server, `{"query":"{ related(sku: \"retro\") { name } }"}`)
+	if plain.Extensions["batches"] != 0 || !strings.Contains(string(plain.Data), "Runner") {
+		t.Fatal(plain)
 	}
-	after := postGraphQL(t, server, query)
-	if !strings.Contains(string(after.Data), `"sku":"retro","stock":9`) || s.reads.Load() != 3 {
-		t.Fatalf("expected fresh stock in a new batch, got %s (%d calls)", after.Data, s.reads.Load())
+	invalid := postGraphQL(t, server, `{"query":"{ related(sku: \"unknown\") { brand } }"}`)
+	if len(invalid.Errors) != 1 || invalid.Extensions["batches"] != 0 {
+		t.Fatal(invalid)
+	}
+	delete(c.brands, "field")
+	partial := postGraphQL(t, server, query)
+	hasMissing := strings.Contains(string(partial.Data), `"brand":null`)
+	hasArc := strings.Contains(string(partial.Data), `"brand":"Arc"`)
+	partialResult := hasMissing && hasArc
+	if len(partial.Errors) != 1 || !partialResult {
+		t.Fatal(partial)
 	}
 }
 
