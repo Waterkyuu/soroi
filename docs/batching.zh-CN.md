@@ -61,7 +61,7 @@ bulk calls: 2
 
 两个 43 共享一次查询。`LoadMany` 将三个不同的键拆成两批，最后不足一批也会立即提交。这里故意把 `Wait` 设成一小时，便于看出它没有等待窗口结束。独立的 `Load` 调用应使用较短的收集窗口。
 
-[GraphQL DataLoader 示例](../examples/server/)在同一次请求中收集 6 个库存字段，再调用一次 `LoadMany`。批量回调只收到 3 个不同的 SKU，返回的 6 个库存值与输入顺序一致。
+在 [GraphQL 推荐商品示例](../examples/server/)中，4 张商品卡片引用了 3 个不同的品牌 ID。字段解析器收集 ID 后调用一次 `LoadMany`，品牌名称按卡片顺序返回。
 
 <details>
 <summary>完整示例 · main.go</summary>
