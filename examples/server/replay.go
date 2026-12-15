@@ -6,256 +6,141 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
-	"strings"
-	"sync"
 	"time"
-
-	"github.com/Waterkyuu/soroi"
 )
 
-// crowd is the number of HTTP callers in each wave.
-const crowd = 100
-
-// response preserves the HTTP outcome of one call for the replay checks.
-type response struct {
-	// status distinguishes a purchase from a sold-out or overloaded response.
-	status int
-	// body contains a stock count on success.
-	body string
-	// err records transport failures before or during the response.
-	err error
+// sampleVisits mixes traffic from a featured link with ordinary catalog browsing.
+func sampleVisits() []string {
+	return []string{"retro", "retro", "retro", "runner", "retro", "court", "drift", "retro",
+		"retro", "ridge", "runner", "retro", "runner", "retro", "court", "retro"}
 }
 
-// request sends one request to the same HTTP routes exposed by the persistent server.
-func request(ctx context.Context, server *httptest.Server, pattern string) response {
-	method, path, _ := strings.Cut(pattern, " ")
+// frame records server measurements alongside HTTP progress for the browser timeline.
+type frame struct {
+	// traffic captures the catalog and executor counters at this sample.
+	traffic
+	// Requests counts product requests issued so far.
+	Requests int
+	// Completed counts HTTP responses received, including overload responses.
+	Completed int
+	// Busy counts HTTP 503 responses rather than rejected source callbacks.
+	Busy int
+	// SKU names the most recently requested page.
+	SKU string
+}
+
+// visit makes a real product request through the same handler as the live dashboard.
+func visit(ctx context.Context, server *httptest.Server, sku string) (int, error) {
 	req, err := http.NewRequestWithContext(
 		ctx,
-		method,
-		server.URL+path,
+		http.MethodGet,
+		server.URL+"/products/"+sku,
 		nil,
 	)
 	if err != nil {
-		return response{err: err}
+		return 0, err
 	}
 	res, err := server.Client().Do(req)
 	if err != nil {
-		return response{err: err}
+		return 0, err
 	}
-	body, err := io.ReadAll(res.Body)
+	_, err = io.Copy(io.Discard, res.Body)
 	_ = res.Body.Close()
-	return response{status: res.StatusCode, body: strings.TrimSpace(string(body)), err: err}
+	return res.StatusCode, err
 }
 
-// wave buffers one response per shopper so early cancellation cannot strand senders.
-func wave(ctx context.Context, server *httptest.Server, pattern string) <-chan response {
-	replies := make(chan response, crowd)
-	for range crowd {
-		go func() { replies <- request(ctx, server, pattern) }()
+// measure samples mixed traffic against an isolated cache. Only this fixture adds catalog latency.
+func measure(parent context.Context) ([]frame, error) {
+	if err := parent.Err(); err != nil {
+		return nil, err
 	}
-	return replies
-}
-
-// expect checks transport and application outcomes together.
-func (r response) expect(status int, body string) error {
-	if r.err != nil {
-		return r.err
+	c, err := newCatalog(func(ctx context.Context, p listing) (productDetail, error) {
+		timer := time.NewTimer(500 * time.Millisecond)
+		defer timer.Stop()
+		select {
+		case <-ctx.Done():
+			return productDetail{}, ctx.Err()
+		case <-timer.C:
+			return readProduct(ctx, p)
+		}
+	})
+	if err != nil {
+		return nil, err
 	}
-	if r.status != status || r.body != body {
-		return fmt.Errorf("unexpected HTTP %d %q", r.status, r.body)
-	}
-	return nil
-}
-
-// checkStock verifies that every reader received the expected count.
-func checkStock(replies <-chan response, body string) error {
-	for range crowd {
-		if err := (<-replies).expect(http.StatusOK, body); err != nil {
-			return err
+	defer c.client.Close()
+	server := httptest.NewServer(c.routes())
+	defer server.Close()
+	ctx, cancel := context.WithTimeout(parent, 8*time.Second)
+	defer cancel()
+	visits := sampleVisits()
+	replies := make(chan int, len(visits))
+	failures := make(chan error, len(visits))
+	ticker := time.NewTicker(65 * time.Millisecond)
+	defer ticker.Stop()
+	frames := []frame{}
+	var current frame
+	for current.Completed < len(visits) {
+		select {
+		case <-ctx.Done():
+			return nil, ctx.Err()
+		case err := <-failures:
+			return nil, fmt.Errorf("visit product: %w", err)
+		case status := <-replies:
+			switch status {
+			case http.StatusServiceUnavailable:
+				current.Busy++
+			case http.StatusOK:
+			default:
+				return nil, fmt.Errorf("unexpected product status %d", status)
+			}
+			current.Completed++
+		case <-ticker.C:
+			current.traffic = c.stats()
+			if current.Requests > 0 {
+				frames = append(frames, current)
+			}
+			if current.Requests < len(visits) {
+				sku := visits[current.Requests]
+				current.SKU = sku
+				current.Requests++
+				go func() {
+					status, err := visit(ctx, server, sku)
+					if err != nil {
+						failures <- err
+						return
+					}
+					replies <- status
+				}()
+			}
 		}
 	}
-	return nil
+	current.traffic = c.stats()
+	return append(frames, current), nil
 }
 
-// saleReport carries measured HTTP outcomes to both the terminal and the browser.
-type saleReport struct {
-	// Requests counts callers in each wave.
-	Requests int
-	// Merged counts requests that joined the first Retro read.
-	Merged uint64
-	// Reads counts source calls before Runner starts.
-	Reads uint64
-	// Active captures occupied slots when Court was rejected.
-	Active int
-	// Busy records the first HTTP status for Court.
-	Busy int
-	// Retry records the HTTP status after releasing the slots.
-	Retry int
-	// CourtStock is the inventory response body after the explicit retry.
-	CourtStock string
-	// Sold counts successful checkouts.
-	Sold int
-	// Declined counts sold-out responses.
-	Declined int
-	// Remaining is the published stock after checkout.
-	Remaining int
-	// Hits counts cache hits during the final wave.
-	Hits uint64
-	// Extra counts additional source reads during the final wave.
-	Extra uint64
-}
-
-// replay renders the same measurements as the browser without playback delays.
+// replay prints the observed workload without assuming a particular HTTP arrival order.
 func replay(ctx context.Context, out io.Writer) error {
-	r, err := measure(ctx)
+	frames, err := measure(ctx)
 	if err != nil {
 		return err
 	}
+	last := frames[len(frames)-1]
+	var active, queued int
+	for _, f := range frames {
+		active = max(active, f.Active)
+		queued = max(queued, f.Queued)
+	}
 	_, err = fmt.Fprintf(
 		out,
-		`soroi  /  SKATEBOARD SALE                                 LOCAL HTTP
---------------------------------------------------------------------
-RETRO     %d requests   %d merged   %d source read
-RUNNER    Second SKU admitted   %d/2 slots busy
-COURT     HTTP %d   retry %d after release
-CHECKOUT  %d buyers   %d sold   %d declined
-RETRO     %d left   %d cache hits   %d extra reads
-`,
-		r.Requests, r.Merged, r.Reads, r.Active, r.Busy, r.Retry,
-		r.Requests, r.Sold, r.Declined, r.Remaining, r.Hits, r.Extra,
+		"Product details   %d requests   %d catalog reads   %d merged   %d cache hits\n"+
+			"Peak sampled      %d active   %d queued   %d HTTP 503 responses\n",
+		last.Requests,
+		last.Reads,
+		last.Merged,
+		last.Hits,
+		active,
+		queued,
+		last.Busy,
 	)
 	return err
-}
-
-// measure runs an isolated HTTP sale, holding the first two source reads open to reproduce contention.
-func measure(parent context.Context) (saleReport, error) {
-	if err := parent.Err(); err != nil {
-		return saleReport{}, err
-	}
-	s, err := newSale()
-	if err != nil {
-		return saleReport{}, err
-	}
-	defer s.client.Close()
-	events, err := s.client.SubscribeEvents(soroi.EventOptions{Key: "retro", Buffer: crowd + 1})
-	if err != nil {
-		return saleReport{}, err
-	}
-	defer events.Close()
-	started := make(chan struct{})
-	release := make(chan struct{})
-	resume := sync.OnceFunc(func() { close(release) })
-	server := httptest.NewServer(s.routes(func(ctx context.Context, p *product) (int, error) {
-		select {
-		case <-release:
-			return readStock(ctx, p)
-		case started <- struct{}{}:
-		case <-ctx.Done():
-			return 0, ctx.Err()
-		}
-		select {
-		case <-release:
-			return readStock(ctx, p)
-		case <-ctx.Done():
-			return 0, ctx.Err()
-		}
-	}))
-	defer server.Close()
-	defer resume()
-	ctx, cancel := context.WithTimeout(parent, 15*time.Second)
-	defer cancel()
-
-	hot := wave(ctx, server, "GET /stock/retro")
-	// Wait for all joiners before opening the second SKU. Only this replay pauses the source.
-	var joined uint64
-	for joined < crowd-1 {
-		select {
-		case event := <-events.Events():
-			if event.Kind == soroi.EventLoadJoined {
-				joined = event.Joined
-			}
-		case <-ctx.Done():
-			return saleReport{}, ctx.Err()
-		}
-	}
-	events.Close()
-	select {
-	case <-started:
-	case <-ctx.Done():
-		return saleReport{}, ctx.Err()
-	}
-	reads := s.reads.Load()
-	merged := s.client.Stats().MergedRequests
-	runner := make(chan response, 1)
-	go func() { runner <- request(ctx, server, "GET /stock/runner") }()
-	select {
-	case <-started:
-	case <-ctx.Done():
-		return saleReport{}, ctx.Err()
-	}
-	busy := request(ctx, server, "GET /stock/court")
-	if err := busy.expect(http.StatusServiceUnavailable, "stock service busy"); err != nil {
-		return saleReport{}, err
-	}
-	active := s.budget.Stats().Active
-	resume()
-	if err := checkStock(hot, "10"); err != nil {
-		return saleReport{}, err
-	}
-	if err := (<-runner).expect(http.StatusOK, "25"); err != nil {
-		return saleReport{}, err
-	}
-	retry := request(ctx, server, "GET /stock/court")
-	if err := retry.expect(http.StatusOK, "40"); err != nil {
-		return saleReport{}, err
-	}
-
-	sold, err := checkout(ctx, server)
-	if err != nil {
-		return saleReport{}, err
-	}
-	before := s.reads.Load()
-	hits := s.client.Stats().CacheHits
-	if err := checkStock(wave(ctx, server, "GET /stock/retro"), "0"); err != nil {
-		return saleReport{}, err
-	}
-	remaining, ok := soroi.Get[int](s.client, "retro")
-	if !ok {
-		return saleReport{}, fmt.Errorf("missing final stock")
-	}
-	return saleReport{
-		Requests:   crowd,
-		Merged:     merged,
-		Reads:      reads,
-		Active:     active,
-		Busy:       busy.status,
-		Retry:      retry.status,
-		CourtStock: retry.body,
-		Sold:       sold,
-		Declined:   crowd - sold,
-		Remaining:  remaining,
-		Hits:       s.client.Stats().CacheHits - hits,
-		Extra:      s.reads.Load() - before,
-	}, nil
-}
-
-// checkout counts independent successful purchases and rejects unexpected responses.
-func checkout(ctx context.Context, server *httptest.Server) (int, error) {
-	orders := wave(ctx, server, "POST /buy/retro")
-	var sold int
-	for range crowd {
-		r := <-orders
-		if r.err != nil {
-			return 0, r.err
-		}
-		switch r.status {
-		case http.StatusCreated:
-			sold++
-		case http.StatusConflict:
-			continue
-		default:
-			return 0, fmt.Errorf("checkout returned HTTP %d", r.status)
-		}
-	}
-	return sold, nil
 }

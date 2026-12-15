@@ -42,7 +42,7 @@ Es una biblioteca de consultas todo en uno para Go, rápida, potente y ligera. T
 | retry-go | Reintenta operaciones con esperas progresivas | `RetryIf` elige los errores y `RetryDelay` controla la espera. |
 | semaphore | Limita el acceso simultáneo a un recurso | `Executor` limita las tareas activas y en cola. |
 
-Imagina que 100 personas consultan a la vez las existencias del mismo monopatín. Si los controladores comparten cliente y clave, una sola lectura sirve a las 100 solicitudes. Cuando se confirma una compra y se publica la cantidad restante, el siguiente comprador ya ve el dato actualizado.
+Cuando varias personas abren el mismo enlace a un producto, el servidor Go agrupa las consultas por SKU y lee el catálogo una sola vez. Las siguientes visitas reutilizan la descripción y las especificaciones en caché.
 
 ### Rendimiento
 
@@ -193,13 +193,15 @@ Cada una de las 10.000 luces de Swarm tiene su propia suscripción. Todas compar
 
 <sub>Este servidor utiliza el paquete net/http de Go.</sub>
 
-La venta de monopatines agrupa 100 consultas de existencias en una lectura y procesa cada compra por separado. Cuando se agota el último monopatín, las 100 consultas siguientes se resuelven desde la caché.
+La [API de productos](./examples/server/) comparte las lecturas de cada SKU con `soroi.Fetch`. El `Executor` admite dos consultas simultáneas al catálogo y una en espera. Si la cola está llena, una solicitud para otro SKU sin datos en caché recibe **HTTP 503**. Los aciertos de caché y las solicitudes que se unen a una lectura en curso no ocupan plazas adicionales.
 
-![Una lectura para 100 consultas y 100 aciertos de caché al agotarse las existencias](./assets/soroi-server.gif)
+![Consultas de productos, aciertos de caché y límite de concurrencia](./assets/soroi-server.gif)
 
-#### Límite de lecturas simultáneas de existencias
+#### Recomendaciones con GraphQL
 
-El [servidor de la tienda](./examples/server/) configura `Executor` con `MaxConcurrent: 2` y `MaxQueued: 0`. Las 100 consultas de Retro comparten una lectura y Runner ocupa la segunda plaza disponible. Una consulta de Court recibe **HTTP 503** de inmediato. Cuando terminan ambas lecturas, el cliente vuelve a consultar Court y recibe **HTTP 200**.
+Los cuatro productos recomendados pertenecen a tres marcas. Los resolvers de Go reúnen los identificadores de marca, llaman a `Batcher.LoadMany` una vez y devuelven los nombres en el orden de los productos.
+
+![Una sola consulta de marcas para cuatro fichas de producto](./assets/soroi-server-graphql.gif)
 
 #### Next.js 16.5
 
