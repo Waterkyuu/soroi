@@ -11,7 +11,7 @@ import (
 
 // newReviewer routes resource notifications to the session's local queries by exact URI.
 func newReviewer(cache *soroi.Client, cancel context.CancelCauseFunc) *mcp.Client {
-	return mcp.NewClient(&mcp.Implementation{Name: "reviewers", Version: "1.0.0"}, &mcp.ClientOptions{
+	return mcp.NewClient(&mcp.Implementation{Name: "review-assistant", Version: "1.0.0"}, &mcp.ClientOptions{
 		ResourceUpdatedHandler: func(_ context.Context, req *mcp.ResourceUpdatedNotificationRequest) {
 			if err := cache.Invalidate(req.Params.URI, soroi.InvalidateOptions{RefetchAfterLoad: true}); err != nil {
 				cancel(fmt.Errorf("invalidate resource: %w", err))
@@ -20,7 +20,7 @@ func newReviewer(cache *soroi.Client, cancel context.CancelCauseFunc) *mcp.Clien
 	})
 }
 
-// callTool reads the single text projection returned by a CI tool.
+// callTool sends a review request for the pull request selected in this replay.
 func callTool(ctx context.Context, session *mcp.ClientSession, name string) (string, error) {
 	result, err := session.CallTool(ctx, &mcp.CallToolParams{Name: name, Arguments: toolInput{Number: 42}})
 	if err != nil {
@@ -78,21 +78,26 @@ func waitStatus(ctx context.Context, query *soroi.QueryHandle[string]) (string, 
 	}
 }
 
-// checkWatchers consumes an actual fresh delivery from every independent handle.
-func checkWatchers(ctx context.Context, watchers []*soroi.QueryHandle[string], want string) error {
-	for i, query := range watchers {
-		got, err := waitStatus(ctx, query)
+// reviewAfterChecks waits for a terminal result before choosing the next diagnostic or merge check.
+func reviewAfterChecks(
+	ctx context.Context,
+	session *mcp.ClientSession,
+	task *soroi.QueryHandle[string],
+) (string, error) {
+	for {
+		status, err := waitStatus(ctx, task)
 		if err != nil {
-			return fmt.Errorf("watcher %d: %w", i, err)
+			return "", err
 		}
-		if got != want {
-			return fmt.Errorf(
-				"watcher %d received %q, expected %q",
-				i,
-				got,
-				want,
-			)
+		switch status {
+		case "RUNNING":
+			continue
+		case "FAILED":
+			return callTool(ctx, session, "get_failed_checks")
+		case "PASSED":
+			return callTool(ctx, session, "get_merge_readiness")
+		default:
+			return "", fmt.Errorf("unexpected CI status %q", status)
 		}
 	}
-	return nil
 }
