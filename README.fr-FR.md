@@ -44,6 +44,17 @@ Cette bibliothèque de requêtes tout-en-un pour Go est rapide, puissante et lé
 
 Imaginez 100 personnes qui consultent simultanément le stock du même skateboard. Si les gestionnaires partagent le client et la clé, une seule lecture suffit pour les 100 demandes. Dès que la vente est confirmée et le stock restant publié, le prochain acheteur voit la nouvelle quantité.
 
+### Performances
+
+Les [tests de la v0.4.0](https://github.com/Waterkyuu/soroi/releases/tag/v0.4.0) ont utilisé 8 workers et la politique de cache par défaut. Les lectures et les écrasements de valeurs déjà en cache ont été mesurés séparément.
+
+| Opération | 1 clé partagée | 1 024 clés |
+| --- | ---: | ---: |
+| Lecture (`Get`) | **3.561 ns/op** (280.82 M ops/s) | **5.8815 ns/op** (170.02 M ops/s) |
+| Écriture (`Set`) | **203.55 ns/op** (4.91 M ops/s) | **42.56 ns/op** (23.50 M ops/s) |
+
+<sub>Apple M3 Pro · Go 1.27.1 · Médiane de quatre essais de 300 ms. Le débit indiqué cumule les opérations des 8 workers.</sub>
+
 ## Fonctionnalités
 
 ### Requêtes et abonnements

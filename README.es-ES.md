@@ -44,6 +44,17 @@ Es una biblioteca de consultas todo en uno para Go, rápida, potente y ligera. T
 
 Imagina que 100 personas consultan a la vez las existencias del mismo monopatín. Si los controladores comparten cliente y clave, una sola lectura sirve a las 100 solicitudes. Cuando se confirma una compra y se publica la cantidad restante, el siguiente comprador ya ve el dato actualizado.
 
+### Rendimiento
+
+Las [pruebas de v0.4.0](https://github.com/Waterkyuu/soroi/releases/tag/v0.4.0) usaron 8 workers y la política de caché predeterminada. Se midieron por separado las lecturas y las sobrescrituras de valores ya almacenados en caché.
+
+| Operación | 1 clave compartida | 1024 claves |
+| --- | ---: | ---: |
+| Lectura (`Get`) | **3.561 ns/op** (280.82 M ops/s) | **5.8815 ns/op** (170.02 M ops/s) |
+| Sobrescritura (`Set`) | **203.55 ns/op** (4.91 M ops/s) | **42.56 ns/op** (23.50 M ops/s) |
+
+<sub>Apple M3 Pro · Go 1.27.1 · Mediana de cuatro ejecuciones de 300 ms. Las tasas indican el rendimiento total de los 8 workers.</sub>
+
 ## Funciones
 
 ### Consultas y suscripciones

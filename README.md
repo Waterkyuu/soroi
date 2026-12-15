@@ -44,6 +44,17 @@ It’s a fast, powerful, and lightweight all-in-one query library for Go. It giv
 
 Imagine 100 shoppers checking the same skateboard. Give each handler the same client and stock key. One read reaches the store, 99 requests share the result, and the next shopper sees the updated count as soon as checkout publishes it.
 
+### Performance
+
+The [v0.4.0 benchmarks](https://github.com/Waterkyuu/soroi/releases/tag/v0.4.0) used 8 workers and the default cache policy. Each test measured either cache hits or overwrites on preloaded keys.
+
+| Operation | 1 hot key | 1,024 keys |
+| --- | ---: | ---: |
+| Read (`Get`) | **3.561 ns/op** (280.82 M ops/s) | **5.8815 ns/op** (170.02 M ops/s) |
+| Write (`Set`) | **203.55 ns/op** (4.91 M ops/s) | **42.56 ns/op** (23.50 M ops/s) |
+
+<sub>Apple M3 Pro · Go 1.27.1 · Median of four 300 ms runs. Rates show aggregate throughput across all 8 workers.</sub>
+
 ## Features
 
 ### Queries and subscriptions
