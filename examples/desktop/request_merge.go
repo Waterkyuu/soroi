@@ -42,15 +42,11 @@ func startMergedQueries(
 // requestMerging opens the demonstration and lets the user repeat it with a fresh cache.
 func (a *app) requestMerging() {
 	run := ui.NewSignal(1)
-	ui.Row().Style(style.Width(style.Fill), style.Align(style.Center), style.Gap(10)).Children(func() {
-		ui.Column().Style(style.Grow(1), style.Gap(3)).Children(func() {
-			ui.Text("Request merging").Style(title)
-			ui.Text("Shared key: " + mergedProjectKey).Style(small)
-		})
-		ui.Button("Run again").Style(style.Background(softBlue), style.TextColor(blueInk)).OnClick(func() {
+	ui.Row().Style(horizontal).Children(func() {
+		pageHeading("Request merging", "Shared key: "+mergedProjectKey)
+		ui.Button("Run again").Style(primary).OnClick(func() {
 			run.Set(run.Peek() + 1)
 		})
-		ui.Button("Back to home").OnClick(a.router.Back)
 	})
 	ui.DynamicOn(run.Get, func(int) { a.mergedRun() })
 }
@@ -63,43 +59,73 @@ func (a *app) mergedRun() {
 		return a.fetchPage(ctx, 1)
 	})
 	stats := client.Stats()
-	metric := style.Of(style.FontSize(15), style.FontWeight(style.Semibold), style.TextColor(ink))
-	ui.Row().Style(panel, style.Width(style.Fill), style.Padding(16, 20), style.Align(style.Center),
-		style.Justify(style.SpaceBetween)).Children(func() {
+	metric := style.Of(body, style.FontWeight(style.Semibold))
+	ui.Row().Style(
+		panel,
+		horizontal,
+		style.Justify(style.SpaceBetween),
+		style.Padding(24),
+	).Children(func() {
 		ui.Textf("View requests: %d", len(handles)).Style(metric)
+		ui.Icon(arrowRight).Style(style.Size(20), style.TextColor(purple))
 		ui.Textf("Merged requests: %d", stats.MergedRequests).Style(metric)
-		ui.Textf("Source loads: %d", stats.Loads).Style(metric, style.Background(softBlue), style.TextColor(blueInk),
-			style.Radius(7), style.Padding(7, 10))
+		ui.Icon(arrowRight).Style(style.Size(20), style.TextColor(purple))
+		ui.Textf("Source loads: %d", stats.Loads).Style(info, metric, style.AlignSelf(style.Center))
 	})
-	names := [mergedViewCount]string{"Overview", "Project picker", "Quick preview"}
-	ui.Row().Style(style.Width(style.Fill), style.Gap(14)).Children(func() {
-		for index, handle := range handles {
-			mergedProjectCard(names[index], observeQuery(handle))
-		}
+	ui.Row().Style(style.Width(style.Fill), style.Gap(16)).Children(func() {
+		mergedProjectCard("Overview", observeQuery(handles[0]), func(rows []project) {
+			for _, item := range rows {
+				ui.Row().Style(horizontal, style.Gap(8)).Children(func() {
+					ui.Text(item.name).Style(caption, style.TextColor(ink), style.Grow(1))
+					projectStatus(item.status)
+				})
+			}
+		})
+		mergedProjectCard("Project picker", observeQuery(handles[1]), func(rows []project) {
+			for index, item := range rows {
+				ui.Row().Style(horizontal, style.Height(24)).Children(func() {
+					ui.Textf("#%d", item.id).Style(small)
+					ui.Text(item.name).Style(
+						caption,
+						style.When(index == 0, style.TextColor(purple), style.FontWeight(style.Semibold)),
+					)
+				})
+			}
+		})
+		mergedProjectCard("Quick preview", observeQuery(handles[2]), func(rows []project) {
+			if len(rows) == 0 {
+				return
+			}
+			first := rows[0]
+			ui.Text(first.name).Style(subheading)
+			ui.Textf("#%d · %s", first.id, first.team).Style(caption)
+			projectStatus(first.status)
+		})
 	})
 }
 
-// mergedProjectCard renders one view's independently observed loading state and shared result.
-func mergedProjectCard(name string, state *ui.Signal[*soroi.Snapshot[[]project]]) {
-	ui.Column().
-		Style(panel, style.Grow(1), style.Width(0), style.Height(198), style.Padding(20), style.Gap(9)).
-		Children(func() {
-			ui.Text(name).Style(style.FontSize(19), style.FontWeight(style.Semibold), style.TextColor(ink))
-			ui.Box().Style(style.Grow(1))
-			ui.Dynamic(func() {
-				snapshot := state.Get()
-				switch {
-				case snapshot.HasData:
-					if len(snapshot.Data) > 0 {
-						ui.Text(snapshot.Data[0].name).Style(title, style.FontSize(26))
-					}
-					ui.Textf("%d projects", len(snapshot.Data)).Style(small)
-				case snapshot.Err != nil:
-					ui.Text("Load failed").Style(small)
-				default:
-					ui.Box().Style(style.Width(108), style.Height(30), style.Radius(6), style.Background(line))
-					ui.Text("Loading").Style(small)
-				}
-			})
+// mergedProjectCard keeps the heading and count stable while each view waits for its own snapshot.
+func mergedProjectCard(name string, state *ui.Signal[*soroi.Snapshot[[]project]], show func([]project)) {
+	ui.Column().Style(card, style.Height(244)).Children(func() {
+		ui.Text(name).Style(feature)
+		ui.Dynamic(func() {
+			snapshot := state.Get()
+			if snapshot.Err != nil && !snapshot.HasData {
+				ui.Text("Load failed").Style(caption)
+				return
+			}
+			divider := style.Of(style.Height(1), style.Width(style.Fill), style.Background(line))
+			if snapshot.HasData {
+				ui.Textf("%d projects", len(snapshot.Data)).Style(caption)
+				ui.Box().Style(divider)
+				show(snapshot.Data)
+				return
+			}
+			ui.Text("Loading").Style(caption)
+			ui.Box().Style(divider)
+			for index := range pageSize {
+				ui.Box().Style(style.Size(88+index%3*24, 12), style.MarginY(6), style.Radius(6), style.Background(line))
+			}
 		})
+	})
 }

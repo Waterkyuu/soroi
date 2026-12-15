@@ -71,25 +71,19 @@ func (a *app) autoRefresh() {
 	summaryState := observeQuery(summary)
 	message := ui.NewSignal("")
 
-	ui.Row().Style(style.Width(style.Fill), style.Align(style.Center)).Children(func() {
-		ui.Column().Style(style.Grow(1), style.Gap(3)).Children(func() {
-			ui.Text("Automatic refresh").Style(title)
-			ui.Text("Save a project review to refresh both queries.").Style(small)
-		})
-		ui.Button("Back to home").OnClick(a.router.Back)
-	})
-	ui.Row().Style(panel, style.Width(style.Fill), style.Padding(16, 20), style.Align(style.Center)).Children(func() {
+	pageHeading("Automatic refresh", "Save a review to refresh both queries with the same tag.")
+	ui.Row().Style(horizontal, panel, style.Padding(20, 24)).Children(func() {
+		ui.Image(refreshArt).Style(style.Size(80, 52), style.TextColor(purple))
 		ui.Column().Style(style.Grow(1), style.Gap(4)).Children(func() {
-			ui.Text("Northstar review").
-				Style(style.FontSize(16), style.FontWeight(style.Semibold), style.TextColor(ink))
-			ui.Text("Shared tag: " + reviewTag).Style(small)
+			ui.Text("Northstar review").Style(feature)
+			ui.Text("Shared tag: " + reviewTag).Style(caption)
 		})
 		ui.Button(func() string {
 			if detailState.Get().Data {
 				return "Reopen review"
 			}
 			return "Approve project"
-		}).Style(style.Height(38), style.Width(142), style.Background(softBlue), style.TextColor(blueInk)).
+		}).Style(primary, style.Width(180)).
 			Disabled(func() bool {
 				details, totals := detailState.Get(), summaryState.Get()
 				return !details.HasData || !totals.HasData || details.Fetching || totals.Fetching
@@ -105,7 +99,7 @@ func (a *app) autoRefresh() {
 			}
 		})
 	})
-	ui.Row().Style(style.Width(style.Fill), style.Gap(14)).Children(func() {
+	ui.Row().Style(style.Width(style.Fill), style.Gap(16)).Children(func() {
 		refreshCard(
 			"Project details",
 			reviewDetailKey,
@@ -118,7 +112,13 @@ func (a *app) autoRefresh() {
 				return "In review"
 			},
 		)
-		refreshCard("Review summary", reviewSummaryKey, "Projects awaiting approval", summaryState, strconv.Itoa)
+		refreshCard(
+			"Review summary",
+			reviewSummaryKey,
+			"Projects awaiting approval",
+			summaryState,
+			strconv.Itoa,
+		)
 	})
 	ui.Show(func() bool { return message.Get() != "" }, func() { ui.Text(message).Style(small) })
 }
@@ -131,31 +131,28 @@ func refreshCard[V any](
 	state *ui.Signal[*soroi.Snapshot[V]],
 	value func(V) string,
 ) {
-	ui.Column().
-		Style(panel, style.Grow(1), style.Width(0), style.Height(216), style.Padding(20), style.Gap(8)).
-		Children(func() {
-			ui.Text(heading).Style(style.FontSize(19), style.FontWeight(style.Semibold), style.TextColor(ink))
-			ui.Text(key).Style(small)
-			ui.Box().Style(style.Grow(1))
-			ui.Text(label).Style(small)
-			ui.Show(func() bool { return state.Get().HasData }, func() {
-				ui.Text(func() string { return value(state.Get().Data) }).Style(title, style.FontSize(30))
-			}, func() {
-				ui.Box().Style(style.Width(108), style.Height(37), style.Radius(6), style.Background(line))
-			})
-			ui.Text(func() string {
-				snapshot := state.Get()
-				switch {
-				case snapshot.Fetching && snapshot.HasData:
-					return "Refreshing"
-				case snapshot.Fetching:
-					return "Loading"
-				case snapshot.Err != nil:
-					return "Load failed"
-				default:
-					return "Up to date"
-				}
-			}).Style(style.AlignSelf(style.Start), style.FontSize(13), style.FontWeight(style.Semibold), style.Radius(7),
-				style.Background(softBlue), style.TextColor(blueInk), style.Padding(5, 9))
+	ui.Column().Style(card, style.Height(224)).Children(func() {
+		ui.Text(heading).Style(feature)
+		ui.Text(key).Style(caption)
+		ui.Box().Style(style.Grow(1))
+		ui.Text(label).Style(caption)
+		ui.Show(func() bool { return state.Get().HasData }, func() {
+			ui.Text(func() string { return value(state.Get().Data) }).Style(title)
+		}, func() {
+			ui.Box().Style(style.Size(120, 44), style.Radius(6), style.Background(line))
 		})
+		ui.Dynamic(func() {
+			snapshot := state.Get()
+			switch {
+			case snapshot.Fetching && snapshot.HasData:
+				ui.Text("Refreshing").Style(info)
+			case snapshot.Fetching:
+				ui.Text("Loading").Style(info)
+			case snapshot.Err != nil:
+				ui.Text("Load failed").Style(badge, style.Background(line))
+			default:
+				ui.Text("Up to date").Style(success)
+			}
+		})
+	})
 }
