@@ -1,80 +1,76 @@
 const $ = (selector) => document.querySelector(selector);
-const skus = ["retro", "runner", "retro", "court", "runner", "retro"];
-const keys = [...new Set(skus)];
-const play = $("#play");
-const diagram = $(".diagram");
-$("#args").textContent = skus.map((sku) => JSON.stringify(sku)).join(", ");
+const run = $("#run");
+const wait = () => new Promise((resolve) => setTimeout(resolve, 2400));
 
-// The diagram uses only the fixed query inputs. Response values are inserted as text.
-$("#fields").innerHTML = skus
-  .map((sku) => `<div class="row ${sku}"><img src="retro.svg" alt=""/>${sku}<span>—</span></div>`)
-  .join("");
-$("#keys").innerHTML = keys
-  .map((sku) => `<div class="row ${sku}">${sku}<span>×${skus.filter((s) => s === sku).length}</span></div>`)
-  .join("");
+async function query(document) {
+  const response = await fetch("/graphql", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ query: document }),
+  });
+  if (!response.ok) throw new Error(await response.text());
+  const result = await response.json();
+  if (result.errors?.length) throw new Error(result.errors[0].message);
+  return result;
+}
 
-const keyY = (sku) => 50 + keys.indexOf(sku) * 100;
-$(".diagram > svg").innerHTML =
-  skus
-    .map((sku, i) => {
-      const y = 25 + i * 50;
-      return `<path class="link collect ${sku}" d="M260 ${y} C345 ${y} 345 ${keyY(sku)} 430 ${keyY(sku)}"/>`;
-    })
-    .join("") +
-  keys.map((sku) => `<path class="link bulk" d="M630 ${keyY(sku)} C715 ${keyY(sku)} 715 150 760 150"/>`).join("") +
-  '<path class="link bulk" d="M760 150H800"/>';
+function cards(products) {
+  $("#cards").replaceChildren();
+  for (const product of products) {
+    const card = document.createElement("div");
+    card.className = "card";
+    card.innerHTML = '<img src="retro.svg" alt=""><span>—</span>';
+    card.querySelector("img").className = product.sku;
+    card.append(product.name);
+    $("#cards").append(card);
+  }
+}
 
-function stage(index, title, highlight, caption) {
-  diagram.dataset.step = index;
+function stage(index, title, highlight, description) {
+  $("progress").value = index;
   $("h1").textContent = title + " ";
   const emphasis = document.createElement("em");
   emphasis.textContent = highlight;
   $("h1").append(emphasis);
-  $("p").textContent = caption;
+  $("p").textContent = description;
 }
 
-const wait = (ms = 2600) => new Promise((resolve) => setTimeout(resolve, ms));
-const fields = document.querySelectorAll("#fields span");
-diagram.dataset.step = 0;
-play.onclick = async () => {
-  play.disabled = true;
-  play.textContent = "Running";
-  fields.forEach((field) => (field.textContent = "—"));
-  $("#store strong").textContent = "Ready";
-  $("#status").textContent = "Sending query";
-  stage(0, "One query.", "Six stock fields.", "Each board asks for its own stock count. Three rows ask for Retro.");
+const numbers = document.querySelectorAll("#summary b");
+run.disabled = true;
+// A card preview omits the brand field, so it skips the directory entirely.
+query('{ related(sku: "retro") { sku name } }')
+  .then(({ data }) => cards(data.related))
+  .catch((error) => ($('[role="status"]').textContent = error.message))
+  .finally(() => (run.disabled = false));
+
+run.onclick = async () => {
+  run.disabled = true;
+  run.textContent = "Running…";
+  numbers.forEach((number) => (number.textContent = "—"));
   try {
-    const response = await fetch("/graphql", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ query: $("code").textContent }),
-    });
-    if (!response.ok) throw new Error(await response.text());
-    const { data, errors, extensions } = await response.json();
-    if (errors?.length) throw new Error(errors[0].message);
-    const { batches, keys } = extensions;
-    const count = batches === 1 ? "1 batch" : batches + " batches";
-    const summary = `${data.boards.length} fields  /  ${keys} unique SKUs  /  ${count}`;
-    $("#status").textContent = "Replaying GraphQL results";
+    const { data, extensions } = await query($(".recommendations code").textContent);
+    const items = data.related;
+    cards(items);
+    $('[role="status"]').textContent = "Replaying GraphQL results";
+    numbers[0].textContent = items.length;
+    stage(1, "Four cards.", "Four fields.", "Each product resolves its own brand. The server collects the IDs before reading.");
     await wait();
-    stage(1, "Six fields.", keys + " unique SKUs.", "LoadMany groups repeated keys and keeps each field’s position.");
+    numbers[1].textContent = extensions.keys;
+    stage(2, "Shared brands.", extensions.keys + " IDs.", "Runner and Drift share a brand. LoadMany sends its ID to the directory just once.");
     await wait();
-    $("#store strong").textContent = count;
-    stage(2, keys + " unique SKUs.", count + ".", "The inventory callback receives Retro, Runner and Court together.");
-    await wait();
-    stage(3, "One result per SKU.", "Six answers.", "Each stock count goes back to every matching row in the original order.");
-    for (const [i, board] of data.boards.entries()) {
-      await wait(300);
-      fields[i].textContent = board.stock;
+    numbers[2].textContent = extensions.batches;
+    stage(3, "One batch.", "Four results.", "The server matches brand names to the original cards in display order.");
+    for (const [i, label] of document.querySelectorAll(".card span").entries()) {
+      await new Promise((resolve) => setTimeout(resolve, 440));
+      label.textContent = items[i].brand;
     }
     await wait();
-    stage(4, data.boards.length + " stock fields.", count + ".", "A new request gets a fresh loader. Run the query again to read the latest inventory.");
-    $("#status").textContent = summary;
+    stage(4, "Four cards.", "One lookup.", "The next GraphQL request gets a new loader. Queries without brand skip the directory.");
+    $('[role="status"]').textContent = "Replay complete";
   } catch (error) {
-    stage(0, "Query failed.", "Try again.", error.message);
-    $("#status").textContent = "No results";
+    $('[role="status"]').textContent = error.message;
   } finally {
-    play.disabled = false;
-    play.textContent = "Run again";
+    run.textContent = "Run again";
+    run.disabled = false;
   }
 };
