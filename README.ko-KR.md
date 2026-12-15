@@ -221,25 +221,28 @@ Disk Inspector의 패널 5개가 폴더를 한 번 스캔한 결과를 공유합
 
 ### MCP
 
-<sub>서버와 클라이언트는 MCP Go SDK v1.8.0으로 구현했습니다.</sub>
+<sub>서버와 클라이언트는 MCP Go SDK v1.9.0으로 구현했습니다.</sub>
 
-PR Mission Control은 모의 CI 데이터로 Model Context Protocol 서버와 클라이언트를 메모리에서 실행합니다. 인증 정보가 필요 없습니다.
+**[PR 리뷰 도우미](./examples/mcp/)**
+
+PR #42를 병합할 수 없는 이유는 통합 테스트에서 데이터베이스 연결 시간이 초과되었기 때문입니다. 데이터베이스가 복구되면 리뷰어는 도우미에게 테스트를 다시 실행하고 병합할 수 있는지 알려 달라고 요청합니다.
 
 #### MCP 서버
 
-서버는 PR #42의 CI 보고서를 한 번만 읽어 `get_pr_checks`와 `get_failed_jobs` 호출 총 40건에 응답합니다.
+상태 패널과 두 진단 도구가 보고서를 공유하므로 원인을 파악하는 동안 **CI 보고서를 한 번만 읽습니다**. CI가 재실행 요청을 수락하면 서버는 이전 보고서를 무효화하고 패널에 `RUNNING`이 표시됩니다.
+
+```mermaid
+flowchart LR
+    readiness[get_merge_readiness] --> fetch["soroi.Fetch"]
+    failures[get_failed_checks] --> fetch
+    fetch -->|보고서 읽기| ci["CI API"]
+    rerun[rerun_failed_checks] --> ci
+    ci -->|재실행 수락| invalidate["soroi.Client.Invalidate"]
+```
 
 #### MCP 클라이언트
 
-PR #42가 검사를 통과하면 클라이언트는 리소스를 한 번만 다시 읽어 구독자 100명 모두에게 전달합니다. PR #43은 갱신되지 않습니다.
-
-```text
-SERVER  PR #42   40 calls across 2 tools   1 CI read
-CHECKS  PR #42   FAILED   lint, unit
-CLIENT  PR #42   100 watchers   1 resources/read
-UPDATE  PR #42   PASSED   1 refresh   100 watchers updated
-OTHER   PR #43   0 refreshes
-```
+재실행이 끝나면 패널과 추적 작업이 **MCP 리소스를 한 번만 읽어** 결과를 공유합니다. 도우미는 승인 여부와 병합 충돌을 확인한 뒤 병합 가능 여부를 알려 줍니다.
 
 ### Redis
 

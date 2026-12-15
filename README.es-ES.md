@@ -221,25 +221,28 @@ Disk Inspector conecta una interfaz React con un servicio local en Go a través 
 
 ### MCP
 
-<sub>El servidor y el cliente utilizan el SDK de Go para MCP v1.8.0.</sub>
+<sub>El servidor y el cliente utilizan el SDK de Go para MCP v1.9.0.</sub>
 
-PR Mission Control ejecuta en memoria un servidor y un cliente de Model Context Protocol con datos simulados de integración continua. No requiere credenciales.
+**[Asistente de revisión de PR](./examples/mcp/)**
+
+¿Qué bloquea la PR #42? La prueba de integración agotó el tiempo de espera al conectarse a la base de datos. Cuando se restablece el servicio, el revisor pide al asistente que repita la prueba y le avise si puede fusionar la PR.
 
 #### Servidor MCP
 
-El servidor responde a 40 llamadas a `get_pr_checks` y `get_failed_jobs` con una sola lectura del informe de CI de la PR #42.
+El panel de estado y las dos herramientas de diagnóstico comparten **una sola lectura del informe de CI**. Cuando CI acepta la nueva ejecución, el servidor invalida el informe anterior y el panel muestra `RUNNING`.
+
+```mermaid
+flowchart LR
+    readiness[get_merge_readiness] --> fetch["soroi.Fetch"]
+    failures[get_failed_checks] --> fetch
+    fetch -->|Cargar informe| ci["CI API"]
+    rerun[rerun_failed_checks] --> ci
+    ci -->|Nueva ejecución aceptada| invalidate["soroi.Client.Invalidate"]
+```
 
 #### Cliente MCP
 
-Cuando la PR #42 supera las comprobaciones, el cliente vuelve a leer el recurso una sola vez para los 100 suscriptores. La PR #43 se mantiene sin cambios.
-
-```text
-SERVER  PR #42   40 calls across 2 tools   1 CI read
-CHECKS  PR #42   FAILED   lint, unit
-CLIENT  PR #42   100 watchers   1 resources/read
-UPDATE  PR #42   PASSED   1 refresh   100 watchers updated
-OTHER   PR #43   0 refreshes
-```
+Al terminar, el panel y la tarea de seguimiento comparten **una sola lectura del recurso MCP**. El asistente comprueba la aprobación y los posibles conflictos antes de confirmar que la PR se puede fusionar.
 
 ### Redis
 

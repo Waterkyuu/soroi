@@ -221,25 +221,28 @@ In Disk Inspector, five panels share one folder scan. Open a second window and a
 
 ### MCP
 
-<sub>The server and client use the MCP Go SDK v1.8.0.</sub>
+<sub>The server and client use the MCP Go SDK v1.9.0.</sub>
 
-PR Mission Control runs a Model Context Protocol server and client in memory with simulated CI data. No credentials are required.
+**[PR review assistant](./examples/mcp/)**
+
+Why is PR #42 blocked? The integration check timed out connecting to the test database. Once the database recovers, the reviewer asks the assistant to rerun the check and report whether the PR is ready to merge.
 
 #### MCP server
 
-The server answers 40 calls to `get_pr_checks` and `get_failed_jobs` with one read of the CI report for PR #42.
+The status panel and both diagnostic tools share **one CI report read**. When CI accepts the rerun, the server invalidates the old report so the panel can show `RUNNING` immediately.
+
+```mermaid
+flowchart LR
+    readiness[get_merge_readiness] --> fetch["soroi.Fetch"]
+    failures[get_failed_checks] --> fetch
+    fetch -->|Load report| ci["CI API"]
+    rerun[rerun_failed_checks] --> ci
+    ci -->|Rerun accepted| invalidate["soroi.Client.Invalidate"]
+```
 
 #### MCP client
 
-When PR #42 passes, the client refreshes the resource once for all 100 watchers. PR #43 stays untouched.
-
-```text
-SERVER  PR #42   40 calls across 2 tools   1 CI read
-CHECKS  PR #42   FAILED   lint, unit
-CLIENT  PR #42   100 watchers   1 resources/read
-UPDATE  PR #42   PASSED   1 refresh   100 watchers updated
-OTHER   PR #43   0 refreshes
-```
+On completion, the panel and the follow-up task share **one MCP resource read**. The assistant then checks approval and merge conflicts before reporting that the PR is ready.
 
 ### Redis
 

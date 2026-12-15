@@ -221,25 +221,28 @@ Disk Inspector 的五个面板共用一次目录扫描。打开第二个窗口�
 
 ### MCP
 
-<sub>本示例使用 MCP Go SDK v1.8.0 构建服务端和客户端。</sub>
+<sub>本示例使用 MCP Go SDK v1.9.0 构建服务端和客户端。</sub>
 
-PR Mission Control 在内存中运行 Model Context Protocol 服务端和客户端，使用模拟的 CI 数据，无需凭证。
+**[PR 审查助手](./examples/mcp/)**
+
+PR #42 为什么不能合并？助手发现集成测试连接数据库超时。数据库恢复后，审查者让助手重跑失败的检查，并在完成后告知能否合并。
 
 #### MCP 服务端
 
-服务端只读取一次 PR #42 的 CI 报告，就能响应 `get_pr_checks` 和 `get_failed_jobs` 两个工具的共 40 次调用。
+状态面板和两个诊断工具共用同一份报告，排查期间只需**读取一次 CI 报告**。CI 接受重跑请求后，服务端立即使旧报告失效，面板随即显示 `RUNNING`。
+
+```mermaid
+flowchart LR
+    readiness[get_merge_readiness] --> fetch["soroi.Fetch"]
+    failures[get_failed_checks] --> fetch
+    fetch -->|加载报告| ci["CI API"]
+    rerun[rerun_failed_checks] --> ci
+    ci -->|已接受重跑请求| invalidate["soroi.Client.Invalidate"]
+```
 
 #### MCP 客户端
 
-PR #42 通过检查后，客户端只刷新一次资源，就能更新全部 100 个订阅者。PR #43 的订阅者不受影响。
-
-```text
-SERVER  PR #42   40 calls across 2 tools   1 CI read
-CHECKS  PR #42   FAILED   lint, unit
-CLIENT  PR #42   100 watchers   1 resources/read
-UPDATE  PR #42   PASSED   1 refresh   100 watchers updated
-OTHER   PR #43   0 refreshes
-```
+重跑结束时，面板和跟踪任务只需**读取一次 MCP 资源**。助手再核对审批结果和合并冲突，给出能否合并的结论。
 
 ### Redis
 

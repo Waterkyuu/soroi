@@ -221,25 +221,28 @@ Disk Inspector では、Wails の 5 つのパネルが 1 回のフォルダー�
 
 ### MCP
 
-<sub>サーバーとクライアントには MCP Go SDK v1.8.0 を使用しています。</sub>
+<sub>サーバーとクライアントには MCP Go SDK v1.9.0 を使用しています。</sub>
 
-PR Mission Control は模擬 CI データを使って Model Context Protocol のサーバーとクライアントをメモリ内で実行します。認証情報は不要です。
+**[PR レビューアシスタント](./examples/mcp/)**
+
+PR #42 をマージできない原因は、結合テストでデータベースへの接続がタイムアウトしたことでした。データベースの復旧後、レビュアーはアシスタントにテストの再実行とマージ可否の確認を依頼します。
 
 #### MCP サーバー
 
-サーバーは PR #42 の CI レポートを 1 回だけ読み込み、`get_pr_checks` と `get_failed_jobs` の計 40 回の呼び出しに応答します。
+ステータスパネルと 2 つの診断ツールがレポートを共有するため、原因の調査に必要な **CI レポートの読み取りは 1 回**です。CI が再実行を受け付けると、サーバーは古いレポートを無効化し、パネルに `RUNNING` が表示されます。
+
+```mermaid
+flowchart LR
+    readiness[get_merge_readiness] --> fetch["soroi.Fetch"]
+    failures[get_failed_checks] --> fetch
+    fetch -->|レポート取得| ci["CI API"]
+    rerun[rerun_failed_checks] --> ci
+    ci -->|再実行を受理| invalidate["soroi.Client.Invalidate"]
+```
 
 #### MCP クライアント
 
-PR #42 のチェックが通ると、クライアントはリソースを 1 回再取得し、100 人全員に通知します。PR #43 の購読者には通知が届きません。
-
-```text
-SERVER  PR #42   40 calls across 2 tools   1 CI read
-CHECKS  PR #42   FAILED   lint, unit
-CLIENT  PR #42   100 watchers   1 resources/read
-UPDATE  PR #42   PASSED   1 refresh   100 watchers updated
-OTHER   PR #43   0 refreshes
-```
+再実行が終わると、パネルと追跡タスクは **1 回の MCP リソース読み取り**で結果を共有します。アシスタントは承認状況と競合の有無を確認し、マージできるかどうかを報告します。
 
 ### Redis
 
