@@ -43,4 +43,14 @@ flowchart LR
 
 The [client](client.go) subscribes to the PR resource once. The panel tracks the PR throughout the review. A separate task joins when the rerun starts. When CI finishes, both handles share one resource read. The task checks merge readiness on success or retrieves failure details on failure.
 
+```mermaid
+flowchart TD
+    updated["notifications/resources/updated"] --> invalidate["cache.Invalidate(uri)"]
+    invalidate --> read["resources/read × 1"]
+    read --> panel["Status panel"]
+    read --> task["Follow-up task"]
+    task -->|PASSED| readiness[get_merge_readiness]
+    task -->|FAILED| failures[get_failed_checks]
+```
+
 The [replay](main.go) performs three report reads and three MCP resource reads, one per state. The [tests](main_test.go) also cover repeated calls, independent subscribers, PR isolation and rejected reruns. See the [English guide](../../docs/mcp.en-US.md) or [Chinese guide](../../docs/mcp.zh-CN.md) for the cache keys and notification order.
