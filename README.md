@@ -42,7 +42,7 @@ It’s a fast, powerful, and lightweight all-in-one query library for Go. It giv
 | retry-go | Retries failed operations with backoff | `RetryIf` selects retryable errors and `RetryDelay` controls the delay. |
 | semaphore | Limits concurrent access to a resource | `Executor` bounds both concurrent work and the waiting queue. |
 
-Imagine 100 shoppers checking the same skateboard. Give each handler the same client and stock key. One read reaches the store, 99 requests share the result, and the next shopper sees the updated count as soon as checkout publishes it.
+When shoppers follow a link to the same product, their page requests can share a single catalog read. The Go server uses the SKU as the cache key, so later visitors can reuse the description and specifications.
 
 ## Features
 
@@ -182,9 +182,15 @@ Each of the 10,000 lights in Swarm has its own subscription. They share **one in
 
 <sub>This web server uses Go’s net/http package.</sub>
 
-The skateboard sale merges 100 stock checks into one read and handles every purchase separately. After the last board sells, the next 100 checks hit the cache.
+The [product API](./examples/server/) uses `soroi.Fetch` to share reads by SKU. An `Executor` allows two catalog calls at a time and queues one more. When the queue fills, a new cold SKU receives **HTTP 503**. Cache hits and requests joining an existing read need no extra slot.
 
-![100 stock checks share one read, then 100 cache hits after checkout](./assets/soroi-server.gif)
+![Product traffic, cache hits and bounded catalog reads](./assets/soroi-server.gif)
+
+#### GraphQL recommendations
+
+Four recommended products come from three brands. The Go resolvers collect the brand IDs and call `Batcher.LoadMany` once. Each card gets the right name in display order.
+
+![Four product cards share one brand directory lookup](./assets/soroi-server-graphql.gif)
 
 #### Next.js 16.5
 

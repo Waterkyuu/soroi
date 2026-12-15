@@ -42,7 +42,7 @@ Cette bibliothèque de requêtes tout-en-un pour Go est rapide, puissante et lé
 | retry-go | Relance les opérations avec des délais progressifs | `RetryIf` choisit les erreurs et `RetryDelay` règle le délai. |
 | semaphore | Limite les accès simultanés à une ressource | `Executor` limite les tâches actives et en attente. |
 
-Imaginez 100 personnes qui consultent simultanément le stock du même skateboard. Si les gestionnaires partagent le client et la clé, une seule lecture suffit pour les 100 demandes. Dès que la vente est confirmée et le stock restant publié, le prochain acheteur voit la nouvelle quantité.
+Quand plusieurs personnes ouvrent le même lien vers une fiche produit, le serveur Go regroupe les demandes par SKU et consulte le catalogue une seule fois. Les visites suivantes réutilisent la description et les caractéristiques en cache.
 
 ## Fonctionnalités
 
@@ -182,9 +182,15 @@ Chacun des 10 000 points lumineux de Swarm a son propre abonnement. Tous partage
 
 <sub>Ce serveur utilise le paquet net/http de Go.</sub>
 
-La vente de skateboards regroupe 100 consultations du stock en une lecture et traite chaque achat séparément. Une fois le dernier skateboard vendu, le cache répond aux 100 consultations suivantes.
+Le [service de fiches produit](./examples/server/) utilise `soroi.Fetch` pour partager les lectures par SKU. L’`Executor` autorise deux lectures simultanées du catalogue et une en attente. Si la file est pleine, une demande pour un autre SKU absent du cache reçoit **HTTP 503**. Les réponses du cache et les demandes qui rejoignent une lecture en cours n’occupent aucune place supplémentaire.
 
-![Une lecture pour 100 demandes puis 100 réponses du cache](./assets/soroi-server.gif)
+![Lectures partagées, accès au cache et limite de concurrence](./assets/soroi-server.gif)
+
+#### Recommandations avec GraphQL
+
+Les quatre produits recommandés proviennent de trois marques. Les résolveurs Go rassemblent les identifiants de marque, appellent `Batcher.LoadMany` une seule fois et renvoient les noms dans l’ordre des produits.
+
+![Une seule consultation du répertoire des marques pour quatre fiches produit](./assets/soroi-server-graphql.gif)
 
 #### Next.js 16.5
 
