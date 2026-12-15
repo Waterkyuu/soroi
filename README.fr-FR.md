@@ -27,17 +27,17 @@ go get github.com/Waterkyuu/soroi
 
 ## Pourquoi utiliser soroi ?
 
-Si vous aimez la gestion de l’état des requêtes de TanStack Query, la déduplication des requêtes de singleflight, le cache en mémoire d’Otter, les chargements par lots de DataLoader, les délais progressifs de retry-go ou les limites de concurrence de semaphore, vous aimerez soroi ❤️.
+Si vous aimez la gestion de l’état des requêtes de tanstack query, la déduplication des requêtes de singleflight, le cache en mémoire d’otter, les chargements par lots de dataloader, les délais progressifs de retry-go ou les limites de concurrence de semaphore, vous aimerez soroi ❤️.
 
 Cette bibliothèque de requêtes tout-en-un pour Go est rapide, puissante et légère. Elle fournit les outils pour gérer les requêtes de votre application, relancer celles qui échouent, regrouper les doublons, interroger vos sources à intervalles réguliers et actualiser les données automatiquement.
 
 | Bibliothèque | Fonction principale | Dans soroi |
 | --- | --- | --- |
-| TanStack Query | Gère les requêtes, les mutations et les actualisations en arrière-plan | `Query` partage l’état et `Mutation` peut actualiser les requêtes associées après une écriture. |
+| tanstack query | Gère les requêtes, les mutations et les actualisations en arrière-plan | `Query` partage l’état et `Mutation` peut actualiser les requêtes associées après une écriture. |
 | singleflight | Regroupe les appels simultanés pour une même clé | `Fetch` et `Query` partagent le chargement en cours pour la même clé. |
-| Otter v2 | Gère le chargement, le rafraîchissement et l’expiration du cache | `StaleTime` règle la fraîcheur, `MaxAge` limite l’âge et `GCTime` nettoie les entrées inactives. |
-| Ristretto | Gère l’admission et l’éviction selon un budget de coût | `MaxEntries` limite le nombre d’entrées par éviction LRU. |
-| [DataLoader](https://github.com/graphql/dataloader) | Regroupe plusieurs recherches par clé en une seule requête | `Batcher` regroupe les clés distinctes et `LoadMany` restitue les résultats dans l’ordre initial. |
+| otter v2 | Gère le chargement, le rafraîchissement et l’expiration du cache | `StaleTime` règle la fraîcheur, `MaxAge` limite l’âge et `GCTime` nettoie les entrées inactives. |
+| ristretto | Gère l’admission et l’éviction selon un budget de coût | `MaxEntries` limite le nombre d’entrées par éviction LRU. |
+| [dataloader](https://github.com/graphql/dataloader) | Regroupe plusieurs recherches par clé en une seule requête | `Batcher` regroupe les clés distinctes et `LoadMany` restitue les résultats dans l’ordre initial. |
 | gocache | Enchaîne plusieurs caches | `SharedStore` associe le cache local à un stockage partagé tel que Redis. |
 | retry-go | Relance les opérations avec des délais progressifs | `RetryIf` choisit les erreurs et `RetryDelay` règle le délai. |
 | semaphore | Limite les accès simultanés à une ressource | `Executor` limite les tâches actives et en attente. |

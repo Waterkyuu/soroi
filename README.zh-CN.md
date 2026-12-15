@@ -27,17 +27,17 @@ go get github.com/Waterkyuu/soroi
 
 ## 为什么用 soroi？
 
-如果你喜欢 TanStack Query 的查询状态管理、singleflight 的请求合并、Otter 的内存缓存、DataLoader 的批量加载、retry-go 的重试退避，或 semaphore 的并发控制，你也会喜欢 soroi ❤️。
+如果你喜欢 tanstack query 的查询状态管理、singleflight 的请求合并、otter 的内存缓存、dataloader 的批量加载、retry-go 的重试退避，或 semaphore 的并发控制，你也会喜欢 soroi ❤️。
 
 它是一个快速、强大且轻量的一体化 Go 查询库，提供丰富的工具，帮你管理应用中的数据查询、失败重试、请求合并、轮询和自动刷新。
 
 | 库 | 主要做法 | soroi 中的对应能力 |
 | --- | --- | --- |
-| TanStack Query | 管理查询、写入和后台刷新 | `Query` 让多个订阅者共享状态，`Mutation` 可在写入成功后刷新关联查询。 |
+| tanstack query | 管理查询、写入和后台刷新 | `Query` 让多个订阅者共享状态，`Mutation` 可在写入成功后刷新关联查询。 |
 | singleflight | 同一个键的并发调用共享一次执行 | `Fetch` 和 `Query` 同时请求同一个键时，只触发一次加载。 |
-| Otter v2 | 自动加载、刷新和清理过期数据 | `StaleTime` 控制新鲜期，`MaxAge` 限制数据年龄，`GCTime` 清理闲置条目。 |
-| Ristretto | 按成本预算管理缓存准入和淘汰 | `MaxEntries` 按条目数限制容量，使用 LRU 淘汰。 |
-| [DataLoader](https://github.com/graphql/dataloader) | 将多次单键查询合并为一次批量查询 | `Batcher` 合并不同键的请求，`LoadMany` 按输入顺序返回结果。 |
+| otter v2 | 自动加载、刷新和清理过期数据 | `StaleTime` 控制新鲜期，`MaxAge` 限制数据年龄，`GCTime` 清理闲置条目。 |
+| ristretto | 按成本预算管理缓存准入和淘汰 | `MaxEntries` 按条目数限制容量，使用 LRU 淘汰。 |
+| [dataloader](https://github.com/graphql/dataloader) | 将多次单键查询合并为一次批量查询 | `Batcher` 合并不同键的请求，`LoadMany` 按输入顺序返回结果。 |
 | gocache | 将多个缓存存储串联起来 | 通过 `SharedStore` 将本地缓存与 Redis 等共享存储配合使用。 |
 | retry-go | 为失败的操作设置重试和退避策略 | `RetryIf` 指定哪些错误可以重试，`RetryDelay` 控制重试间隔。 |
 | semaphore | 限制同时访问资源的任务数 | `Executor` 同时限制并发数和排队数。 |
