@@ -1,18 +1,32 @@
 # Command-line examples
 
-## Check local links
+## Wait for an HTTP service
 
-Run [checklinks](checklinks/main.go) from the repository root to check relative Markdown links and images in the files you pass to it.
+Use [waitfor](waitfor/main.go) in a shell script to run the next step as soon as an HTTP endpoint responds with a 2xx status. Run these commands from the repository root.
+
+Start the [catalog server](../server/) in one terminal.
 
 ```sh
-go run ./examples/cli/checklinks README*.md
+go run ./examples/server -port 8080
 ```
 
-The command reports each broken path with its source file and line number. It exits with status 1 if any link fails or an input file cannot be read. Path components must match the names on disk, including capitalization, even on a case-insensitive filesystem.
+In another terminal, wait for the server to accept requests before fetching the product.
 
-Each directory path is a key for `soroi.Fetch`. The loader calls `os.ReadDir` and indexes the entries by name. All input files share this index for up to one minute within the same run. The summary reports directory reads from `client.Stats().Loads`.
+```sh
+go run ./examples/cli/waitfor http://127.0.0.1:8080/stats &&
+  curl -fsS http://127.0.0.1:8080/products/retro
+```
 
-The scanner handles simple inline Markdown links and images. It skips external URLs, site-root paths and fragments. It does not parse HTML, reference links, link titles or nested parentheses.
+```text
+Ready: 200 OK
+{"sku":"retro","name":"Retro","description":"A maple deck with a mellow concave for cruising city streets.","width":8.25}
+```
+
+`waitfor` writes the status to stderr so only the product JSON goes to stdout. On failure it exits with status 1 and the shell skips `curl`.
+
+The loader performs one GET per attempt. `soroi.Fetch` retries a refused connection or HTTP 502, 503 or 504 after one second. The 30-second timeout covers all attempts and delays. Other failures, including redirects and HTTP 404, stop the command immediately.
+
+The catalog's `/stats` route confirms that the HTTP server is responding. For a service with a dedicated readiness endpoint, pass that URL to check the dependencies it monitors.
 
 ## Matchday with soroi
 
