@@ -1,4 +1,20 @@
-# Matchday with soroi
+# Command-line examples
+
+## Check local links
+
+Run [checklinks](checklinks/main.go) from the repository root to check relative Markdown links and images in the files you pass to it.
+
+```sh
+go run ./examples/cli/checklinks README*.md
+```
+
+The command reports each broken path with its source file and line number. It exits with status 1 if any link fails or an input file cannot be read. Path components must match the names on disk, including capitalization, even on a case-insensitive filesystem.
+
+Each directory path is a key for `soroi.Fetch`. The loader calls `os.ReadDir` and indexes the entries by name. All input files share this index for up to one minute within the same run. The summary reports directory reads from `client.Stats().Loads`.
+
+The scanner handles simple inline Markdown links and images. It skips external URLs, site-root paths and fragments. It does not parse HTML, reference links, link titles or nested parentheses.
+
+## Matchday with soroi
 
 10,000 viewers open live scores for 100 matches. The first scores arrive in **one bulk call**. When a stoppage-time goal changes match 42, only its 100 viewers receive an update.
 
@@ -31,7 +47,7 @@ go run ./examples/cli
 
 The score column follows match 42. The counts cover all matches. Each `+` shows how many additional calls reached the feed during that event. The three calls were the initial load, the failed refresh, and the successful refresh.
 
-## How 10,000 subscriptions become one call
+### How 10,000 subscriptions become one call
 
 The key line in [main.go](main.go) connects two independent operations.
 
@@ -42,7 +58,7 @@ audience[i] = soroi.Query(client, id, batch.Fetcher(id))
 1. **Share the work for one match.** Each viewer gets a separate handle. The first viewer for each ID starts a load. The other 99 join it, so `client.Stats()` reports 100 loads and 9,900 merged requests.
 2. **Group different matches.** The shared batcher collects the 100 distinct IDs and passes them to [one bulk callback](score_feed.go). The callback returns a result per ID. Each match keeps its own cached score and subscribers.
 
-## What happens after kickoff
+### What happens after kickoff
 
 | Event | Application code | What the replay checks |
 | --- | --- | --- |
@@ -53,7 +69,7 @@ audience[i] = soroi.Query(client, id, batch.Fetcher(id))
 
 [Subscriber checks](subscribers.go) read the actual `Updates()` channels between events. [Replay tests](matchday_test.go) verify the call counts and the final score.
 
-## Reproducing the numbers
+### Reproducing the numbers
 
 The replay creates 10,000 subscriptions in one process. It holds the first response until every viewer has subscribed. Each refresh requests all 100 keys, so reaching `MaxBatchSize` triggers dispatch immediately. The one-minute `Wait` is a fallback for this controlled workload. For real traffic, choose a short collection window within the request latency budget. Requests that arrive in different windows can produce multiple batches.
 
