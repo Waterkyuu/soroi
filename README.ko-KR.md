@@ -165,17 +165,6 @@ Retro · 10 in stock
 
 ![여러 화면의 중복 요청 통합](./assets/soroi-mygo-request-merging.gif)
 
-### CLI
-
-`go run ./examples/server -port 8080`으로 [상품 서버](./examples/server/)를 시작합니다. 다른 터미널에서 [waitfor](./examples/cli/waitfor/)를 사용하면 서버가 응답하는 즉시 상품을 조회할 수 있습니다.
-
-```sh
-go run ./examples/cli/waitfor http://127.0.0.1:8080/stats &&
-  curl -fsS http://127.0.0.1:8080/products/retro
-```
-
-연결이 거부되거나 서버가 503을 반환하면 `soroi.Fetch`가 1초 후에 다시 시도합니다. 404가 반환되면 즉시 오류로 종료합니다. 30초가 지나도 서버가 준비되지 않으면 셸은 `curl`을 실행하지 않습니다.
-
 ### TUI
 
 <sub>이 터미널 인터페이스는 Bubble Tea v2.3.0으로 만들었습니다.</sub>

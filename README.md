@@ -165,17 +165,6 @@ The overview, project picker, and quick preview each subscribe to `projects/page
 
 ![Request deduplication across views](./assets/soroi-mygo-request-merging.gif)
 
-### CLI
-
-Start the [catalog server](./examples/server/) with `go run ./examples/server -port 8080`. In another terminal, use [waitfor](./examples/cli/waitfor/) to fetch a product as soon as the server responds.
-
-```sh
-go run ./examples/cli/waitfor http://127.0.0.1:8080/stats &&
-  curl -fsS http://127.0.0.1:8080/products/retro
-```
-
-If the connection is refused or the server returns 503, `soroi.Fetch` retries after one second. A 404 stops the command immediately. If the server is still unavailable after 30 seconds, the shell skips `curl`.
-
 ### TUI
 
 <sub>This terminal interface is built with Bubble Tea v2.3.0.</sub>

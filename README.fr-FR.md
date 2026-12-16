@@ -165,17 +165,6 @@ La vue d’ensemble, le sélecteur de projets et l’aperçu s’abonnent à `pr
 
 ![Déduplication entre les vues](./assets/soroi-mygo-request-merging.gif)
 
-### CLI
-
-Démarrez le [serveur du catalogue](./examples/server/) avec `go run ./examples/server -port 8080`. Dans un autre terminal, utilisez [waitfor](./examples/cli/waitfor/) pour consulter un produit dès que le serveur répond.
-
-```sh
-go run ./examples/cli/waitfor http://127.0.0.1:8080/stats &&
-  curl -fsS http://127.0.0.1:8080/products/retro
-```
-
-Si la connexion est refusée ou si le serveur renvoie un code 503, `soroi.Fetch` réessaie une seconde plus tard. Un code 404 arrête immédiatement la commande. Si le serveur reste indisponible après 30 secondes, le shell n’exécute pas `curl`.
-
 ### TUI
 
 <sub>Cette interface de terminal utilise Bubble Tea v2.3.0.</sub>

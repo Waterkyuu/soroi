@@ -165,17 +165,6 @@ Retro · 10 in stock
 
 ![複数のビューからのリクエストを集約](./assets/soroi-mygo-request-merging.gif)
 
-### CLI
-
-`go run ./examples/server -port 8080` で[商品サーバー](./examples/server/)を起動します。別の端末で [waitfor](./examples/cli/waitfor/) を使うと、サーバーが応答し次第、商品情報を取得できます。
-
-```sh
-go run ./examples/cli/waitfor http://127.0.0.1:8080/stats &&
-  curl -fsS http://127.0.0.1:8080/products/retro
-```
-
-接続が拒否された場合や 503 が返った場合、`soroi.Fetch` は 1 秒後に再試行します。404 なら直ちにエラーで終了します。30 秒待っても準備が整わなければ、シェルは `curl` を実行しません。
-
 ### TUI
 
 <sub>端末のユーザーインターフェースには Bubble Tea v2.3.0 を使用しています。</sub>
