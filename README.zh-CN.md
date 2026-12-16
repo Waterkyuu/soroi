@@ -167,14 +167,14 @@ Retro · 10 in stock
 
 ### CLI
 
-文档改名或截图挪了位置后，用 [checklinks](./examples/cli/README.md#check-local-links) 找出哪些 README 还在引用旧路径。
+用 `go run ./examples/server -port 8080` 启动[商品服务](./examples/server/)。在另一个终端用 [waitfor](./examples/cli/waitfor/) 等待 `/stats` 返回 2xx，再查询商品。
 
-```console
-$ go run ./examples/cli/checklinks README*.md
-Files: 6  Local links: 246  Directory reads: 6  Broken: 0
+```sh
+go run ./examples/cli/waitfor http://127.0.0.1:8080/stats &&
+  curl -fsS http://127.0.0.1:8080/products/retro
 ```
 
-六份 README 都引用了 `docs/` 和 `assets/` 下的文件。通过 `soroi.Fetch` 复用目录索引，每个目录只需读取一次。发现失效链接时，命令会打印文件名和行号，并以状态码 1 退出。
+连接被拒绝或服务返回 503 时，`soroi.Fetch` 会等一秒再试，最多等 30 秒。遇到 404 则立即报错。检查失败时，`&&` 后面的 `curl` 不会执行。
 
 ### TUI
 

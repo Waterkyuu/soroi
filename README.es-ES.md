@@ -167,14 +167,14 @@ El resumen, el selector de proyectos y la vista previa se suscriben a `projects/
 
 ### CLI
 
-Al cambiar el nombre de una guía o mover una captura de pantalla, usa [checklinks](./examples/cli/README.md#check-local-links) para encontrar los enlaces que aún apuntan a la ruta anterior.
+Inicia el [servidor del catálogo](./examples/server/) con `go run ./examples/server -port 8080`. En otra terminal, usa [waitfor](./examples/cli/waitfor/) para consultar un producto en cuanto responda el servidor.
 
-```console
-$ go run ./examples/cli/checklinks README*.md
-Files: 6  Local links: 246  Directory reads: 6  Broken: 0
+```sh
+go run ./examples/cli/waitfor http://127.0.0.1:8080/stats &&
+  curl -fsS http://127.0.0.1:8080/products/retro
 ```
 
-Los seis archivos README enlazan a archivos de `docs/` y `assets/`. `soroi.Fetch` reutiliza el listado de cada directorio al revisar los distintos README. Si hay enlaces rotos, el comando muestra el archivo y la línea de cada uno y termina con el código 1.
+Si se rechaza la conexión o el servidor devuelve un 503, `soroi.Fetch` vuelve a intentarlo al cabo de un segundo. Un 404 detiene el comando de inmediato. Si el servidor sigue sin estar disponible después de 30 segundos, el intérprete de comandos omite `curl`.
 
 ### TUI
 

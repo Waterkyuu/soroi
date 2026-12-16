@@ -167,14 +167,14 @@ The overview, project picker, and quick preview each subscribe to `projects/page
 
 ### CLI
 
-After renaming a guide or moving a screenshot, run [checklinks](./examples/cli/README.md#check-local-links) to find references that still point to the old path.
+Start the [catalog server](./examples/server/) with `go run ./examples/server -port 8080`. In another terminal, use [waitfor](./examples/cli/waitfor/) to fetch a product as soon as the server responds.
 
-```console
-$ go run ./examples/cli/checklinks README*.md
-Files: 6  Local links: 246  Directory reads: 6  Broken: 0
+```sh
+go run ./examples/cli/waitfor http://127.0.0.1:8080/stats &&
+  curl -fsS http://127.0.0.1:8080/products/retro
 ```
 
-The six READMEs share directories such as `docs/` and `assets/`. `soroi.Fetch` reuses each directory listing across files. If a link is broken, the command prints the file and line number and exits with status 1.
+If the connection is refused or the server returns 503, `soroi.Fetch` retries after one second. A 404 stops the command immediately. If the server is still unavailable after 30 seconds, the shell skips `curl`.
 
 ### TUI
 

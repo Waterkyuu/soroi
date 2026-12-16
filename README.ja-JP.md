@@ -167,14 +167,14 @@ Retro · 10 in stock
 
 ### CLI
 
-ガイドの名前を変更したり、スクリーンショットを移動したりしたら、[checklinks](./examples/cli/README.md#check-local-links) で古いパスを参照している README を探せます。
+`go run ./examples/server -port 8080` で[商品サーバー](./examples/server/)を起動します。別の端末で [waitfor](./examples/cli/waitfor/) を使うと、サーバーが応答し次第、商品情報を取得できます。
 
-```console
-$ go run ./examples/cli/checklinks README*.md
-Files: 6  Local links: 246  Directory reads: 6  Broken: 0
+```sh
+go run ./examples/cli/waitfor http://127.0.0.1:8080/stats &&
+  curl -fsS http://127.0.0.1:8080/products/retro
 ```
 
-6 つの README はいずれも `docs/` や `assets/` 内のファイルを参照します。`soroi.Fetch` は読み込んだディレクトリの一覧を各 README の検査で再利用します。リンク切れがあると、ファイル名と行番号を表示し、終了コード 1 を返します。
+接続が拒否された場合や 503 が返った場合、`soroi.Fetch` は 1 秒後に再試行します。404 なら直ちにエラーで終了します。30 秒待っても準備が整わなければ、シェルは `curl` を実行しません。
 
 ### TUI
 
