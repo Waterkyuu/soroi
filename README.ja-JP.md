@@ -165,6 +165,14 @@ Retro · 10 in stock
 
 ![複数のビューからのリクエストを集約](./assets/soroi-mygo-request-merging.gif)
 
+### モバイル
+
+<sub>Fyne v2.8.3 のモバイルプレビュー · 駅での通信障害をシミュレーション</sub>
+
+[Kumo Rail](./examples/mobile/) で乗車券を開いたときに通信が途切れても、`soroi.Query` が保持した乗車コードは表示されたままです。16 番線は前回確認した情報として表示されます。**Retry connection** をタップすると **18 番線** に更新され、旅程に戻っても再取得は不要です。
+
+<img src="./assets/soroi-mobile.gif" width="320" alt="通信が途切れても乗車コードを表示し、再試行後に 18 番線に更新" />
+
 ### TUI
 
 <sub>端末のユーザーインターフェースには Bubble Tea v2.3.0 を使用しています。</sub>

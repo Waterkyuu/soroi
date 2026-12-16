@@ -165,6 +165,14 @@ Retro · 10 in stock
 
 ![여러 화면의 중복 요청 통합](./assets/soroi-mygo-request-merging.gif)
 
+### 모바일
+
+<sub>Fyne v2.8.3 모바일 미리보기 · 역에서의 연결 끊김 시뮬레이션</sub>
+
+[Kumo Rail](./examples/mobile/)에서 승차권을 열 때 연결이 끊겨도 `soroi.Query`가 보관한 승차권 코드는 계속 표시됩니다. 16번 승강장은 마지막으로 확인한 정보로 표시됩니다. **Retry connection**을 누르면 **18번 승강장**으로 바뀌고, 일정 화면으로 돌아가도 추가 요청이 발생하지 않습니다.
+
+<img src="./assets/soroi-mobile.gif" width="320" alt="연결이 끊겨도 승차권 코드가 유지되고 다시 시도하면 승강장이 18번으로 변경되는 모습" />
+
 ### TUI
 
 <sub>이 터미널 인터페이스는 Bubble Tea v2.3.0으로 만들었습니다.</sub>

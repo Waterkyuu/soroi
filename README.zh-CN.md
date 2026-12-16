@@ -165,6 +165,14 @@ Retro · 10 in stock
 
 ![跨视图请求合并](./assets/soroi-mygo-request-merging.gif)
 
+### 移动端
+
+<sub>Fyne v2.8.3 手机预览 · 模拟车站网络中断</sub>
+
+乘客进站时打开 [Kumo Rail](./examples/mobile/) 的车票，恰好遇到断网。`soroi.Query` 保留了已加载的票码，界面把 16 号站台标为上次查询结果。点击 **Retry connection** 后，站台更新为 **18 号**，返回行程页也无需再次请求。
+
+<img src="./assets/soroi-mobile.gif" width="320" alt="刷新失败时票码仍可见，重试后站台更新为 18 号" />
+
 ### TUI
 
 <sub>本示例使用 Bubble Tea v2.3.0 构建终端界面。</sub>

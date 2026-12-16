@@ -165,6 +165,14 @@ The overview, project picker, and quick preview each subscribe to `projects/page
 
 ![Request deduplication across views](./assets/soroi-mygo-request-merging.gif)
 
+### Mobile
+
+<sub>Fyne v2.8.3 mobile preview · Simulated station connection</sub>
+
+In [Kumo Rail](./examples/mobile/), a passenger opens a ticket as the connection drops. `soroi.Query` keeps the code visible and the app labels platform 16 as the last known value. Tap **Retry connection** to see the change to **platform 18**. Returning to the trip needs no extra request.
+
+<img src="./assets/soroi-mobile.gif" width="320" alt="The ticket stays visible during a failed refresh and the platform changes to 18 after retrying" />
+
 ### TUI
 
 <sub>This terminal interface is built with Bubble Tea v2.3.0.</sub>

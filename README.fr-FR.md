@@ -165,6 +165,14 @@ La vue d’ensemble, le sélecteur de projets et l’aperçu s’abonnent à `pr
 
 ![Déduplication entre les vues](./assets/soroi-mygo-request-merging.gif)
 
+### Mobile
+
+<sub>Aperçu mobile de Fyne v2.8.3 · Coupure de réseau simulée en gare</sub>
+
+Dans [Kumo Rail](./examples/mobile/), un voyageur ouvre son billet au moment où la connexion se coupe. `soroi.Query` conserve le code à l’écran et l’application indique que la voie 16 est la dernière voie confirmée. Un appui sur **Retry connection** affiche la **voie 18**. Le retour à l’itinéraire ne déclenche aucune requête supplémentaire.
+
+<img src="./assets/soroi-mobile.gif" width="320" alt="Le code reste visible hors ligne et la voie passe à 18 après une nouvelle tentative" />
+
 ### TUI
 
 <sub>Cette interface de terminal utilise Bubble Tea v2.3.0.</sub>
