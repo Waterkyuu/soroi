@@ -167,19 +167,14 @@ El resumen, el selector de proyectos y la vista previa se suscriben a `projects/
 
 ### CLI
 
-<sub>Esta herramienta de línea de comandos utiliza la biblioteca estándar de Go.</sub>
+Al cambiar el nombre de una guía o mover una captura de pantalla, usa [checklinks](./examples/cli/README.md#check-local-links) para encontrar los enlaces que aún apuntan a la ruta anterior.
 
-#### Matchday
+```console
+$ go run ./examples/cli/checklinks README*.md
+Files: 6  Local links: 246  Directory reads: 6  Broken: 0
+```
 
-Matchday entrega los marcadores de 100 partidos a 10.000 espectadores con **una sola llamada por lotes**. Un gol en el descuento del partido 42 solo actualiza el marcador de sus 100 espectadores.
-
-![El gol llega a 100 espectadores sin afectar a los otros 9.900](./assets/soroi-cli-matchday.gif)
-
-#### Consulta de proyectos por lotes
-
-`LoadMany` recibe seis identificadores de proyecto, dos de ellos repetidos. Envía los cuatro distintos en **una sola solicitud HTTP** y devuelve los seis resultados en el orden original.
-
-![Consulta de proyectos por lotes](./assets/soroi-cli-batching.gif)
+Los seis archivos README enlazan a archivos de `docs/` y `assets/`. `soroi.Fetch` reutiliza el listado de cada directorio al revisar los distintos README. Si hay enlaces rotos, el comando muestra el archivo y la línea de cada uno y termina con el código 1.
 
 ### TUI
 

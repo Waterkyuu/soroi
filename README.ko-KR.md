@@ -167,19 +167,14 @@ Retro · 10 in stock
 
 ### CLI
 
-<sub>이 명령줄 도구는 Go 표준 라이브러리를 사용합니다.</sub>
+문서 이름을 바꾸거나 스크린샷을 옮긴 후 [checklinks](./examples/cli/README.md#check-local-links)로 이전 경로를 참조하는 README를 찾을 수 있습니다.
 
-#### Matchday
+```console
+$ go run ./examples/cli/checklinks README*.md
+Files: 6  Local links: 246  Directory reads: 6  Broken: 0
+```
 
-Matchday는 **일괄 호출 한 번**으로 100경기의 점수를 시청자 10,000명에게 전달합니다. 42번 경기에서 추가 시간에 골이 터지면 해당 경기를 보는 100명에게만 새 점수가 전달됩니다.
-
-![해당 경기를 보는 100명만 새 점수를 받는 모습](./assets/soroi-cli-matchday.gif)
-
-#### 프로젝트 일괄 조회
-
-`LoadMany`에 전달한 프로젝트 ID 6개 중 2개가 중복됩니다. 서로 다른 ID 4개를 **HTTP 요청 한 번**으로 조회하고 원래 순서대로 결과 6개를 반환합니다.
-
-![프로젝트 일괄 조회](./assets/soroi-cli-batching.gif)
+여섯 개의 README가 모두 `docs/`와 `assets/`의 파일을 참조합니다. `soroi.Fetch`는 각 디렉터리의 파일 목록을 여러 README에서 재사용합니다. 깨진 링크가 있으면 파일 이름과 줄 번호를 출력하고 종료 코드 1을 반환합니다.
 
 ### TUI
 

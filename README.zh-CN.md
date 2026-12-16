@@ -167,19 +167,14 @@ Retro · 10 in stock
 
 ### CLI
 
-<sub>本示例使用 Go 标准库构建命令行工具。</sub>
+文档改名或截图挪了位置后，用 [checklinks](./examples/cli/README.md#check-local-links) 找出哪些 README 还在引用旧路径。
 
-#### Matchday
+```console
+$ go run ./examples/cli/checklinks README*.md
+Files: 6  Local links: 246  Directory reads: 6  Broken: 0
+```
 
-Matchday 只发起**一次批量请求**，就把 100 场比赛的比分送到 10,000 名观众面前。第 42 场比赛在补时进球，只有关注这场比赛的 100 人收到更新。
-
-![补时进球只更新 100 名观众的比分，其余 9,900 人不受影响](./assets/soroi-cli-matchday.gif)
-
-#### 批量查询项目
-
-传给 `LoadMany` 的 6 个项目 ID 中有 2 个重复。它只发送**一次 HTTP 请求**，查询 4 个不同的 ID，再按原始输入顺序返回 6 条结果。
-
-![批量查询项目](./assets/soroi-cli-batching.gif)
+六份 README 都引用了 `docs/` 和 `assets/` 下的文件。通过 `soroi.Fetch` 复用目录索引，每个目录只需读取一次。发现失效链接时，命令会打印文件名和行号，并以状态码 1 退出。
 
 ### TUI
 

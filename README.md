@@ -167,19 +167,14 @@ The overview, project picker, and quick preview each subscribe to `projects/page
 
 ### CLI
 
-<sub>This command-line tool uses the Go standard library.</sub>
+After renaming a guide or moving a screenshot, run [checklinks](./examples/cli/README.md#check-local-links) to find references that still point to the old path.
 
-#### Matchday
+```console
+$ go run ./examples/cli/checklinks README*.md
+Files: 6  Local links: 246  Directory reads: 6  Broken: 0
+```
 
-Matchday delivers scores for 100 matches to 10,000 viewers in **one bulk call**. A late goal in match 42 updates only its 100 viewers.
-
-![Matchday delivers a late goal to 100 viewers while 9,900 keep their scores](./assets/soroi-cli-matchday.gif)
-
-#### Batch project lookups
-
-`LoadMany` receives six project IDs, including two duplicates. It sends the four distinct IDs in **one HTTP request** and returns all six results in their original order.
-
-![Batch project lookups](./assets/soroi-cli-batching.gif)
+The six READMEs share directories such as `docs/` and `assets/`. `soroi.Fetch` reuses each directory listing across files. If a link is broken, the command prints the file and line number and exits with status 1.
 
 ### TUI
 
