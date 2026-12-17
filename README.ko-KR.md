@@ -185,9 +185,9 @@ Retro · 10 in stock
 
 #### [GitHub Actions 모니터](./examples/tui/github_action/)
 
-`soroi.Queries`로 저장소 5개의 최신 push 워크플로 실행을 확인합니다. **Enter**로 작업 목록을 불러오고 **Esc**로 작업 폴링을 중단합니다. 데이터가 유효한 동안 같은 실행을 다시 열면 캐시 적중 횟수만 1 증가하고 로드 횟수는 **6회**로 유지됩니다.
+Go 저장소 6개와 Rust 저장소 6개를 모니터링합니다. 시작할 때 soroi의 `Executor`는 GitHub API 요청 **3개를 동시에 실행**하고 나머지 **9개를 대기열**에 넣습니다. 요청 하나가 끝나면 바로 다음 요청이 시작됩니다. `Active`가 `3/3`으로 유지되는 동안 `Queued`가 0까지 줄어듭니다. 시작 부분은 실제 속도의 3분의 1로 재생됩니다.
 
-![Rex에서 같은 GitHub Actions 실행을 두 번 여는 모습](./assets/soroi-tui-github-action.gif)
+![Rex에서 GitHub 요청 3개가 실행되고 9개가 대기하는 모습](./assets/soroi-tui-github-action.gif)
 
 #### [Docker 컨테이너 관리자](./examples/tui/lazydocker/)
 

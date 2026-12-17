@@ -185,9 +185,9 @@ Retro · 10 in stock
 
 #### [GitHub Actions モニター](./examples/tui/github_action/)
 
-`soroi.Queries` で 5 つのリポジトリの push による最新の実行を監視します。**Enter** でジョブを読み込み、**Esc** でジョブのポーリングを停止します。有効期間内に同じ実行を開くと、キャッシュヒットが 1 回増え、読み込み回数は **6 回**のままです。
+Go と Rust のリポジトリを 6 件ずつ監視します。起動時に soroi の `Executor` が GitHub API へのリクエストを **3 件同時に実行**し、残りの **9 件**を待機させます。1 件が完了するたびに次のリクエストが始まり、`Active` は `3/3` のまま `Queued` が 0 まで減ります。冒頭は実際の 3 分の 1 の速度で再生します。
 
-![Rex で同じ GitHub Actions の実行を 2 回開く様子](./assets/soroi-tui-github-action.gif)
+![Rex で GitHub へのリクエストが 3 件実行中、9 件待機中の状態から順次完了する様子](./assets/soroi-tui-github-action.gif)
 
 #### [Docker コンテナ管理](./examples/tui/lazydocker/)
 

@@ -185,9 +185,9 @@ Watch the [destination picker](./examples/mobile/search/) as **Kama** becomes **
 
 #### [GitHub Actions monitor](./examples/tui/github_action/)
 
-Track the latest push in five repositories with `soroi.Queries`. Press **Enter** to load a run’s jobs and **Esc** to stop polling them. Open the run again while the data is fresh. The cache hit counter increases and the load count stays at **6**.
+Watch six Go and six Rust repositories. At startup, soroi’s `Executor` runs **3 GitHub API requests** and queues **9**. As each request finishes, the next one starts. Watch `Queued` fall to zero while `Active` stays at `3/3`. The opening sequence plays at one-third speed.
 
-![Opening the same GitHub Actions run twice in Rex](./assets/soroi-tui-github-action.gif)
+![Three active GitHub reads and nine queued requests in Rex](./assets/soroi-tui-github-action.gif)
 
 #### [Docker container manager](./examples/tui/lazydocker/)
 

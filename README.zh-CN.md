@@ -185,9 +185,9 @@ Retro · 10 in stock
 
 #### [GitHub Actions 监控台](./examples/tui/github_action/)
 
-用 `soroi.Queries` 同时查看五个仓库最近一次推送触发的工作流。按 **Enter** 加载任务列表，按 **Esc** 返回并停止轮询这些任务。趁数据仍然新鲜再次打开，缓存命中增加 1 次，加载次数保持在 **6**。
+同时监控 6 个 Go 和 6 个 Rust 仓库。启动时，soroi 的 `Executor` 让 **3 个请求**访问 GitHub API，其余 **9 个排队**。每完成一个请求，下一个就补上。看顶部的 `Queued` 从 9 降到 0，期间 `Active` 始终保持在 `3/3`。开头以三分之一速度播放。
 
-![在 Rex 中两次展开同一工作流，第二次直接命中缓存](./assets/soroi-tui-github-action.gif)
+![Rex 中的 GitHub 请求队列从 9 降到 0，同时最多执行 3 个请求](./assets/soroi-tui-github-action.gif)
 
 #### [Docker 容器管理器](./examples/tui/lazydocker/)
 

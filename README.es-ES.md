@@ -185,9 +185,9 @@ En el [selector de destinos](./examples/mobile/search/), la búsqueda pasa de **
 
 #### [Monitor de GitHub Actions](./examples/tui/github_action/)
 
-Con `soroi.Queries` se sigue la última ejecución iniciada por un push en cinco repositorios. **Enter** carga los trabajos y **Esc** detiene su consulta periódica. Al volver a abrir la ejecución mientras los datos siguen vigentes, aumenta el contador de aciertos de caché y las cargas se mantienen en **6**.
+Supervisa seis repositorios de Go y seis de Rust. Al inicio, el `Executor` de soroi ejecuta **3 solicitudes** a la API de GitHub y deja **9 en cola**. Al terminar una, empieza la siguiente. `Queued` baja hasta cero mientras `Active` se mantiene en `3/3`. El inicio se reproduce a un tercio de la velocidad real.
 
-![Dos consultas de la misma ejecución de GitHub Actions en Rex](./assets/soroi-tui-github-action.gif)
+![Tres solicitudes activas a GitHub y nueve en cola en Rex](./assets/soroi-tui-github-action.gif)
 
 #### [Gestor de contenedores Docker](./examples/tui/lazydocker/)
 
