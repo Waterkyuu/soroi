@@ -14,11 +14,13 @@ GitHub Actions 监控台展示各仓库最近一次推送触发的工作流。Do
 go -C examples/tui run ./github_action
 ```
 
-[监控台](../examples/tui/github_action/)默认通过 [GitHub REST API](https://docs.github.com/en/rest/actions/workflow-runs) 读取五个公开仓库。可在命令末尾追加以空格分隔的仓库名称，例如 `Waterkyuu/soroi cli/cli`。每个仓库只取所有分支中最近一次由 `push` 触发的工作流运行记录，不包含拉取请求等其他事件。
+[监控台](../examples/tui/github_action/)默认通过 [GitHub REST API](https://docs.github.com/en/rest/actions/workflow-runs) 读取 6 个 Go 和 6 个 Rust 公开仓库。可在命令末尾追加以空格分隔的仓库名称，例如 `Waterkyuu/soroi cli/cli`。每个仓库只取所有分支中最近一次由 `push` 触发的工作流运行记录，不包含拉取请求等其他事件。
 
-按 **↑/↓** 选择仓库，按 **Enter** 加载最多 100 个任务，再用 **↑/↓** 滚动查看。按 **Esc** 返回，在数据仍然新鲜时重新打开同一次运行。Rex 录屏中，第一次打开时加载次数从 5 增加到 6。第二次打开时缓存命中增加 1 次，加载次数仍为 6。随后五个仓库的定时轮询会增加加载次数。
+使用 96 列、34 行的终端可同时看到全部 12 行。Rex 录屏开头以三分之一速度播放。`Active` 和 `Queued` 直接取自 `Executor.Stats()`。启动时有 3 个请求正在执行，9 个排队。每完成一个请求，队列中的下一个请求就接替它。`Queued` 从 9 降至 0 的过程中，`Active` 一直是 `3/3`，随后剩余请求陆续完成。
 
-![在 Rex 中两次打开同一工作流，查看加载和缓存命中次数](../assets/soroi-tui-github-action.gif)
+按 **↑/↓** 选择仓库，按 **Enter** 加载最多 100 个任务。用 **↑/↓** 滚动查看，按 **Esc** 返回，在数据仍然新鲜时重新打开同一次运行。录屏中第一次打开时累计加载次数从 12 增加到 13。第二次打开时缓存命中增加 1 次，加载次数不变。随后 12 个仓库的后台轮询也受同一并发上限约束。
+
+![Rex 中的 GitHub 请求队列逐步清空，随后打开选中工作流的任务列表](../assets/soroi-tui-github-action.gif)
 
 ### 更改 Docker 容器状态
 
@@ -42,8 +44,8 @@ go -C examples/tui run ./lazydocker
 
 ```go
 specs = append(specs, soroi.Definition[run]{
-    Key:     repo,
-    Fetcher: func(ctx context.Context) (run, error) { return api.latest(ctx, repo) },
+    Key:     repo.name,
+    Fetcher: func(ctx context.Context) (run, error) { return api.latest(ctx, repo.name) },
     Options: soroi.QueryOptions{RefetchInterval: interval},
 })
 ```
@@ -60,7 +62,7 @@ m.jobs = soroi.Query(m.client, key, func(ctx context.Context) ([]job, error) {
 }, soroi.QueryOptions{RefetchInterval: m.interval})
 ```
 
-关闭句柄后，详情页停止后续轮询。已经执行的共享请求仍可完成。结果的新鲜期为 30 秒。出现新的运行记录或重跑时，监控台会切换到对应的订阅。顶部计数来自 `client.Stats()`。
+关闭句柄后，详情页停止后续轮询。已经执行的共享请求仍可完成。结果的新鲜期为 30 秒。出现新的运行记录或重跑时，监控台会切换到对应的订阅。累计加载次数和缓存命中次数来自 `client.Stats()`。
 
 ### 写入后刷新容器列表和资源用量
 

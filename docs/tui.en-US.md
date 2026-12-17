@@ -14,11 +14,13 @@ Use Go 1.26 or later and a UTF-8 terminal of at least 80 columns by 24 rows. Run
 go -C examples/tui run ./github_action
 ```
 
-The [monitor](../examples/tui/github_action/) requests five public repositories from the [GitHub REST API](https://docs.github.com/en/rest/actions/workflow-runs). To change the list, append space-separated names such as `Waterkyuu/soroi cli/cli`. The query selects the latest workflow with event `push` across branches. Other events, including pull requests, are excluded.
+The [monitor](../examples/tui/github_action/) reads six Go and six Rust repositories from the [GitHub REST API](https://docs.github.com/en/rest/actions/workflow-runs). To change the list, append space-separated names such as `Waterkyuu/soroi cli/cli`. The query selects the latest workflow with event `push` across branches. Other events, including pull requests, are excluded.
 
-Select a repository with **↑/↓**. Press **Enter** to load up to 100 jobs and use **↑/↓** to scroll. Press **Esc** and reopen the same attempt while it is fresh. In the Rex recording, the first visit raises the load count from 5 to 6. The second visit adds one cache hit and leaves the load count at 6. The later increase comes from polling the five repositories.
+A 96 × 34 terminal shows all twelve rows. The Rex recording opens at one-third speed. The monitor reads `Active` and `Queued` directly from `Executor.Stats()`. At startup three reads run and nine wait. As each read finishes, a waiting request takes its slot. `Active` stays at `3/3` until `Queued` reaches zero. The remaining requests then finish.
 
-![Opening a workflow twice and watching the query counters in Rex](../assets/soroi-tui-github-action.gif)
+Select a repository with **↑/↓** and press **Enter** to load up to 100 jobs. Scroll with **↑/↓**, press **Esc** and reopen the same attempt while it is fresh. In the recording, the first visit raises the cumulative load count from 12 to 13. The second adds one cache hit without another load. Background polling then refreshes all twelve rows under the same limit.
+
+![The GitHub request queue drains before the selected workflow opens in Rex](../assets/soroi-tui-github-action.gif)
 
 ### Change a Docker container's state
 
@@ -42,8 +44,8 @@ In [newMonitor](../examples/tui/github_action/main.go), each repository contribu
 
 ```go
 specs = append(specs, soroi.Definition[run]{
-    Key:     repo,
-    Fetcher: func(ctx context.Context) (run, error) { return api.latest(ctx, repo) },
+    Key:     repo.name,
+    Fetcher: func(ctx context.Context) (run, error) { return api.latest(ctx, repo.name) },
     Options: soroi.QueryOptions{RefetchInterval: interval},
 })
 ```
@@ -60,7 +62,7 @@ m.jobs = soroi.Query(m.client, key, func(ctx context.Context) ([]job, error) {
 }, soroi.QueryOptions{RefetchInterval: m.interval})
 ```
 
-Closing the handle stops future polling for that detail view. It does not cancel an already running shared request. Results stay fresh for 30 seconds. A new run or attempt replaces the open subscription. The top counters come from `client.Stats()`.
+Closing the handle stops future polling for that detail view. It does not cancel an already running shared request. Results stay fresh for 30 seconds. A new run or attempt replaces the open subscription. Cumulative loads and cache hits come from `client.Stats()`.
 
 ### Refresh the container list and measurements after a write
 

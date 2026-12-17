@@ -8,15 +8,17 @@ Run either Bubble Tea dashboard from this directory with Go 1.26 or later and a 
 go run ./github_action
 ```
 
-The default watchlist contains five public repositories. Supply one or more `owner/repo` arguments to replace it. The monitor only reads from GitHub. For automatic polling with an authenticated GitHub CLI session, run the following command.
+The default watchlist contains six Go and six Rust repositories. A 96 × 34 terminal shows all twelve rows. Supply one or more `owner/repo` arguments to replace it. The monitor only reads from GitHub. For automatic polling with an authenticated GitHub CLI session, run the following command.
 
 ```sh
 GH_TOKEN="$(gh auth token)" go run ./github_action -interval 30s Waterkyuu/soroi cli/cli
 ```
 
+The executor admits three GitHub reads at a time. At cold start, **Active 3/3** and **Queued 9** show the first three reads in progress and the other nine waiting for a slot. The counters come from `Executor.Stats()` and include job requests. The opening of the Rex recording plays at one-third speed.
+
 Use **↑/↓** to select a repository and **Enter** to inspect the latest push run. Scroll through the jobs, then press **Esc** to close the subscription. Reopen the same attempt within 30 seconds and compare the load and cache hit counters. Press **r** to refresh the current row or open job list.
 
-![Opening the same GitHub Actions run twice in Rex](../../assets/soroi-tui-github-action.gif)
+![Watching the queue drain and reopening a workflow in Rex](../../assets/soroi-tui-github-action.gif)
 
 ## Docker
 
