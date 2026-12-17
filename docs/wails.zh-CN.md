@@ -1,70 +1,69 @@
-# Wails 本地后端
+# 本地 Go 服务
 
 [English](wails.en-US.md)
 
-[Disk Inspector](../examples/wails/) 显示目录的逻辑大小、文件数、子目录数、空间分布和最大文件。五个面板共享一次目录遍历。打开第二个窗口，可以观察同一个 Go 客户端如何在写入后同步刷新两个窗口。
+[Git 客户端](../examples/wails/)通过 Wails v3 让两个 React 19 窗口共用进程内的 Go 服务。暂存文件时，两个窗口同步更新文件数量。提交后，历史窗口还会自动显示新提交，无需手动刷新。
 
 ## 安装
 
-示例使用独立的 Go 模块。准备 Go 1.26+、Node.js 24、pnpm 11 和 Wails v3 所需的系统构建依赖。在仓库根目录运行以下命令。
+准备 Git 2.28 或更高版本、Go 1.26 或更高版本、Node.js 24、pnpm 11 和 Wails v3 所需的原生构建依赖。在仓库根目录执行以下命令。
 
 ```sh
 pnpm --dir examples/wails/frontend install --frozen-lockfile
 pnpm --dir examples/wails/frontend start
 ```
 
-启动脚本检查 React 19 前端类型，构建内嵌资源并启动桌面应用。Go 后端在同一进程中运行，无需 Wails CLI 或外部服务。
+启动命令检查前端类型、构建资源，再运行内嵌这些资源的 Go 应用。无需单独启动 HTTP 服务。[示例](../examples/wails/sample.go)会初始化名为 `soundboard` 的临时 Git 仓库，包含四次提交和两处改动。
 
 ## 完整示例
 
-首次启动后保留一个窗口，点击 **Play demo**。展开 **soroi Inspector** 可查看事件。表中计数为进程内累计值。
+1. 点击 **Open history**。工作区显示 `player.ts` 已暂存的改动。历史窗口显示 **1 unstaged** 和 **1 staged**。
+2. 点击 `shortcuts.ts` 旁的 **Stage**。暂存区的差异现在包含两个文件。历史窗口变为 **0 unstaged** 和 **2 staged**，顶部的提交仍然是 `Add playback settings`。
+3. 输入 `Enable track crossfade`，点击 **Commit staged (2)**。工作区显示 **Working tree clean**，历史窗口顶部出现新提交。对比两个窗口顶部的 HEAD 短哈希，它们指向同一次提交。
 
-| 步骤 | 界面显示 | 磁盘扫描次数 | 变化原因 |
-| --- | --- | ---: | --- |
-| 打开 Studio | 704 MB，11 个文件，6 个子目录 | 1 | 五次查询，合并四次请求 |
-| 切换到 Archive | 474 MB | 2 | 不同目录使用独立的查询键 |
-| 返回 Studio | 704 MB | 2 | 五次缓存命中 |
-| 添加 100 MB | 804 MB，12 个文件 | 3 | 写入一次，刷新一次 |
-| 模拟扫描失败 | 804 MB，Stale | 3 | 三次重试均在遍历前失败 |
-| 恢复扫描 | 804 MB，Ready | 4 | 刷新成功后清除错误 |
+![在 Wails 中暂存并提交，两个窗口同步显示新状态](../assets/soroi-wails.gif)
 
-验证双窗口同步时，重新启动应用，保持选中 Studio，点击 **New window**。第二个窗口会增加五次缓存命中。点击一次 **Add 100 MB**，两个窗口都显示 804 MB，扫描总次数从一次增加到两次。每次重复写入都会再创建一个文件。
+[录屏](../assets/soroi-wails.mp4)并排展示运行中两个 WebView 的快照。每次启动生成的提交 ID 可能不同。窗口底部只列出 soroi 确认刷新成功的查询。
+
+| 操作 | 仓库状态 | 暂存区差异 | 提交历史 |
+| --- | --- | --- | --- |
+| 暂存或取消暂存 | 刷新 | 刷新 | 保持不变 |
+| 两个窗口都打开时提交 | 刷新 | 刷新 | 刷新 |
 
 ## 使用方式
 
-### 为每个窗口建立订阅
+### 按工作树订阅
 
-在 [inspector.go](../examples/wails/inspector.go) 中，`soroi.Definition[report]` 的加载函数按路径遍历目录。五个订阅使用相同的键。应用提供的 `combine` 函数将各自的快照组合为一个类型为 `view` 的视图。
+[repository.go](../examples/wails/repository.go) 中的 `backend.watch` 用 `soroi.Definition[status]` 定义共享查询 `shared`，读取 `git status`。工作区的第二个查询读取 `git diff --cached`，返回字符串。历史窗口的第二个查询读取 `git log`，返回提交记录切片。各查询键都以工作树路径开头。
 
 ```go
-return soroi.QueriesWithCombine(
-    b.client, combine, query, query, query, query, query,
-)
+return soroi.QueriesWithCombine(b.client, combineGit, shared, detail)
 ```
 
-[Disk.Watch](../examples/wails/service.go) 将组合结果发给 React。切换目录时关闭上一组订阅，关闭窗口时释放该窗口的订阅。客户端由应用持有，退出时关闭。
+每次调用都会订阅两项查询，并按需发起读取。`combineGit` 把两项查询的最新状态组合成 `snapshot`，读取失败时保留已有数据。[Git.Watch](../examples/wails/service.go) 将更新发给调用窗口。关闭窗口时会释放该窗口的查询组，另一窗口仍然订阅仓库状态。
 
-### 写入后刷新
+### 写入成功后刷新
 
-Studio 的写操作在文件创建成功后调用以下回调。查询键与订阅使用的目录路径相同。
+共享的 `soroi.Mutation` 句柄一次只接受一个写入操作。提交前，服务会核对分支、HEAD 和暂存区差异是否与已查看的版本一致。写入成功后，`backend.sync` 回调选择关联查询。
 
 ```go
-func(ctx context.Context, _ string, folder string) error {
-    _, err := client.InvalidateAndWait(ctx, folder)
-    return err
+keys := []any{op.repo + "/status", op.repo + "/index"}
+if op.verb == "commit" {
+    keys = append(keys, op.repo + "/history")
 }
+results, err := b.client.InvalidateAndWait(ctx, keys)
 ```
 
-写入失败会中止操作。写入成功后若刷新失败，错误记录在 `SyncErr` 中。点击 **Rescan** 可以重新读取，避免重复创建文件。
+`InvalidateAndWait` 刷新有活跃订阅的查询，返回各查询的刷新结果和汇总错误。如果没有窗口订阅历史，历史缓存会失效，但不会执行 `git log`。底部的刷新标记来自 `RefreshResult.Refreshed`。两个窗口分别从自己的订阅接收数据，各项查询可能在不同时间完成。
 
-## 配置说明与限制
+## 行为与限制
 
-- 每个进程使用五分钟的新鲜期，缓存上限为 12 个条目。**Queries** 统计缓存命中和未命中次数之和。**Disk scans** 统计实际调用目录遍历函数的次数，包括主动刷新。检查器通过[诊断事件](events.zh-CN.md)更新。
-- **Fail scans** 会影响所有窗口。只有模拟错误会触发重试，最多三次，间隔 700 毫秒。首次读取失败时没有历史报告，界面显示错误，统计值留空。
-- Studio 和 Archive 使用临时文件，通过设置文件长度生成样本。每 MB 表示 1,000,000 个逻辑字节，实际占用空间由文件系统决定。正常退出时会清理样本。
-- **Select folder** 打开系统目录选择器。[扫描器](../examples/wails/scan.go) 仅读取元数据，跳过符号链接，最多返回 100 个最大文件和 100 个疑似副本。同名且大小相同不能证明内容相同。外部修改文件后可点击 **Rescan**。
+- 点击文件夹按钮可打开可信且已有提交的本地工作树。暂存、取消暂存和提交会按该仓库的 Git 配置和钩子执行真实操作。应用不提供推送功能，正常退出时只删除临时示例仓库。
+- 查询结果的新鲜期为一分钟。在外部修改文件后，请点击刷新按钮。应用不监听文件系统，也不阻止其他 Git 进程操作仓库。
+- 请在应用外解决合并冲突。若 Git 操作已成功，但 `MutationResult.SyncErr` 报告读取失败，只需刷新视图，避免重复写入。
+- 历史窗口显示最近 30 次提交。单次 Git 调用限时 30 秒，输出上限为 2 MiB。界面展示已暂存的差异，暂存前可在编辑器中检查未暂存的改动。
 
 ## 完整示例与相关文档
 
-- [桌面应用](../examples/wails/)与[后端测试](../examples/wails/inspector_test.go)
-- [组合查询](queries.zh-CN.md)与[写操作](mutations.zh-CN.md)
+- [桌面客户端](../examples/wails/)和[本地 Git 测试](../examples/wails/repository_test.go)
+- [组合查询](queries.zh-CN.md)和[写操作](mutations.zh-CN.md)
