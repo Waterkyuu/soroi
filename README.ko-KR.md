@@ -183,11 +183,17 @@ Retro · 10 in stock
 
 ### TUI
 
-<sub>이 터미널 인터페이스는 Bubble Tea v2.3.0으로 만들었습니다.</sub>
+#### [GitHub Actions 모니터](./examples/tui/github_action/)
 
-Swarm의 불빛 10,000개는 각자 구독을 갖지만 처음에 데이터를 **한 번만** 불러옵니다. 스페이스바로 대형을 바꾸거나 `R`을 눌러 soroi가 뒤늦게 도착한 응답을 버리는 과정을 확인할 수 있습니다.
+Go 저장소 6개와 Rust 저장소 6개를 모니터링합니다. 시작할 때 soroi의 `Executor`는 GitHub API 요청 **3개를 동시에 실행**하고 나머지 **9개를 대기열**에 넣습니다. 요청 하나가 끝나면 바로 다음 요청이 시작됩니다. `Active`가 `3/3`으로 유지되는 동안 `Queued`가 0까지 줄어듭니다. 시작 부분은 실제 속도의 3분의 1로 재생됩니다.
 
-![이전 응답이 도착해도 새 대형을 유지하는 Swarm](./assets/soroi-tui-swarm.gif)
+![Rex에서 GitHub 요청 3개가 실행되고 9개가 대기하는 모습](./assets/soroi-tui-github-action.gif)
+
+#### [Docker 컨테이너 관리자](./examples/tui/lazydocker/)
+
+**↑/↓** 키로 컨테이너를 전환하면서 `QUERIES` 패널을 확인하세요. 목록 구독은 유지되고 리소스 통계 구독 대상은 `docs-preview`에서 `edge-proxy`로 바뀝니다. 프록시를 중지한 뒤 다시 시작하면 `AFTER STOP`과 `AFTER START` 열에서 `containers`와 `stats/edge-proxy`에만 `Refreshed`가 표시됩니다.
+
+![Rex에서 컨테이너 구독을 전환하고 프록시 중지와 시작 후 관련 쿼리 두 개를 갱신하는 모습](./assets/soroi-tui-lazydocker.gif)
 
 ### 웹 서버
 

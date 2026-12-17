@@ -183,11 +183,17 @@ Retro · 10 in stock
 
 ### TUI
 
-<sub>本示例使用 Bubble Tea v2.3.0 构建终端界面。</sub>
+#### [GitHub Actions 监控台](./examples/tui/github_action/)
 
-Swarm 把 10,000 个独立订阅画成 10,000 个光点。启动时只加载**一次**。按空格切换队形，按 `R` 观察 soroi 如何丢弃迟到的旧响应。
+同时监控 6 个 Go 和 6 个 Rust 仓库。启动时，soroi 的 `Executor` 让 **3 个请求**访问 GitHub API，其余 **9 个排队**。每完成一个请求，下一个就补上。看顶部的 `Queued` 从 9 降到 0，期间 `Active` 始终保持在 `3/3`。开头以三分之一速度播放。
 
-![旧响应抵达时，光点仍保持新队形](./assets/soroi-tui-swarm.gif)
+![Rex 中的 GitHub 请求队列从 9 降到 0，同时最多执行 3 个请求](./assets/soroi-tui-github-action.gif)
+
+#### [Docker 容器管理器](./examples/tui/lazydocker/)
+
+按 **↑/↓** 切换容器，观察 `QUERIES` 面板。容器列表始终保持订阅，资源统计的订阅从 `docs-preview` 切换到 `edge-proxy`。停止代理再启动，查看 `AFTER STOP` 和 `AFTER START`，只有 `containers` 和 `stats/edge-proxy` 显示 `Refreshed`。
+
+![在 Rex 中切换容器订阅，启停代理后刷新两个关联查询](./assets/soroi-tui-lazydocker.gif)
 
 ### Web 服务器
 

@@ -183,11 +183,17 @@ Retro · 10 in stock
 
 ### TUI
 
-<sub>端末のユーザーインターフェースには Bubble Tea v2.3.0 を使用しています。</sub>
+#### [GitHub Actions モニター](./examples/tui/github_action/)
 
-Bubble Tea で作った Swarm では、10,000 個の光点がそれぞれ独立して購読し、初回の読み込みを **1 回**で済ませます。スペースキーで隊形を変え、`R` で遅れて届いた応答が破棄される様子を確認できます。
+Go と Rust のリポジトリを 6 件ずつ監視します。起動時に soroi の `Executor` が GitHub API へのリクエストを **3 件同時に実行**し、残りの **9 件**を待機させます。1 件が完了するたびに次のリクエストが始まり、`Active` は `3/3` のまま `Queued` が 0 まで減ります。冒頭は実際の 3 分の 1 の速度で再生します。
 
-![古い応答が届いても新しい隊形を維持する Swarm](./assets/soroi-tui-swarm.gif)
+![Rex で GitHub へのリクエストが 3 件実行中、9 件待機中の状態から順次完了する様子](./assets/soroi-tui-github-action.gif)
+
+#### [Docker コンテナ管理](./examples/tui/lazydocker/)
+
+**↑/↓** でコンテナを切り替え、`QUERIES` を確認します。一覧の購読は続き、リソース統計の購読先が `docs-preview` から `edge-proxy` に変わります。プロキシを停止してから起動すると、`AFTER STOP` と `AFTER START` の両方で `containers` と `stats/edge-proxy` だけに `Refreshed` と表示されます。
+
+![Rex でコンテナの購読先を切り替え、停止と起動の後に関連する 2 件のクエリを更新](./assets/soroi-tui-lazydocker.gif)
 
 ### Web サーバー
 

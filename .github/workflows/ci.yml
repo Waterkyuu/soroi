@@ -93,9 +93,14 @@ jobs:
           working-directory: ${{ matrix.module }}
           args: --config ../../.golangci.yml --timeout=5m
       - run: go test -race ./... -count=1
-      - run: go build -o "$RUNNER_TEMP/soroi-integration" .
+      - run: go build ./...
+      - name: Check both terminal commands without external services
+        if: matrix.module == 'examples/tui'
+        run: |
+          go run ./github_action -h
+          go run ./lazydocker -h
       - name: Run integration demonstration
-        if: startsWith(matrix.module, 'examples/')
+        if: matrix.module == 'examples/mcp'
         run: go run .
       - name: Run workload smoke check
         if: matrix.module == 'benchmarks/scenarios'

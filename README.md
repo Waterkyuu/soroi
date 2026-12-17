@@ -183,11 +183,17 @@ Watch the [destination picker](./examples/mobile/search/) as **Kama** becomes **
 
 ### TUI
 
-<sub>This terminal interface is built with Bubble Tea v2.3.0.</sub>
+#### [GitHub Actions monitor](./examples/tui/github_action/)
 
-Each of the 10,000 lights in Swarm has its own subscription. They share **one initial load**. Press **Space** to change formation or **R** to see soroi discard a late response.
+Watch six Go and six Rust repositories. At startup, soroi’s `Executor` runs **3 GitHub API requests** and queues **9**. As each request finishes, the next one starts. Watch `Queued` fall to zero while `Active` stays at `3/3`. The opening sequence plays at one-third speed.
 
-![Swarm keeps the new formation when an old response arrives](./assets/soroi-tui-swarm.gif)
+![Three active GitHub reads and nine queued requests in Rex](./assets/soroi-tui-github-action.gif)
+
+#### [Docker container manager](./examples/tui/lazydocker/)
+
+Use **↑/↓** to switch containers and watch `QUERIES`. The list stays subscribed while the stats subscription moves from `docs-preview` to `edge-proxy`. After the proxy stops and starts again, only `containers` and `stats/edge-proxy` show `Refreshed` under `AFTER STOP` and `AFTER START`.
+
+![Switching Docker subscriptions and refreshing two related queries in Rex](./assets/soroi-tui-lazydocker.gif)
 
 ### Web server
 

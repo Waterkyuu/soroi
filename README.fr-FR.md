@@ -183,11 +183,17 @@ Dans le [sélecteur de destination](./examples/mobile/search/), la saisie passe 
 
 ### TUI
 
-<sub>Cette interface de terminal utilise Bubble Tea v2.3.0.</sub>
+#### [Suivi de GitHub Actions](./examples/tui/github_action/)
 
-Chacun des 10 000 points lumineux de Swarm a son propre abonnement. Tous partagent **un seul chargement initial**. La touche Espace change la formation. La touche `R` montre comment soroi écarte une réponse tardive.
+Suivez six dépôts Go et six dépôts Rust. Au démarrage, l’`Executor` de soroi lance **3 requêtes** vers l’API GitHub et en place **9 en attente**. Dès qu’une requête se termine, la suivante démarre. `Queued` descend jusqu’à zéro tandis que `Active` reste à `3/3`. Le début de la vidéo défile au tiers de la vitesse réelle.
 
-![Swarm conserve la nouvelle formation à l’arrivée d’une ancienne réponse](./assets/soroi-tui-swarm.gif)
+![Trois requêtes GitHub actives et neuf en attente dans Rex](./assets/soroi-tui-github-action.gif)
+
+#### [Gestion des conteneurs Docker](./examples/tui/lazydocker/)
+
+Changez de conteneur avec **↑/↓** et observez le panneau `QUERIES`. L’abonnement à la liste reste actif, tandis que celui aux statistiques passe de `docs-preview` à `edge-proxy`. Après l’arrêt puis le démarrage du proxy, seules les lignes `containers` et `stats/edge-proxy` affichent `Refreshed` dans les colonnes `AFTER STOP` et `AFTER START`.
+
+![Changement d’abonnement et actualisation de deux requêtes Docker dans Rex](./assets/soroi-tui-lazydocker.gif)
 
 ### Serveur web
 
