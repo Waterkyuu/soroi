@@ -165,21 +165,21 @@ The overview, project picker, and quick preview each subscribe to `projects/page
 
 ![Request deduplication across views](./assets/soroi-mygo-request-merging.gif)
 
-### CLI
+### Mobile
 
-<sub>This command-line tool uses the Go standard library.</sub>
+<sub>Fyne v2.8.3 mobile preview · Sample timetable</sub>
 
-#### Matchday
+Scroll through trains from Fujisawa to Kamakura in [Kumo Rail](./examples/mobile/). `soroi.InfiniteQuery` loads five more departures as you reach the bottom. Save the **09:00** train and go back. The star appears immediately, and you can keep browsing from the same spot without reloading the list.
 
-Matchday delivers scores for 100 matches to 10,000 viewers in **one bulk call**. A late goal in match 42 updates only its 100 viewers.
+<img src="./assets/soroi-mobile.gif" width="320" alt="Loading later trains to Kamakura, saving the 09:00 departure and returning to the same spot" />
 
-![Matchday delivers a late goal to 100 viewers while 9,900 keep their scores](./assets/soroi-cli-matchday.gif)
+#### Live destination search
 
-#### Batch project lookups
+<sub>Fyne mobile preview with live results from Open-Meteo</sub>
 
-`LoadMany` receives six project IDs, including two duplicates. It sends the four distinct IDs in **one HTTP request** and returns all six results in their original order.
+Watch the [destination picker](./examples/mobile/search/) as **Kama** becomes **Kamaku**, then **Kamakura**. The first two HTTP requests were already on the wire when `Client.Cancel` stopped them. The third returned **200 OK**. Searching for **Kamakura** again hit the cache. [View the recorded events](./assets/soroi-mobile-search.csv).
 
-![Batch project lookups](./assets/soroi-cli-batching.gif)
+<img src="./assets/soroi-mobile-search.gif" width="380" alt="Three HTTP requests, two cancellations, one success and a cache hit" />
 
 ### TUI
 

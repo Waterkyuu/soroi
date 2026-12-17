@@ -165,21 +165,21 @@ La vue d’ensemble, le sélecteur de projets et l’aperçu s’abonnent à `pr
 
 ![Déduplication entre les vues](./assets/soroi-mygo-request-merging.gif)
 
-### CLI
+### Mobile
 
-<sub>Cet outil en ligne de commande utilise la bibliothèque standard de Go.</sub>
+<sub>Aperçu mobile de Fyne v2.8.3 · Horaires fictifs</sub>
 
-#### Matchday
+Consultez les départs de Fujisawa vers Kamakura dans [Kumo Rail](./examples/mobile/). En bas de la liste, `soroi.InfiniteQuery` charge les cinq trains suivants. Ajoutez le train de **09:00** aux favoris et revenez à la liste. Une étoile bleue apparaît et vous retrouvez votre position sans recharger les horaires.
 
-Matchday diffuse les scores de 100 matchs à 10 000 spectateurs en **un seul appel groupé**. Un but dans le temps additionnel du match 42 met à jour le score des 100 spectateurs de ce match uniquement.
+<img src="./assets/soroi-mobile.gif" width="320" alt="Chargement des trains suivants vers Kamakura, ajout du départ de 09:00 aux favoris et retour au même endroit" />
 
-![Seuls les 100 spectateurs du match reçoivent le nouveau score](./assets/soroi-cli-matchday.gif)
+#### Recherche de destination en temps réel
 
-#### Recherche de projets par lots
+<sub>Aperçu mobile de Fyne · Recherche en direct avec Open-Meteo</sub>
 
-`LoadMany` reçoit six identifiants de projet, dont deux doublons. Une **seule requête HTTP** envoie les quatre identifiants distincts et les six résultats sont restitués dans l’ordre initial.
+Dans le [sélecteur de destination](./examples/mobile/search/), la saisie passe de **Kama** à **Kamaku**, puis à **Kamakura**. À chaque modification, `Client.Cancel` a annulé la requête HTTP déjà envoyée. La troisième a renvoyé **200 OK**. Une nouvelle recherche de **Kamakura** a utilisé le cache. [Consulter les événements enregistrés](./assets/soroi-mobile-search.csv).
 
-![Recherche de projets par lots](./assets/soroi-cli-batching.gif)
+<img src="./assets/soroi-mobile-search.gif" width="380" alt="Deux requêtes annulées, une réponse reçue et une recherche servie par le cache" />
 
 ### TUI
 

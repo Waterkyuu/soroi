@@ -165,21 +165,21 @@ Retro · 10 in stock
 
 ![여러 화면의 중복 요청 통합](./assets/soroi-mygo-request-merging.gif)
 
-### CLI
+### 모바일
 
-<sub>이 명령줄 도구는 Go 표준 라이브러리를 사용합니다.</sub>
+<sub>Fyne v2.8.3 모바일 미리보기 · 예시 시간표</sub>
 
-#### Matchday
+[Kumo Rail](./examples/mobile/)에서 후지사와발 가마쿠라행 열차를 찾아보세요. 목록 끝까지 스크롤하면 `soroi.InfiniteQuery`가 다음 열차 다섯 편을 불러옵니다. **09:00** 열차를 즐겨찾기에 추가하고 돌아오면 별표가 켜져 있습니다. 목록을 다시 불러올 필요 없이 보던 위치에서 계속 살펴볼 수 있습니다.
 
-Matchday는 **일괄 호출 한 번**으로 100경기의 점수를 시청자 10,000명에게 전달합니다. 42번 경기에서 추가 시간에 골이 터지면 해당 경기를 보는 100명에게만 새 점수가 전달됩니다.
+<img src="./assets/soroi-mobile.gif" width="320" alt="가마쿠라행 열차를 더 불러오고 09:00 열차를 즐겨찾기에 추가한 뒤 보던 위치로 돌아가는 모습" />
 
-![해당 경기를 보는 100명만 새 점수를 받는 모습](./assets/soroi-cli-matchday.gif)
+#### 실시간 목적지 검색
 
-#### 프로젝트 일괄 조회
+<sub>Fyne 모바일 미리보기 · Open-Meteo 실시간 검색</sub>
 
-`LoadMany`에 전달한 프로젝트 ID 6개 중 2개가 중복됩니다. 서로 다른 ID 4개를 **HTTP 요청 한 번**으로 조회하고 원래 순서대로 결과 6개를 반환합니다.
+[목적지 선택 화면](./examples/mobile/search/)에서 **Kama**, **Kamaku**, **Kamakura** 순서로 입력합니다. 검색어가 바뀌자 `Client.Cancel`이 이미 전송한 첫 두 HTTP 요청을 차례로 취소했습니다. 세 번째 요청은 **200 OK**를 반환했고 **Kamakura**를 다시 검색할 때는 캐시를 사용했습니다. [녹화 당시 이벤트 기록 보기](./assets/soroi-mobile-search.csv)
 
-![프로젝트 일괄 조회](./assets/soroi-cli-batching.gif)
+<img src="./assets/soroi-mobile-search.gif" width="380" alt="HTTP 요청 두 건 취소, 한 건 성공, 재검색 시 캐시 사용" />
 
 ### TUI
 

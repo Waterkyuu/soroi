@@ -165,21 +165,21 @@ Retro · 10 in stock
 
 ![複数のビューからのリクエストを集約](./assets/soroi-mygo-request-merging.gif)
 
-### CLI
+### モバイル
 
-<sub>このコマンドラインツールは Go の標準ライブラリを使用しています。</sub>
+<sub>Fyne v2.8.3 のモバイルプレビュー · サンプル時刻表</sub>
 
-#### Matchday
+[Kumo Rail](./examples/mobile/) で藤沢から鎌倉までの電車を探します。一覧の下までスクロールすると、`soroi.InfiniteQuery` が次の 5 本を読み込みます。**09:00** 発の電車をお気に入りに登録して戻ると、星印が付いています。一覧を読み込み直さずに、同じ位置から続きを見られます。
 
-Matchday は **1 回の一括取得**で 100 試合のスコアを 10,000 人に配信します。第 42 試合で終了間際にゴールが決まると、その試合を見ている 100 人だけに更新が届きます。
+<img src="./assets/soroi-mobile.gif" width="320" alt="鎌倉行きの電車を追加で読み込み、09:00 発をお気に入りに登録して元の位置に戻る様子" />
 
-![終了間際のゴールを 100 人だけに通知](./assets/soroi-cli-matchday.gif)
+#### 目的地のリアルタイム検索
 
-#### プロジェクトの一括取得
+<sub>Fyne モバイルプレビュー · Open-Meteo のリアルタイム検索</sub>
 
-`LoadMany` に渡す 6 件のプロジェクト ID のうち、2 件は重複しています。異なる 4 件を **1 回の HTTP リクエスト**で取得し、元の順序で 6 件の結果を返します。
+[目的地の選択画面](./examples/mobile/search/)で **Kama**、**Kamaku**、**Kamakura** と入力を進めます。入力が変わるたびに `Client.Cancel` が送信済みのリクエストを取り消し、3 件目で **200 OK** が返りました。もう一度 **Kamakura** を検索するとキャッシュが使われます。[録画時のイベント記録](./assets/soroi-mobile-search.csv)
 
-![プロジェクトの一括取得](./assets/soroi-cli-batching.gif)
+<img src="./assets/soroi-mobile-search.gif" width="380" alt="送信済みのリクエストを 2 件取り消し、3 件目が成功。再検索ではキャッシュを利用" />
 
 ### TUI
 

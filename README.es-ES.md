@@ -165,21 +165,21 @@ El resumen, el selector de proyectos y la vista previa se suscriben a `projects/
 
 ![Deduplicación entre vistas](./assets/soroi-mygo-request-merging.gif)
 
-### CLI
+### Móvil
 
-<sub>Esta herramienta de línea de comandos utiliza la biblioteca estándar de Go.</sub>
+<sub>Vista previa móvil de Fyne v2.8.3 · Horarios de ejemplo</sub>
 
-#### Matchday
+Consulta los trenes de Fujisawa a Kamakura en [Kumo Rail](./examples/mobile/). Al llegar al final de la lista, `soroi.InfiniteQuery` carga las cinco salidas siguientes. Guarda el tren de las **09:00** y vuelve a la lista. Verás la estrella azul y podrás continuar donde lo dejaste sin volver a cargar los horarios.
 
-Matchday entrega los marcadores de 100 partidos a 10.000 espectadores con **una sola llamada por lotes**. Un gol en el descuento del partido 42 solo actualiza el marcador de sus 100 espectadores.
+<img src="./assets/soroi-mobile.gif" width="320" alt="Carga de más trenes a Kamakura, selección del tren de las 09:00 como favorito y regreso a la misma posición" />
 
-![El gol llega a 100 espectadores sin afectar a los otros 9.900](./assets/soroi-cli-matchday.gif)
+#### Búsqueda de destinos en tiempo real
 
-#### Consulta de proyectos por lotes
+<sub>Vista previa móvil de Fyne · Búsqueda en tiempo real con Open-Meteo</sub>
 
-`LoadMany` recibe seis identificadores de proyecto, dos de ellos repetidos. Envía los cuatro distintos en **una sola solicitud HTTP** y devuelve los seis resultados en el orden original.
+En el [selector de destinos](./examples/mobile/search/), la búsqueda pasa de **Kama** a **Kamaku** y luego a **Kamakura**. Al cambiar el texto, `Client.Cancel` canceló las dos primeras solicitudes HTTP ya enviadas. La tercera devolvió **200 OK**. Al repetir **Kamakura**, se usó la caché. [Ver el registro de eventos](./assets/soroi-mobile-search.csv).
 
-![Consulta de proyectos por lotes](./assets/soroi-cli-batching.gif)
+<img src="./assets/soroi-mobile-search.gif" width="380" alt="Dos solicitudes canceladas, una respuesta correcta y un acierto de caché" />
 
 ### TUI
 

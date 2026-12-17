@@ -165,21 +165,21 @@ Retro · 10 in stock
 
 ![跨视图请求合并](./assets/soroi-mygo-request-merging.gif)
 
-### CLI
+### 移动端
 
-<sub>本示例使用 Go 标准库构建命令行工具。</sub>
+<sub>Fyne v2.8.3 手机预览 · 示例时刻表</sub>
 
-#### Matchday
+在 [Kumo Rail](./examples/mobile/) 查看从藤泽到镰仓的车次。滑到列表底部，`soroi.InfiniteQuery` 自动加载接下来的五班车。点开 **09:00** 这班车，收藏后返回，星标已经亮了。列表停在刚才的位置，无需重新加载。
 
-Matchday 只发起**一次批量请求**，就把 100 场比赛的比分送到 10,000 名观众面前。第 42 场比赛在补时进球，只有关注这场比赛的 100 人收到更新。
+<img src="./assets/soroi-mobile.gif" width="320" alt="滑动加载去镰仓的车次，收藏 09:00 的列车，返回原来的浏览位置" />
 
-![补时进球只更新 100 名观众的比分，其余 9,900 人不受影响](./assets/soroi-cli-matchday.gif)
+#### 实时搜索目的地
 
-#### 批量查询项目
+<sub>Fyne 手机预览 · 实时查询 Open-Meteo</sub>
 
-传给 `LoadMany` 的 6 个项目 ID 中有 2 个重复。它只发送**一次 HTTP 请求**，查询 4 个不同的 ID，再按原始输入顺序返回 6 条结果。
+在[目的地选择器](./examples/mobile/search/)里从 **Kama** 输入到 **Kamaku**，再补全为 **Kamakura**。前两次 HTTP 请求都已发出，改词后 `Client.Cancel` 依次取消了它们。第三次返回 **200 OK**，再次搜索 **Kamakura** 直接命中缓存。[查看录屏事件记录](./assets/soroi-mobile-search.csv)。
 
-![批量查询项目](./assets/soroi-cli-batching.gif)
+<img src="./assets/soroi-mobile-search.gif" width="380" alt="三次 HTTP 请求中两次取消、一次成功，重复搜索命中缓存" />
 
 ### TUI
 
