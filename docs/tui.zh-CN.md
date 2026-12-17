@@ -32,9 +32,11 @@ go -C examples/tui run ./lazydocker
 
 [容器管理器](../examples/tui/lazydocker/)需要 Docker CLI 和可访问的 Docker 引擎。执行操作前请检查当前 Docker 上下文，它可能指向远程主机。引擎中没有容器时，界面显示空列表。
 
-按 **↑/↓** 选择可用于测试的容器。按 **x** 停止、**s** 启动或 **r** 重启。核对名称和 ID 后按 **y** 执行，或按 **Esc** 取消。Rex 录屏中，停止测试代理后运行中的容器从 4 个减少到 3 个，重新启动后恢复到 4 个。
+按 **↑/↓** 选择测试容器，观察 `QUERIES` 面板的 `SUBSCRIPTION` 列。Rex 录屏中，从 `docs-preview` 切到 `edge-proxy` 时，`stats/docs-preview` 变为 `Unsubscribed`，`stats/edge-proxy` 变为 `Subscribed`。容器列表 `containers` 始终保持订阅。
 
-![确认停止和启动操作后，Docker 列表与资源用量同步刷新](../assets/soroi-tui-lazydocker.gif)
+按 **x** 停止、**s** 启动或 **r** 重启。核对名称和 ID 后按 **y** 执行，或按 **Esc** 取消。录屏中，运行中的容器从 4 个减少到 3 个，再恢复到 4 个。查看 `AFTER STOP` 和 `AFTER START` 列，只有 `containers` 和 `stats/edge-proxy` 显示 `Refreshed`。横线表示该查询不在本次操作的刷新范围内。
+
+![在 Rex 中切换容器统计订阅，停止和启动代理后分别刷新两项查询](../assets/soroi-tui-lazydocker.gif)
 
 ## 使用方式
 
@@ -69,16 +71,22 @@ m.jobs = soroi.Query(m.client, key, func(ctx context.Context) ([]job, error) {
 [newManager](../examples/tui/lazydocker/main.go) 中的 `run` 执行 Docker CLI 命令，`action` 记录确认的操作和容器完整 ID。用户确认后才会执行写入。成功回调等待两个关联查询刷新。
 
 ```go
-m.write = soroi.Mutation(client, func(ctx context.Context, a action) (action, error) {
-    _, err := run(ctx, a.verb, a.target.ID)
-    return a, err
-}, func(ctx context.Context, a action, _ action) error {
-    _, err := client.InvalidateAndWait(ctx, []any{"containers", "stats/" + a.target.ID})
+m.write = soroi.Mutation(client, func(ctx context.Context, a action) (*refreshReport, error) {
+    if _, err := run(ctx, a.verb, a.target.ID); err != nil {
+        return nil, err
+    }
+    return &refreshReport{verb: a.verb}, nil
+}, func(ctx context.Context, report *refreshReport, a action) error {
+    // Collect both receipts before the successful mutation snapshot is published.
+    results, err := client.InvalidateAndWait(ctx, []any{"containers", "stats/" + a.target.ID})
+    report.results = results
     return err
 })
 ```
 
-容器列表和选中容器的资源用量每五秒刷新一次。切换容器后，先前的资源订阅关闭。如果确认前观察到容器身份或状态变化，管理器会拒绝待执行的操作。若写入成功后同步失败，`MutationResult.SyncErr` 会报告读取错误。按 **f** 可单独重试刷新，避免重复执行写入。
+容器列表和选中容器的资源用量每五秒轮询一次。切换容器会关闭原来的统计查询句柄，停止后续轮询。[查询面板](../examples/tui/lazydocker/queries.go)显示容器名称，按完整 ID 匹配刷新结果。`LIVE STATE` 显示当前查询快照的状态。最后一列读取 `refreshReport` 中每个查询的 `soroi.RefreshResult`，分别显示 `Refreshed`、`Failed` 或 `Skipped`。后续轮询和手动刷新都会保留这些结果。
+
+如果确认前观察到容器身份或状态变化，管理器会拒绝待执行的操作。若写入成功后同步失败，`MutationResult.SyncErr` 会报告读取错误。按 **f** 可单独重试刷新，避免重复执行写入。
 
 ## 配置与限制
 

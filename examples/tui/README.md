@@ -28,11 +28,13 @@ docker ps -a
 go run ./lazydocker
 ```
 
-The Docker CLI must be on your PATH and connected to a running engine. The dashboard uses the active Docker context, which may point to a remote host. Use **↑/↓** to select a container and **f** to refresh. Only the focused container has a resource subscription.
+The Docker CLI must be on your PATH and connected to a running engine. The dashboard uses the active Docker context, which may point to a remote host. Use **↑/↓** to select a container and **f** to refresh. In `QUERIES`, the `containers` row stays subscribed. Moving from `docs-preview` to `edge-proxy` closes the old stats subscription and starts polling `stats/edge-proxy`.
 
 **s** starts a container, **x** stops it and **r** restarts it. These commands change real containers. Verify the name and ID before pressing **y**. Press **Esc** to cancel. If the command succeeds but the refresh fails, use **f** to retry the reads.
 
-![Stopping and starting a test proxy in Rex](../../assets/soroi-tui-lazydocker.gif)
+Watch `AFTER STOP` and `AFTER START` in the Rex recording. Only `containers` and `stats/edge-proxy` show `Refreshed`. Later polls update `LIVE STATE` without replacing the results of the last command.
+
+![Switching stats subscriptions and refreshing the proxy and list in Rex](../../assets/soroi-tui-lazydocker.gif)
 
 Both recordings capture live Rex terminal output. See the [English guide](../../docs/tui.en-US.md) or [Chinese guide](../../docs/tui.zh-CN.md) for query lifetimes, polling and error handling.
 

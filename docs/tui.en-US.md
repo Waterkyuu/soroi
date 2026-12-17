@@ -32,9 +32,11 @@ go -C examples/tui run ./lazydocker
 
 The [container manager](../examples/tui/lazydocker/) requires the Docker CLI and a reachable engine. Check the active Docker context before making changes. It may target a remote host. An empty engine shows an empty list.
 
-Select a disposable container with **↑/↓**. Press **x** to stop, **s** to start or **r** to restart. Verify the displayed name and ID, then press **y** to execute or **Esc** to cancel. The Rex recording stops and starts a test proxy. The running count changes from 4 to 3 and back to 4.
+Use **↑/↓** to select a disposable container. Watch `SUBSCRIPTION` in the `QUERIES` panel. In the Rex recording, moving from `docs-preview` to `edge-proxy` changes `stats/docs-preview` to `Unsubscribed` and `stats/edge-proxy` to `Subscribed`. The `containers` list stays subscribed.
 
-![Confirming a stop and a start and observing refreshed Docker state](../assets/soroi-tui-lazydocker.gif)
+Press **x** to stop, **s** to start or **r** to restart. Verify the name and ID, then press **y** to execute or **Esc** to cancel. In the recording, the running count drops from 4 to 3 and returns to 4. Under `AFTER STOP` and `AFTER START`, only `containers` and `stats/edge-proxy` show `Refreshed`. A dash means the action did not target that query.
+
+![Switching stats subscriptions and refreshing two queries after stopping and starting a proxy in Rex](../assets/soroi-tui-lazydocker.gif)
 
 ## Usage
 
@@ -69,16 +71,22 @@ Closing the handle stops future polling for that detail view. It does not cancel
 In [newManager](../examples/tui/lazydocker/main.go), `run` executes the Docker CLI and `action` holds a confirmed operation and the full container ID. The mutation runs only after confirmation. Its success callback waits for both related queries.
 
 ```go
-m.write = soroi.Mutation(client, func(ctx context.Context, a action) (action, error) {
-    _, err := run(ctx, a.verb, a.target.ID)
-    return a, err
-}, func(ctx context.Context, a action, _ action) error {
-    _, err := client.InvalidateAndWait(ctx, []any{"containers", "stats/" + a.target.ID})
+m.write = soroi.Mutation(client, func(ctx context.Context, a action) (*refreshReport, error) {
+    if _, err := run(ctx, a.verb, a.target.ID); err != nil {
+        return nil, err
+    }
+    return &refreshReport{verb: a.verb}, nil
+}, func(ctx context.Context, report *refreshReport, a action) error {
+    // Collect both receipts before the successful mutation snapshot is published.
+    results, err := client.InvalidateAndWait(ctx, []any{"containers", "stats/" + a.target.ID})
+    report.results = results
     return err
 })
 ```
 
-The list and selected container poll every five seconds. Changing selection closes the previous stats subscription. If the observed identity or state changes before confirmation, the application rejects the pending action. If the write succeeds but synchronization fails, `MutationResult.SyncErr` reports the read failure. Press **f** to refresh without repeating the write.
+The list and selected stats poll every five seconds. Switching containers closes the previous stats handle and stops its future polls. The [query panel](../examples/tui/lazydocker/queries.go) displays container names but matches results by full container ID. `LIVE STATE` reflects the current query snapshot. The last column reads each `soroi.RefreshResult` from `refreshReport` and shows `Refreshed`, `Failed` or `Skipped`. Later polls and manual reads leave those results intact.
+
+If the observed identity or state changes before confirmation, the application rejects the pending action. If the write succeeds but synchronization fails, `MutationResult.SyncErr` reports the read failure. Press **f** to refresh without repeating the write.
 
 ## Configuration and limitations
 
