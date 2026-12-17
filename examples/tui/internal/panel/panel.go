@@ -77,6 +77,8 @@ type Page struct {
 	Accent string
 	// Summary reports query activity or the current polling policy.
 	Summary string
+	// Activity optionally shows live request counts above the table.
+	Activity string
 	// Columns names the fields in each row.
 	Columns string
 	// Rows holds aligned, styled resource data.
@@ -106,8 +108,16 @@ func (p Page) View() tea.View {
 	w := min(112, p.Width-4)
 	title := Paint(p.Accent, "soroi") + "  /  \x1b[1m" + p.Title + "\x1b[22m"
 	rule := Paint("53;83;108", strings.Repeat("─", w))
-	lines := []string{"", pad(title, w-ansi.StringWidth(p.Summary)) + p.Summary, rule, Paint(Muted, "   "+p.Columns)}
-	n := min(max(5, len(p.Rows)), 10, p.Height-21)
+	lines := []string{"", pad(title, w-ansi.StringWidth(p.Summary)) + p.Summary}
+	if p.Activity != "" {
+		if p.Height == 24 {
+			lines = lines[1:]
+		}
+		lines = append(lines, p.Activity)
+	}
+	lines = append(lines, rule, Paint(Muted, "   "+p.Columns))
+	// Reserve the detail pane and controls before allocating rows to the list.
+	n := min(max(5, len(p.Rows)), 12, p.Height-len(lines)-17)
 	start := max(0, p.Cursor-n+1)
 	for i := start; i < start+n; i++ {
 		line := ""

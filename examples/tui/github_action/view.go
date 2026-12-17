@@ -2,6 +2,7 @@ package main
 
 import (
 	"fmt"
+	"strings"
 
 	tea "charm.land/bubbletea/v2"
 	"github.com/Waterkyuu/soroi/examples/tui/internal/panel"
@@ -24,6 +25,26 @@ func outcome(status, conclusion string) string {
 	}
 }
 
+// activity shows the executor snapshot independently of the cumulative client counters.
+func (m *monitor) activity() string {
+	stats := m.budget.Stats()
+	active := fmt.Sprintf("Active %d/%d   ", stats.Active, maxConcurrent)
+	active += strings.Repeat("██ ", stats.Active)
+	active = panel.Paint(
+		panel.Mint,
+		active,
+	) + panel.Paint(
+		panel.Muted,
+		strings.Repeat("░░ ", maxConcurrent-stats.Active),
+	)
+	queued := fmt.Sprintf("Queued %-3d ", stats.Queued)
+	slots := min(12, len(m.repos)+1)
+	filled := min(slots, stats.Queued)
+	queued += strings.Repeat("▰ ", filled)
+	queued = panel.Paint(panel.Amber, queued) + panel.Paint(panel.Muted, strings.Repeat("· ", slots-filled))
+	return active + "     " + queued
+}
+
 // View renders each repository independently so an unavailable project cannot hide a healthy one.
 func (m *monitor) View() tea.View {
 	p := m.page
@@ -39,20 +60,44 @@ func (m *monitor) View() tea.View {
 		summary = poll + "   /   "
 	}
 	p.Summary = panel.Paint(panel.Muted, summary) + panel.Paint(panel.Mint, counts)
-	p.Columns = panel.Field("REPOSITORY", 27) + panel.Field("WORKFLOW", 19) + panel.Field("BRANCH", 15) + "RESULT"
+	p.Activity = m.activity()
+	language := ""
+	if m.repos[0].language != "" {
+		language = "LANG    "
+	}
+	p.Columns = panel.Field(
+		"REPOSITORY",
+		26,
+	) + language + panel.Field(
+		"WORKFLOW",
+		18,
+	) + panel.Field(
+		"BRANCH",
+		12,
+	) + "RESULT"
 	states := m.runs.Snapshot()
 	for i, state := range states {
-		row := panel.Field(m.repos[i], 26) + " "
+		repo := m.repos[i]
+		row := panel.Field(repo.name, 25) + " "
+		if repo.language != "" {
+			shade := panel.Blue
+			if repo.language == "Rust" {
+				shade = panel.Amber
+			}
+			row += panel.Paint(shade, panel.Field(repo.language, 8))
+		}
 		value, _ := state.Data.(run)
 		switch {
 		case !state.HasData && state.Err != nil:
 			row += panel.Paint(panel.Red, panel.Clean(state.Err.Error()))
+		case !state.HasData && m.reading[repo.name].Load():
+			row += panel.Paint(panel.Mint, "● Reading GitHub")
 		case !state.HasData:
-			row += panel.Paint(panel.Muted, "Loading workflow…")
+			row += panel.Paint(panel.Muted, "○ Waiting for slot")
 		case value.ID == 0:
 			row += panel.Paint(panel.Muted, "No push workflows")
 		default:
-			row += panel.Field(value.Name, 18) + " " + panel.Paint(panel.Muted, panel.Field(value.Branch, 14)+" ")
+			row += panel.Field(value.Name, 17) + " " + panel.Paint(panel.Muted, panel.Field(value.Branch, 11)+" ")
 			row += outcome(value.Status, value.Conclusion)
 		}
 		if state.Err != nil && state.HasData {
@@ -64,8 +109,8 @@ func (m *monitor) View() tea.View {
 	}
 	state := states[p.Cursor]
 	current, _ := state.Data.(run)
-	p.Detail = []string{"", panel.Paint(panel.Violet, "LATEST PUSH") + "   " + panel.Clean(m.repos[p.Cursor]), ""}
-	p.Keys = panel.Key("↑↓", "repository") + "    " + panel.Key("enter", "jobs")
+	p.Detail = []string{"", panel.Paint(panel.Violet, "LATEST PUSH") + "   " + panel.Clean(m.repos[p.Cursor].name), ""}
+	p.Keys = panel.Key("↑↓", "repository") + "    " + panel.Key("enter", "details")
 	p.Keys += "    " + panel.Key("r", "refresh") + "    " + panel.Key("q", "quit")
 	if p.Notice == "" {
 		p.Notice = panel.Paint(panel.Muted, "GitHub REST API   /   Watching the latest push in each repository")

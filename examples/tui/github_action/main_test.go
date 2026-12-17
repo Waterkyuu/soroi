@@ -8,10 +8,8 @@ import (
 	"strings"
 	"sync/atomic"
 	"testing"
-	"time"
 
 	tea "charm.land/bubbletea/v2"
-	"github.com/Waterkyuu/soroi"
 	"github.com/charmbracelet/x/ansi"
 )
 
@@ -39,10 +37,11 @@ func TestWatchRepositories(t *testing.T) {
 		}
 	}))
 	defer server.Close()
-	client := soroi.NewClient(soroi.Options{StaleTime: time.Minute})
-	defer client.Close()
 	api := github{base: server.URL, http: server.Client(), token: "local-test"}
-	m := newMonitor(client, api, []string{"acme/tools", "acme/missing"}, 0)
+	m, err := newMonitor(api, []string{"acme/tools", "acme/missing"}, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
 	defer m.close()
 	m.Update(tea.WindowSizeMsg{Width: 100, Height: 30})
 	for states := range m.runs.Updates() {
