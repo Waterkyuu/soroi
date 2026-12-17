@@ -1,8 +1,8 @@
-# A train ticket on an unreliable connection
+# Browse and save trains to Kamakura
 
 [简体中文](mobile.zh-CN.md)
 
-Kumo Rail keeps a previously issued ticket on screen when the station connection fails. A passenger can still display the code while distinguishing the last known platform from a confirmed update.
+Kumo Rail lets passengers compare departures from Fujisawa to Kamakura. They can check a train’s stops, save it and resume browsing without reloading the timetable.
 
 ## Run the preview
 
@@ -12,30 +12,29 @@ The [mobile example](../examples/mobile/) uses Fyne v2.8.3 in a separate Go modu
 go -C examples/mobile run -tags mobile .
 ```
 
-The application uses a local booking feed. No account or external service is required. Restart the application to repeat the sequence.
+The timetable and save service run locally. The times are illustrative. Restarting the app clears the saved trains.
 
-| Action | Expected result | Total booking loads |
+| Action | Expected result | Timetable requests so far |
 | --- | --- | ---: |
-| Open the trip | The confirmed departure platform is 16. | 1 |
-| Select **Show ticket** | The code appears immediately. The platform check fails. **Last platform** shows 16 and an offline notice directs the passenger to station signs. | 2 |
-| Select **Retry connection** | The same code remains visible. The platform changes to 18. | 3 |
-| Select **Back to trip** | The trip shows platform 18 without a fourth load. | 3 |
+| Open **Departures** | Five trains appear, from 08:00 to 08:48. | 1 |
+| Scroll to the bottom | Five more trains appear, starting at 09:00. | 2 |
+| Open **09:00** and tap **Save train** | The button shows **Saved · Syncing…** immediately. | 2 |
+| Tap **Back** | The list stays in place with a blue star beside 09:00. | 2 |
+| Switch to **Saved (1)** and back to **Departures** | The filter shows only 09:00. The full list returns to the same position. | 2 |
 
-<img src="../assets/soroi-mobile.gif" width="320" alt="Fyne mobile preview of an offline ticket and a platform change from 16 to 18" />
+<img src="../assets/soroi-mobile.gif" width="320" alt="Fyne mobile preview showing the next departures, the 09:00 train and the saved list" />
 
-The recording uses Fyne's mobile preview on macOS. The touch markers show the three actions.
+Recorded in Fyne’s mobile preview on macOS. The request count covers timetable reads only. Saving a train makes a separate write.
 
-## How the ticket survives a refresh failure
+## Pagination and bookmarks
 
-[The journey](../examples/mobile/journey.go) owns a single `soroi.Query` subscription keyed by the reservation. Opening the ticket calls `client.Invalidate(bookingKey)`. The observed query refreshes in the background while `Snapshot()` still contains the previously loaded ticket. The application listens to `Updates()` and schedules rendering on the Fyne event thread with `fyne.Do`.
+[The journey](../examples/mobile/journey.go) keeps one `soroi.InfiniteQuery` subscription open across both screens. Near the bottom of the list, `FetchNextPage` uses the next cursor to append departures. The sample has three pages. A failed append leaves the existing trains visible and offers **Retry**.
 
-[The screen](../examples/mobile/screen.go) checks `HasData` independently of `Err`. When a refresh fails, the UI keeps the code and marks the platform as unconfirmed. A failed first load has no code to show and offers **Try again**. Returning to the overview reads the current snapshot of the same query.
+[The UI](../examples/mobile/screen.go) remembers the scroll offset and filters the loaded pages locally. It displays a pending bookmark immediately while `soroi.Mutation` runs. On success, the mutation callback stores the confirmed value with `soroi.Set`. On failure, the UI removes the pending change, reads the previous value with `soroi.Get` and displays an error.
 
-## Scope and verification
+## Verify the example
 
-The booking, connection failure and platform change are simulated. The QR code encodes only `SOROI-DEMO:K7V2H9` and has no travel validity. The client retains the last result in memory for this session. Applications that require access after a restart need separate persistent storage and ticket validity checks.
-
-Run the interaction tests without opening a window.
+Run the interaction tests, including a rejected save, without opening a window.
 
 ```sh
 go -C examples/mobile test -race -tags ci ./...

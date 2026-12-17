@@ -1,13 +1,15 @@
 # Kumo Rail
 
-A Fyne mobile example of keeping a previously loaded train ticket visible during a failed platform check.
+Browse Enoden departures from Fujisawa to Kamakura, inspect the stops and save a train. The Fyne app uses a local timetable and keeps bookmarks in memory for the current session.
 
-Run the Fyne mobile preview from the repository root on macOS with Go 1.22 or later and the [Fyne development prerequisites](https://docs.fyne.io/started/quick/).
+## Run the mobile preview
+
+On macOS, install Go 1.22 or later and the [Fyne development prerequisites](https://docs.fyne.io/started/quick/). Run from the repository root.
 
 ```sh
 go -C examples/mobile run -tags mobile .
 ```
 
-Select **Show ticket**, **Retry connection**, then **Back to trip**. The ticket stays visible and the departure platform changes from 16 to 18. Restart the preview to repeat the simulated outage.
+Scroll to the end of the first five trains. Open **09:00**, tap **Save train**, then **Back**. The star appears beside 09:00. Switch to **Saved (1)** and back to **Departures** to resume browsing at the same position.
 
 [English guide](../../docs/mobile.en-US.md) · [简体中文](../../docs/mobile.zh-CN.md) · [Fyne mobile preview recording](../../assets/soroi-mobile.gif)
