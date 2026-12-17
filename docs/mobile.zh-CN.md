@@ -22,7 +22,7 @@ go -C examples/mobile run -tags mobile .
 | 点击 **Back** | 列表停在原来的位置，09:00 旁边的星标已变蓝。 | 2 |
 | 切到 **Saved (1)**，再切回 **Departures** | 收藏页只显示 09:00，切回全部车次后仍在原来的位置。 | 2 |
 
-<img src="../assets/soroi-mobile.gif" width="320" alt="Fyne 手机预览中，滑动加载更多车次，收藏 09:00 的列车并查看收藏列表" />
+<img src="../assets/soroi-mobile.gif" width="380" alt="Fyne 手机预览中，滑动加载更多车次，收藏 09:00 的列车并查看收藏列表" />
 
 录屏来自 macOS 上的 Fyne 手机预览。表中只统计时刻表查询，收藏操作会单独发起一次写入请求。
 
