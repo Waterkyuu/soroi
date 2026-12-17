@@ -16,15 +16,15 @@ type railTheme struct {
 	fyne.Theme
 }
 
-// Color removes scroll shadows and keeps the loading bar consistent with links.
-func (t railTheme) Color(name fyne.ThemeColorName, variant fyne.ThemeVariant) color.Color {
+// Color keeps native controls on the same light palette as the timetable.
+func (t railTheme) Color(name fyne.ThemeColorName, _ fyne.ThemeVariant) color.Color {
 	switch name {
 	case theme.ColorNameShadow:
 		return color.Transparent
 	case theme.ColorNamePrimary:
 		return ink(blue)
 	default:
-		return t.Theme.Color(name, variant)
+		return t.Theme.Color(name, theme.VariantLight)
 	}
 }
 

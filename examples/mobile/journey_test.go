@@ -71,6 +71,15 @@ func TestBrowseAndSave(t *testing.T) {
 	first := settled(t, j, 1)
 	j.render()
 	window.Show()
+	// The navigation bar must stay light when the passenger opens a train.
+	checkCanvas := func() {
+		t.Helper()
+		r, g, b, _ := window.Canvas().Capture().At(4, 4).RGBA()
+		if r != 0xffff || g != 0xffff || b != 0xffff {
+			t.Fatalf("expected a white navigation bar, got %04x %04x %04x", r, g, b)
+		}
+	}
+	checkCanvas()
 	j.scroll.ScrollToBottom()
 	offset := j.scroll.Offset.Y
 	if offset <= 0 {
@@ -94,6 +103,7 @@ func TestBrowseAndSave(t *testing.T) {
 	if j.selected == nil || *j.selected != second.Data.Pages[1].trains[0] {
 		t.Fatal("missing departure detail")
 	}
+	checkCanvas()
 	chosen := *j.selected
 	tap(180, 660)
 	if j.pending == nil || !j.saved(chosen) {

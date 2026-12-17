@@ -132,7 +132,7 @@ func (s *sheet) text(value string, rgb uint32, x, mid, width, size float32, alig
 	s.add(t, x, mid-t.TextSize, width, 2*t.TextSize)
 }
 
-// content extends the chosen background to the edges of the display.
-func (s *sheet) content(background uint32) fyne.CanvasObject {
-	return container.NewStack(canvas.NewRectangle(ink(background)), container.New(s, s.items...))
+// content keeps a single white canvas behind every screen, including the safe area.
+func (s *sheet) content() fyne.CanvasObject {
+	return container.NewStack(canvas.NewRectangle(ink(white)), container.New(s, s.items...))
 }
