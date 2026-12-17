@@ -1,25 +1,22 @@
 package main
 
 import (
+	"context"
 	"embed"
 	"errors"
 	"fmt"
 	"os"
-	"path/filepath"
 	"sync"
-	"time"
 
-	"github.com/Waterkyuu/soroi"
 	"github.com/wailsapp/wails/v3/pkg/application"
-	"github.com/wailsapp/wails/v3/pkg/events"
 )
 
-// assets holds the production webview bundle built by pnpm.
+// assets contains the webview bundle built by pnpm.
 //
 //go:embed all:frontend/dist
 var assets embed.FS
 
-// main reports startup failures after the demo directory has been cleaned up.
+// main reports startup failures after releasing the sample repository.
 func main() {
 	if err := run(); err != nil {
 		fmt.Fprintln(os.Stderr, err)
@@ -27,56 +24,33 @@ func main() {
 	}
 }
 
-// run owns the private samples, the shared query client and the native event loop.
+// run creates one disposable working tree and one shared Go service.
 func run() (err error) {
-	root, err := os.MkdirTemp("", "soroi-disk-*")
+	dir, err := os.MkdirTemp("", "soroi-git-*")
 	if err != nil {
 		return err
 	}
-	cleanup := sync.OnceValue(func() error { return os.RemoveAll(root) })
+	backend := newBackend(git)
+	cleanup := sync.OnceValue(func() error { backend.close(); return os.RemoveAll(dir) })
 	defer func() { err = errors.Join(err, cleanup()) }()
-	if err := seed(root); err != nil {
-		return fmt.Errorf("create demo files: %w", err)
-	}
-	studio := filepath.Join(root, "Studio")
-	backend := newInspector(studio, scan, 700*time.Millisecond)
-	defer backend.close()
-	stream, err := backend.client.SubscribeEvents(soroi.EventOptions{})
+	repo, err := sample(context.Background(), dir)
 	if err != nil {
-		return err
+		return fmt.Errorf("prepare local repository: %w", err)
 	}
-	defer stream.Close()
-	disk := &Disk{
-		backend: backend,
-		folders: []string{studio, filepath.Join(root, "Archive")},
-		watches: make(map[uint]*soroi.QueriesHandle[view]),
-	}
+	service := &Git{backend: backend, windows: make(map[uint]*pane)}
 	app := application.New(application.Options{
-		Name:     "Disk Inspector",
-		Services: []application.Service{application.NewService(disk)},
+		Name:     "Soroi Git",
+		Services: []application.Service{application.NewService(service)},
 		Assets:   application.AssetOptions{Handler: application.BundledAssetFileServer(assets)},
 		Mac:      application.MacOptions{ApplicationShouldTerminateAfterLastWindowClosed: true},
 	})
-	// macOS may terminate inside the native event loop before Run returns.
+	service.app = app
+	// The native macOS event loop can exit without returning to the caller.
 	app.OnShutdown(func() {
-		backend.close()
 		if err := cleanup(); err != nil {
 			fmt.Fprintln(os.Stderr, err)
 		}
 	})
-	disk.app = app
-	app.Window.OnCreate(func(w application.Window) {
-		w.OnWindowEvent(events.Common.WindowRuntimeReady, func(*application.WindowEvent) {
-			w.Focus()
-		})
-		disk.mu.Lock()
-		disk.watches[w.ID()] = nil
-		disk.mu.Unlock()
-		w.OnWindowEvent(events.Common.WindowClosing, func(*application.WindowEvent) {
-			disk.release(w.ID())
-		})
-	})
-	go disk.trace(stream.Events())
-	disk.open(0)
+	service.open(repo, nil)
 	return app.Run()
 }
