@@ -13,6 +13,7 @@ func (m *manager) View() tea.View {
 	p.Title, p.Accent, p.Art = "Docker", panel.Blue, whale()
 	p.Columns = panel.Field("CONTAINER", 23) + panel.Field("IMAGE", 24) + panel.Field("STATE", 14) + "STATUS"
 	state := m.list.Snapshot()
+	p.Section = m.queryPanel(state)
 	running := 0
 	for _, row := range state.Data {
 		shade := panel.Muted
@@ -56,6 +57,9 @@ func (m *manager) View() tea.View {
 			id,
 		)
 		p.Detail = []string{"", title, ""}
+		if p.Height < 30 {
+			p.Detail = []string{title}
+		}
 		if row.State == "running" {
 			p.Keys += "    " + panel.Key("r", "restart") + "    " + panel.Key("x", "stop")
 		} else {

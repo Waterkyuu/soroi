@@ -85,6 +85,8 @@ type Page struct {
 	Rows []string
 	// Cursor selects a row by its position in the full list.
 	Cursor int
+	// Section optionally displays a second table above the resource details.
+	Section []string
 	// Detail contains the selected resource's status and measurements.
 	Detail []string
 	// Art is a terminal character drawing with no image protocol dependencies.
@@ -118,6 +120,9 @@ func (p Page) View() tea.View {
 	lines = append(lines, rule, Paint(Muted, "   "+p.Columns))
 	// Reserve the detail pane and controls before allocating rows to the list.
 	n := min(max(5, len(p.Rows)), 12, p.Height-len(lines)-17)
+	if len(p.Section) > 0 {
+		n = min(n, max(3, p.Height-len(lines)-18-len(p.Section)))
+	}
 	start := max(0, p.Cursor-n+1)
 	for i := start; i < start+n; i++ {
 		line := ""
@@ -130,6 +135,10 @@ func (p Page) View() tea.View {
 		lines = append(lines, line)
 	}
 	lines = append(lines, rule)
+	if len(p.Section) > 0 {
+		lines = append(lines, p.Section...)
+		lines = append(lines, rule)
+	}
 	room := min(14, p.Height-len(lines)-4)
 	for i := range room {
 		line := ""

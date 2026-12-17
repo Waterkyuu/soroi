@@ -67,7 +67,7 @@ type manager struct {
 	// selected holds the ID across list reordering.
 	selected string
 	// write refreshes the list and affected measurements after a successful action.
-	write *soroi.MutationHandle[action, action]
+	write *soroi.MutationHandle[action, *refreshReport]
 	// pending is the confirmation prompt, empty when browsing.
 	pending action
 	// busy prevents overlapping operations.
@@ -86,11 +86,15 @@ func newManager(client *soroi.Client, run command, interval time.Duration) *mana
 		}
 		return containers(data)
 	}, soroi.QueryOptions{RefetchInterval: interval})
-	m.write = soroi.Mutation(client, func(ctx context.Context, a action) (action, error) {
-		_, err := run(ctx, a.verb, a.target.ID)
-		return a, err
-	}, func(ctx context.Context, a action, _ action) error {
-		_, err := client.InvalidateAndWait(ctx, []any{"containers", "stats/" + a.target.ID})
+	m.write = soroi.Mutation(client, func(ctx context.Context, a action) (*refreshReport, error) {
+		if _, err := run(ctx, a.verb, a.target.ID); err != nil {
+			return nil, err
+		}
+		return &refreshReport{verb: a.verb}, nil
+	}, func(ctx context.Context, report *refreshReport, a action) error {
+		// Collect both receipts before the successful mutation snapshot is published.
+		results, err := client.InvalidateAndWait(ctx, []any{"containers", "stats/" + a.target.ID})
+		report.results = results
 		return err
 	})
 	return m
@@ -157,7 +161,7 @@ func (m *manager) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		default:
 			m.page.Notice = panel.Paint(
 				panel.Green,
-				panel.Clean(v.action.target.Names)+"  /  "+v.action.verb+" succeeded   ·   list and stats refreshed",
+				panel.Clean(v.action.target.Names)+"  /  "+v.action.verb+" succeeded   ·   see refresh results above",
 			)
 		}
 	case tea.KeyPressMsg:
@@ -189,7 +193,7 @@ func (m *manager) key(key string) tea.Cmd {
 		m.busy = true
 		m.page.Notice = panel.Paint(
 			panel.Amber,
-			a.verb+"   /   "+panel.Clean(a.target.Names)+"   ·   waiting for Docker",
+			a.verb+"   /   "+panel.Clean(a.target.Names)+"   ·   command and refresh in progress",
 		)
 		return func() tea.Msg {
 			result, err := m.write.Mutate(context.Background(), a)
@@ -221,6 +225,8 @@ func (m *manager) key(key string) tea.Cmd {
 		if next < 0 || next >= len(state.Data) {
 			return nil
 		}
+		previous, current := panel.Clean(row.Names), panel.Clean(state.Data[next].Names)
+		m.page.Notice = panel.Paint(panel.Mint, "Switched stats   ") + previous + "  →  " + current
 		m.page.Cursor = next
 		m.selected = ""
 		return m.selectContainer()
