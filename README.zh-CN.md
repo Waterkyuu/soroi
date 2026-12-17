@@ -221,11 +221,11 @@ Retro · 10 in stock
 
 ### 本地 Go 服务
 
-<sub>本示例使用 Wails v3.1.0 将本地 Go 服务接入 React 19 界面。</sub>
+<sub>Wails v3.1.0 让两个 React 19 窗口共用桌面应用进程内的 Go 服务。</sub>
 
-Disk Inspector 的五个面板共用一次目录扫描。打开第二个窗口，添加一个 100 MB 的文件，Go 只需再扫描一次就能同步更新两个窗口。
+在 [Git 客户端](./examples/wails/)左侧暂存 `shortcuts.ts`，右侧立即显示 **2 staged**，提交历史保持不变。点击 **Commit staged (2)** 后，左侧工作区清空，右侧历史顶部出现新提交。两个窗口显示相同的 HEAD。
 
-![Disk Inspector 重新扫描一次目录，两个窗口同步更新](./assets/soroi-wails.gif)
+![两个 Git 窗口共享仓库状态，提交后工作区和历史记录同步更新](./assets/soroi-wails.gif)
 
 ### MCP
 

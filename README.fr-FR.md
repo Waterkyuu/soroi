@@ -219,13 +219,13 @@ Dans l’[éditeur de formes d’onde](./examples/next/), sélectionnez le passa
 
 [Voir la vidéo avec le son](./assets/soroi-next.mp4)
 
-### Service Go local
+### Serveur Go local
 
-<sub>Wails v3.1.0 relie une interface React 19 au service Go local.</sub>
+<sub>Wails v3.1.0 relie deux fenêtres React 19 à un service Go dans le même processus de bureau.</sub>
 
-Les cinq panneaux de Disk Inspector partagent le résultat d’un seul parcours du dossier. Ouvrez une deuxième fenêtre et ajoutez un fichier de 100 Mo. Un nouveau parcours suffit pour actualiser les deux fenêtres.
+Dans le [client Git](./examples/wails/), indexez `shortcuts.ts` à gauche. La fenêtre de droite affiche **2 staged** sans modifier l’historique. Cliquez sur **Commit staged (2)**. La liste des modifications se vide, le nouveau commit apparaît en tête de l’historique et les deux fenêtres affichent le même HEAD.
 
-![Disk Inspector actualise les deux fenêtres en un seul passage](./assets/soroi-wails.gif)
+![Deux fenêtres partagent l’état de Git et se mettent à jour après le commit](./assets/soroi-wails.gif)
 
 ### MCP
 
