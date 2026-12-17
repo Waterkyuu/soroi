@@ -177,9 +177,9 @@ Retro · 10 in stock
 
 <sub>Fyne 모바일 미리보기 · Open-Meteo 실시간 검색</sub>
 
-[목적지 선택 화면](./examples/mobile/search/)에서 **Kama**를 입력한 다음 **Kamakura**까지 입력하세요. 검색어가 바뀌면 `Client.Cancel`로 이전 요청을 취소합니다. 이전 응답이 늦게 도착해도 현재 결과를 덮어쓰지 않습니다. **kura**를 지우면 처음 검색한 결과가 즉시 나타납니다.
+[목적지 선택 화면](./examples/mobile/search/)에서 **Kama**, **Kamaku**, **Kamakura** 순서로 입력합니다. 검색어가 바뀌자 `Client.Cancel`이 이미 전송한 첫 두 HTTP 요청을 차례로 취소했습니다. 세 번째 요청은 **200 OK**를 반환했고 **Kamakura**를 다시 검색할 때는 캐시를 사용했습니다. [녹화 당시 이벤트 기록 보기](./assets/soroi-mobile-search.csv)
 
-<img src="./assets/soroi-mobile-search.gif" width="320" alt="Kamakura를 검색하고 가나가와현의 가마쿠라를 선택하는 모습" />
+<img src="./assets/soroi-mobile-search.gif" width="380" alt="HTTP 요청 두 건 취소, 한 건 성공, 재검색 시 캐시 사용" />
 
 ### TUI
 

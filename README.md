@@ -177,9 +177,9 @@ Scroll through trains from Fujisawa to Kamakura in [Kumo Rail](./examples/mobile
 
 <sub>Fyne mobile preview with live results from Open-Meteo</sub>
 
-In the [destination picker](./examples/mobile/search/), type **Kama** and continue to **Kamakura**. Each edit cancels the previous query with `Client.Cancel`. A late response cannot replace the latest results. Delete **kura** to see the earlier matches immediately.
+Watch the [destination picker](./examples/mobile/search/) as **Kama** becomes **Kamaku**, then **Kamakura**. The first two HTTP requests were already on the wire when `Client.Cancel` stopped them. The third returned **200 OK**. Searching for **Kamakura** again hit the cache. [View the recorded events](./assets/soroi-mobile-search.csv).
 
-<img src="./assets/soroi-mobile-search.gif" width="320" alt="Search for Kamakura and choose the city in Kanagawa" />
+<img src="./assets/soroi-mobile-search.gif" width="380" alt="Three HTTP requests, two cancellations, one success and a cache hit" />
 
 ### TUI
 

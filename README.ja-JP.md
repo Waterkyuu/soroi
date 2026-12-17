@@ -177,9 +177,9 @@ Retro · 10 in stock
 
 <sub>Fyne モバイルプレビュー · Open-Meteo のリアルタイム検索</sub>
 
-[目的地の選択画面](./examples/mobile/search/)で **Kama** に続けて **Kamakura** まで入力します。検索語が変わると `Client.Cancel` で前の検索を取り消すため、古い応答が遅れて届いても表示は最新のままです。**kura** を消すと前の検索結果がすぐに表示されます。
+[目的地の選択画面](./examples/mobile/search/)で **Kama**、**Kamaku**、**Kamakura** と入力を進めます。入力が変わるたびに `Client.Cancel` が送信済みのリクエストを取り消し、3 件目で **200 OK** が返りました。もう一度 **Kamakura** を検索するとキャッシュが使われます。[録画時のイベント記録](./assets/soroi-mobile-search.csv)
 
-<img src="./assets/soroi-mobile-search.gif" width="320" alt="Kamakura を検索して神奈川県の鎌倉を選択" />
+<img src="./assets/soroi-mobile-search.gif" width="380" alt="送信済みのリクエストを 2 件取り消し、3 件目が成功。再検索ではキャッシュを利用" />
 
 ### TUI
 

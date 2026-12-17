@@ -177,9 +177,9 @@ Consultez les départs de Fujisawa vers Kamakura dans [Kumo Rail](./examples/mob
 
 <sub>Aperçu mobile de Fyne · Recherche en direct avec Open-Meteo</sub>
 
-Dans le [sélecteur de destination](./examples/mobile/search/), saisissez **Kama**, puis complétez avec **Kamakura**. À chaque modification, `Client.Cancel` annule la recherche précédente. Une réponse tardive ne remplace pas les résultats actuels. Effacez **kura** pour retrouver immédiatement les premiers résultats.
+Dans le [sélecteur de destination](./examples/mobile/search/), la saisie passe de **Kama** à **Kamaku**, puis à **Kamakura**. À chaque modification, `Client.Cancel` a annulé la requête HTTP déjà envoyée. La troisième a renvoyé **200 OK**. Une nouvelle recherche de **Kamakura** a utilisé le cache. [Consulter les événements enregistrés](./assets/soroi-mobile-search.csv).
 
-<img src="./assets/soroi-mobile-search.gif" width="320" alt="Recherche de Kamakura dans la préfecture de Kanagawa" />
+<img src="./assets/soroi-mobile-search.gif" width="380" alt="Deux requêtes annulées, une réponse reçue et une recherche servie par le cache" />
 
 ### TUI
 

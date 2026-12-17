@@ -177,9 +177,9 @@ Consulta los trenes de Fujisawa a Kamakura en [Kumo Rail](./examples/mobile/). A
 
 <sub>Vista previa móvil de Fyne · Búsqueda en tiempo real con Open-Meteo</sub>
 
-En el [selector de destinos](./examples/mobile/search/), escribe **Kama** y completa **Kamakura**. Al cambiar el término, `Client.Cancel` cancela la consulta anterior. Una respuesta tardía no reemplaza los resultados actuales. Borra **kura** para recuperar al instante los primeros resultados.
+En el [selector de destinos](./examples/mobile/search/), la búsqueda pasa de **Kama** a **Kamaku** y luego a **Kamakura**. Al cambiar el texto, `Client.Cancel` canceló las dos primeras solicitudes HTTP ya enviadas. La tercera devolvió **200 OK**. Al repetir **Kamakura**, se usó la caché. [Ver el registro de eventos](./assets/soroi-mobile-search.csv).
 
-<img src="./assets/soroi-mobile-search.gif" width="320" alt="Búsqueda de Kamakura y selección de la ciudad de Kanagawa" />
+<img src="./assets/soroi-mobile-search.gif" width="380" alt="Dos solicitudes canceladas, una respuesta correcta y un acierto de caché" />
 
 ### TUI
 

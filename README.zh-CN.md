@@ -177,9 +177,9 @@ Retro · 10 in stock
 
 <sub>Fyne 手机预览 · 实时查询 Open-Meteo</sub>
 
-在[目的地选择器](./examples/mobile/search/)里输入 **Kama**，再补全为 **Kamakura**。改词时，选择器用 `Client.Cancel` 取消上一次查询。即使旧结果晚到，也不会覆盖当前列表。删掉 **kura**，刚才的匹配结果立即出现。
+在[目的地选择器](./examples/mobile/search/)里从 **Kama** 输入到 **Kamaku**，再补全为 **Kamakura**。前两次 HTTP 请求都已发出，改词后 `Client.Cancel` 依次取消了它们。第三次返回 **200 OK**，再次搜索 **Kamakura** 直接命中缓存。[查看录屏事件记录](./assets/soroi-mobile-search.csv)。
 
-<img src="./assets/soroi-mobile-search.gif" width="320" alt="搜索 Kamakura 并选中神奈川县的镰仓" />
+<img src="./assets/soroi-mobile-search.gif" width="380" alt="三次 HTTP 请求中两次取消、一次成功，重复搜索命中缓存" />
 
 ### TUI
 
