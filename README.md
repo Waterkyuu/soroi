@@ -173,6 +173,14 @@ Scroll through trains from Fujisawa to Kamakura in [Kumo Rail](./examples/mobile
 
 <img src="./assets/soroi-mobile.gif" width="320" alt="Loading later trains to Kamakura, saving the 09:00 departure and returning to the same spot" />
 
+#### Live destination search
+
+<sub>Fyne mobile preview with live results from Open-Meteo</sub>
+
+In the [destination picker](./examples/mobile/search/), type **Kama** and continue to **Kamakura**. Each edit cancels the previous query with `Client.Cancel`. A late response cannot replace the latest results. Delete **kura** to see the earlier matches immediately.
+
+<img src="./assets/soroi-mobile-search.gif" width="320" alt="Search for Kamakura and choose the city in Kanagawa" />
+
 ### TUI
 
 <sub>This terminal interface is built with Bubble Tea v2.3.0.</sub>

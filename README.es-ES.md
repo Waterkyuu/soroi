@@ -173,6 +173,14 @@ Consulta los trenes de Fujisawa a Kamakura en [Kumo Rail](./examples/mobile/). A
 
 <img src="./assets/soroi-mobile.gif" width="320" alt="Carga de más trenes a Kamakura, selección del tren de las 09:00 como favorito y regreso a la misma posición" />
 
+#### Búsqueda de destinos en tiempo real
+
+<sub>Vista previa móvil de Fyne · Búsqueda en tiempo real con Open-Meteo</sub>
+
+En el [selector de destinos](./examples/mobile/search/), escribe **Kama** y completa **Kamakura**. Al cambiar el término, `Client.Cancel` cancela la consulta anterior. Una respuesta tardía no reemplaza los resultados actuales. Borra **kura** para recuperar al instante los primeros resultados.
+
+<img src="./assets/soroi-mobile-search.gif" width="320" alt="Búsqueda de Kamakura y selección de la ciudad de Kanagawa" />
+
 ### TUI
 
 <sub>La interfaz de terminal está desarrollada con Bubble Tea v2.3.0.</sub>

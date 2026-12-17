@@ -173,6 +173,14 @@ Retro · 10 in stock
 
 <img src="./assets/soroi-mobile.gif" width="320" alt="가마쿠라행 열차를 더 불러오고 09:00 열차를 즐겨찾기에 추가한 뒤 보던 위치로 돌아가는 모습" />
 
+#### 실시간 목적지 검색
+
+<sub>Fyne 모바일 미리보기 · Open-Meteo 실시간 검색</sub>
+
+[목적지 선택 화면](./examples/mobile/search/)에서 **Kama**를 입력한 다음 **Kamakura**까지 입력하세요. 검색어가 바뀌면 `Client.Cancel`로 이전 요청을 취소합니다. 이전 응답이 늦게 도착해도 현재 결과를 덮어쓰지 않습니다. **kura**를 지우면 처음 검색한 결과가 즉시 나타납니다.
+
+<img src="./assets/soroi-mobile-search.gif" width="320" alt="Kamakura를 검색하고 가나가와현의 가마쿠라를 선택하는 모습" />
+
 ### TUI
 
 <sub>이 터미널 인터페이스는 Bubble Tea v2.3.0으로 만들었습니다.</sub>

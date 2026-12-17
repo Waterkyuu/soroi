@@ -173,6 +173,14 @@ Retro · 10 in stock
 
 <img src="./assets/soroi-mobile.gif" width="320" alt="滑动加载去镰仓的车次，收藏 09:00 的列车，返回原来的浏览位置" />
 
+#### 实时搜索目的地
+
+<sub>Fyne 手机预览 · 实时查询 Open-Meteo</sub>
+
+在[目的地选择器](./examples/mobile/search/)里输入 **Kama**，再补全为 **Kamakura**。改词时，选择器用 `Client.Cancel` 取消上一次查询。即使旧结果晚到，也不会覆盖当前列表。删掉 **kura**，刚才的匹配结果立即出现。
+
+<img src="./assets/soroi-mobile-search.gif" width="320" alt="搜索 Kamakura 并选中神奈川县的镰仓" />
+
 ### TUI
 
 <sub>本示例使用 Bubble Tea v2.3.0 构建终端界面。</sub>

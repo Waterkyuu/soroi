@@ -173,6 +173,14 @@ Retro · 10 in stock
 
 <img src="./assets/soroi-mobile.gif" width="320" alt="鎌倉行きの電車を追加で読み込み、09:00 発をお気に入りに登録して元の位置に戻る様子" />
 
+#### 目的地のリアルタイム検索
+
+<sub>Fyne モバイルプレビュー · Open-Meteo のリアルタイム検索</sub>
+
+[目的地の選択画面](./examples/mobile/search/)で **Kama** に続けて **Kamakura** まで入力します。検索語が変わると `Client.Cancel` で前の検索を取り消すため、古い応答が遅れて届いても表示は最新のままです。**kura** を消すと前の検索結果がすぐに表示されます。
+
+<img src="./assets/soroi-mobile-search.gif" width="320" alt="Kamakura を検索して神奈川県の鎌倉を選択" />
+
 ### TUI
 
 <sub>端末のユーザーインターフェースには Bubble Tea v2.3.0 を使用しています。</sub>
