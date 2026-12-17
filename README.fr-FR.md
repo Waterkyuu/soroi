@@ -167,11 +167,11 @@ La vue d’ensemble, le sélecteur de projets et l’aperçu s’abonnent à `pr
 
 ### Mobile
 
-<sub>Aperçu mobile de Fyne v2.8.3 · Coupure de réseau simulée en gare</sub>
+<sub>Aperçu mobile de Fyne v2.8.3 · Horaires fictifs</sub>
 
-Dans [Kumo Rail](./examples/mobile/), un voyageur ouvre son billet au moment où la connexion se coupe. `soroi.Query` conserve le code à l’écran et l’application indique que la voie 16 est la dernière voie confirmée. Un appui sur **Retry connection** affiche la **voie 18**. Le retour à l’itinéraire ne déclenche aucune requête supplémentaire.
+Consultez les départs de Fujisawa vers Kamakura dans [Kumo Rail](./examples/mobile/). En bas de la liste, `soroi.InfiniteQuery` charge les cinq trains suivants. Ajoutez le train de **09:00** aux favoris et revenez à la liste. Une étoile bleue apparaît et vous retrouvez votre position sans recharger les horaires.
 
-<img src="./assets/soroi-mobile.gif" width="320" alt="Le code reste visible hors ligne et la voie passe à 18 après une nouvelle tentative" />
+<img src="./assets/soroi-mobile.gif" width="320" alt="Chargement des trains suivants vers Kamakura, ajout du départ de 09:00 aux favoris et retour au même endroit" />
 
 ### TUI
 

@@ -167,11 +167,11 @@ El resumen, el selector de proyectos y la vista previa se suscriben a `projects/
 
 ### Móvil
 
-<sub>Vista previa móvil de Fyne v2.8.3 · Desconexión simulada en la estación</sub>
+<sub>Vista previa móvil de Fyne v2.8.3 · Horarios de ejemplo</sub>
 
-En [Kumo Rail](./examples/mobile/), un pasajero abre su billete justo cuando pierde la conexión. `soroi.Query` mantiene visible el código y la aplicación indica que el andén 16 es el último confirmado. Al pulsar **Retry connection**, el andén cambia al **18**. Volver al itinerario no requiere otra solicitud.
+Consulta los trenes de Fujisawa a Kamakura en [Kumo Rail](./examples/mobile/). Al llegar al final de la lista, `soroi.InfiniteQuery` carga las cinco salidas siguientes. Guarda el tren de las **09:00** y vuelve a la lista. Verás la estrella azul y podrás continuar donde lo dejaste sin volver a cargar los horarios.
 
-<img src="./assets/soroi-mobile.gif" width="320" alt="El código sigue visible sin conexión y el andén cambia al 18 al reintentar" />
+<img src="./assets/soroi-mobile.gif" width="320" alt="Carga de más trenes a Kamakura, selección del tren de las 09:00 como favorito y regreso a la misma posición" />
 
 ### TUI
 

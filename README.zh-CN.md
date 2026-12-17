@@ -167,11 +167,11 @@ Retro · 10 in stock
 
 ### 移动端
 
-<sub>Fyne v2.8.3 手机预览 · 模拟车站网络中断</sub>
+<sub>Fyne v2.8.3 手机预览 · 示例时刻表</sub>
 
-乘客进站时打开 [Kumo Rail](./examples/mobile/) 的车票，恰好遇到断网。`soroi.Query` 保留了已加载的票码，界面把 16 号站台标为上次查询结果。点击 **Retry connection** 后，站台更新为 **18 号**，返回行程页也无需再次请求。
+在 [Kumo Rail](./examples/mobile/) 查看从藤泽到镰仓的车次。滑到列表底部，`soroi.InfiniteQuery` 自动加载接下来的五班车。点开 **09:00** 这班车，收藏后返回，星标已经亮了。列表停在刚才的位置，无需重新加载。
 
-<img src="./assets/soroi-mobile.gif" width="320" alt="刷新失败时票码仍可见，重试后站台更新为 18 号" />
+<img src="./assets/soroi-mobile.gif" width="320" alt="滑动加载去镰仓的车次，收藏 09:00 的列车，返回原来的浏览位置" />
 
 ### TUI
 

@@ -167,11 +167,11 @@ Retro · 10 in stock
 
 ### 모바일
 
-<sub>Fyne v2.8.3 모바일 미리보기 · 역에서의 연결 끊김 시뮬레이션</sub>
+<sub>Fyne v2.8.3 모바일 미리보기 · 예시 시간표</sub>
 
-[Kumo Rail](./examples/mobile/)에서 승차권을 열 때 연결이 끊겨도 `soroi.Query`가 보관한 승차권 코드는 계속 표시됩니다. 16번 승강장은 마지막으로 확인한 정보로 표시됩니다. **Retry connection**을 누르면 **18번 승강장**으로 바뀌고, 일정 화면으로 돌아가도 추가 요청이 발생하지 않습니다.
+[Kumo Rail](./examples/mobile/)에서 후지사와발 가마쿠라행 열차를 찾아보세요. 목록 끝까지 스크롤하면 `soroi.InfiniteQuery`가 다음 열차 다섯 편을 불러옵니다. **09:00** 열차를 즐겨찾기에 추가하고 돌아오면 별표가 켜져 있습니다. 목록을 다시 불러올 필요 없이 보던 위치에서 계속 살펴볼 수 있습니다.
 
-<img src="./assets/soroi-mobile.gif" width="320" alt="연결이 끊겨도 승차권 코드가 유지되고 다시 시도하면 승강장이 18번으로 변경되는 모습" />
+<img src="./assets/soroi-mobile.gif" width="320" alt="가마쿠라행 열차를 더 불러오고 09:00 열차를 즐겨찾기에 추가한 뒤 보던 위치로 돌아가는 모습" />
 
 ### TUI
 

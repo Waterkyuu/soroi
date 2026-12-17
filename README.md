@@ -167,11 +167,11 @@ The overview, project picker, and quick preview each subscribe to `projects/page
 
 ### Mobile
 
-<sub>Fyne v2.8.3 mobile preview · Simulated station connection</sub>
+<sub>Fyne v2.8.3 mobile preview · Sample timetable</sub>
 
-In [Kumo Rail](./examples/mobile/), a passenger opens a ticket as the connection drops. `soroi.Query` keeps the code visible and the app labels platform 16 as the last known value. Tap **Retry connection** to see the change to **platform 18**. Returning to the trip needs no extra request.
+Scroll through trains from Fujisawa to Kamakura in [Kumo Rail](./examples/mobile/). `soroi.InfiniteQuery` loads five more departures as you reach the bottom. Save the **09:00** train and go back. The star appears immediately, and you can keep browsing from the same spot without reloading the list.
 
-<img src="./assets/soroi-mobile.gif" width="320" alt="The ticket stays visible during a failed refresh and the platform changes to 18 after retrying" />
+<img src="./assets/soroi-mobile.gif" width="320" alt="Loading later trains to Kamakura, saving the 09:00 departure and returning to the same spot" />
 
 ### TUI
 
