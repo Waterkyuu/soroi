@@ -99,31 +99,31 @@ func TestBrowseAndSave(t *testing.T) {
 	tap := func(x, y float32) { test.TapCanvas(window.Canvas(), fyne.NewPos(x, y)) }
 	j.scroll.Scrolled(&fyne.ScrollEvent{Scrolled: fyne.Delta{DY: offset - 4*rowHeight}})
 	offset = j.scroll.Offset.Y
-	tap(140, 503)
+	tap(140, 483)
 	if j.selected == nil || *j.selected != second.Data.Pages[1].trains[0] {
 		t.Fatal("missing departure detail")
 	}
 	checkCanvas()
 	chosen := *j.selected
-	tap(180, 660)
+	tap(180, 645)
 	if j.pending == nil || !j.saved(chosen) {
 		t.Fatal("save should appear before confirmation")
 	}
-	tap(32, 35)
+	tap(8, 42)
 	if j.selected != nil || j.scroll.Offset.Y != offset {
 		t.Fatal("lost the list position on return")
 	}
 	(<-done)()
-	tap(256, 345)
+	tap(256, 315)
 	if !j.onlySaved || !j.saved(chosen) || j.saved(first.Data.Pages[0].trains[0]) {
 		t.Fatal("saved filter should show only the chosen departure")
 	}
-	tap(310, 413)
+	tap(310, 396)
 	(<-done)()
 	if j.saved(chosen) {
 		t.Fatal("tapping the star should remove the saved departure")
 	}
-	tap(85, 345)
+	tap(85, 315)
 	if j.scroll.Offset.Y != offset || calls.Load() != 2 {
 		t.Fatal("returning to all departures should reuse both pages and the scroll position")
 	}
@@ -148,5 +148,22 @@ func TestSaveRollback(t *testing.T) {
 	(<-done)()
 	if j.saved(item) || j.pending != nil || j.saveErr == nil {
 		t.Fatal("failed write should restore the previous state and surface the error")
+	}
+}
+
+// TestSheetInsets checks that a wider preview keeps the same margins as the navigation bar.
+func TestSheetInsets(t *testing.T) {
+	app := test.NewApp()
+	defer app.Quit()
+	for _, size := range []fyne.Size{fyne.NewSize(360, 720), fyne.NewSize(414, 680)} {
+		s := &sheet{}
+		s.block(parchment, 20, 0, 320, 44, 22)
+		s.Layout(s.items, size)
+		tab := s.items[0]
+		left := tab.Position().X
+		right := size.Width - left - tab.Size().Width
+		if left != 20 || right != 20 {
+			t.Errorf("size %v: got insets %g and %g, want 20 on both sides", size, left, right)
+		}
 	}
 }

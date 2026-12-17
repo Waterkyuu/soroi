@@ -16,7 +16,8 @@ func points(n float32) float32 { return n * theme.TextSize() / 17 }
 
 // inset keeps the search field and headings aligned with the timetable.
 func inset(o fyne.CanvasObject, top, bottom float32) fyne.CanvasObject {
-	return container.New(layout.NewCustomPaddedLayout(points(top), points(bottom), points(20), points(20)), o)
+	side := points(rail.SideInset)
+	return container.New(layout.NewCustomPaddedLayout(points(top), points(bottom), side, side), o)
 }
 
 // heading creates short fixed captions using Fyne's built-in font.
@@ -29,14 +30,8 @@ func heading(value string, size float32) *canvas.Text {
 
 // screen keeps a stable native entry above an independently scrollable result list.
 func (p *picker) screen() fyne.CanvasObject {
-	mark := canvas.NewImageFromResource(rail.Mark)
-	mark.SetMinSize(fyne.NewSquareSize(points(24)))
-	brand := container.NewHBox(mark, heading("Kumo Rail", 17), layout.NewSpacer(), heading("Japan", 14))
-	coast := canvas.NewImageFromResource(rail.Coast)
-	coast.FillMode = canvas.ImageFillCover
-	coast.SetMinSize(fyne.NewSize(1, points(140)))
 	top := container.New(layout.NewCustomPaddedVBoxLayout(0),
-		inset(brand, 14, 14), coast,
+		rail.Header("Japan", nil),
 		inset(heading("Where to?", 34), 14, 12),
 		inset(p.input, 0, 0),
 	)

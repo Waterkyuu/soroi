@@ -3,12 +3,13 @@ package main
 
 import (
 	"image/color"
-	"runtime"
 	"time"
 
 	"fyne.io/fyne/v2"
 	"fyne.io/fyne/v2/app"
 	"fyne.io/fyne/v2/theme"
+
+	"github.com/Waterkyuu/soroi/examples/mobile/internal/rail"
 )
 
 // main attaches one private query client to the lifetime of the picker.
@@ -17,12 +18,7 @@ func main() {
 	w := a.NewWindow("Kumo Rail · Destinations")
 	w.SetPadded(false)
 	w.Resize(fyne.NewSize(390, 780))
-	// Fyne's desktop mobile preview uses a larger logical canvas than a phone.
-	scale := float32(1)
-	desktop := runtime.GOOS != "ios" && runtime.GOOS != "android"
-	if desktop && fyne.CurrentDevice().IsMobile() {
-		scale = 1.55
-	}
+	scale := rail.Scale()
 	a.Settings().SetTheme(newSearchTheme(scale))
 	load := places("https://geocoding-api.open-meteo.com/v1/search")
 	p := newPicker(debounce(250*time.Millisecond, load), fyne.Do)
