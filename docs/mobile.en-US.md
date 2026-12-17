@@ -1,4 +1,4 @@
-# Browse and save trains to Kamakura
+# Kumo Rail timetable and destination search
 
 [简体中文](mobile.zh-CN.md)
 
@@ -31,6 +31,24 @@ Recorded in Fyne’s mobile preview on macOS. The request count covers timetable
 [The journey](../examples/mobile/journey.go) keeps one `soroi.InfiniteQuery` subscription open across both screens. Near the bottom of the list, `FetchNextPage` uses the next cursor to append departures. The sample has three pages. A failed append leaves the existing trains visible and offers **Retry**.
 
 [The UI](../examples/mobile/screen.go) remembers the scroll offset and filters the loaded pages locally. It displays a pending bookmark immediately while `soroi.Mutation` runs. On success, the mutation callback stores the confirmed value with `soroi.Set`. On failure, the UI removes the pending change, reads the previous value with `soroi.Get` and displays an error.
+
+## Live destination search
+
+Run the [destination picker](../examples/mobile/search/) independently of the sample timetable.
+
+```sh
+go -C examples/mobile run -tags mobile ./search
+```
+
+Type **Kama**, wait for results, then finish **Kamakura**. Delete **kura** to revisit the first results immediately. Select **Kamakura** in **Kanagawa**. The field clears and the selected city appears under **Your destination**. The selection lasts until the app closes and leaves the timetable unchanged.
+
+<img src="../assets/soroi-mobile-search.gif" width="320" alt="Fyne mobile preview of searching for Kama, refining the search to Kamakura and choosing the city in Kanagawa" />
+
+The recording uses Fyne’s mobile preview on macOS. Search terms go to the [Open-Meteo geocoding API](https://open-meteo.com/en/docs/geocoding-api), which uses [GeoNames](https://www.geonames.org/) data. Suggestions are local. Live results require internet access and may change. **Try again** repeats a failed search.
+
+[The picker](../examples/mobile/search/search.go) trims whitespace and lowercases each term before using it as a `soroi.Query` key. Two characters trigger an exact search. Longer terms allow prefix matches. The [loader](../examples/mobile/search/places.go) waits 250 ms before sending a request. Fresh results bypass that wait for five minutes.
+
+Changing the term closes the previous subscription. The picker owns its client, so it can also call `Client.Cancel` on the old key to stop the timer or HTTP request. That call affects all consumers of the key on that client. A callback already queued on the UI thread checks that its query handle is still active before drawing.
 
 ## Verify the example
 
