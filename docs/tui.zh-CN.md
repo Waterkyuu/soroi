@@ -1,74 +1,85 @@
-# 用 Bubble Tea 运行 Swarm 灯光秀
+# 在终端监控 GitHub Actions 和管理 Docker 容器
 
 [English](tui.en-US.md)
 
-Swarm 为 10,000 盏模拟灯分别创建 soroi 订阅，共享同一个队形。Bubble Tea 命令核对每盏灯收到的更新后，终端才绘制新队形。断源时灯阵继续转动，还可以让新队形抢先于迟到的旧响应生效。
+GitHub Actions 监控台展示各仓库最近一次推送触发的工作流。Docker 管理器展示容器列表和当前选中容器的资源用量。两个示例均使用 Bubble Tea，每个进程独立管理一个 soroi 客户端。
 
 ## 完整示例
 
-在仓库根目录使用 Go 1.26 或更高版本运行[完整示例](../examples/tui/)。独立模块使用 Bubble Tea v2.3.0 和本地 soroi 源码。终端需要支持 UTF-8 和盲文字符，至少 70 列、20 行。数据源在内存中运行。
+使用 Go 1.26 或更高版本，以及至少 80 列、24 行的 UTF-8 终端。在仓库根目录分别执行以下命令，按 **q** 退出。
+
+### 查看 GitHub Actions 任务
 
 ```sh
-cd examples/tui
-go run .
+go -C examples/tui run ./github_action
 ```
 
-| 操作 | 队形和状态 | 累计加载 | 丢弃次数 |
-| --- | --- | ---: | ---: |
-| 启动 | 土星，在线 | 1 | 0 |
-| 空格 | 双螺旋，推送给全部灯 | 1 | 0 |
-| X | 双螺旋，刷新失败后保留旧数据 | 2 | 0 |
-| X | 双螺旋，恢复在线 | 3 | 0 |
-| R | 心形，迟到的双螺旋响应未覆盖新队形 | 4 | 1 |
-| 空格 | 旋涡，推送给全部灯 | 4 | 1 |
+[监控台](../examples/tui/github_action/)默认通过 [GitHub REST API](https://docs.github.com/en/rest/actions/workflow-runs) 读取五个公开仓库。可在命令末尾追加以空格分隔的仓库名称，例如 `Waterkyuu/soroi cli/cli`。每个仓库只取所有分支中最近一次由 `push` 触发的工作流运行记录，不包含拉取请求等其他事件。
 
-按 Q 退出。在 `examples/tui` 下运行 `go run . -demo` 自动播放上述步骤。重定向输出会跳过动画等待。`go run . | cat` 的最后一行为
+按 **↑/↓** 选择仓库，按 **Enter** 加载最多 100 个任务，再用 **↑/↓** 滚动查看。按 **Esc** 返回，在数据仍然新鲜时重新打开同一次运行。Rex 录屏中，第一次打开时加载次数从 5 增加到 6。第二次打开时缓存命中增加 1 次，加载次数仍为 6。随后五个仓库的定时轮询会增加加载次数。
 
-```text
-10,000 lights   /   9,999 merged   /   4 loads   /   1 discarded  |  Set  /  New formation, zero extra loads
+![在 Rex 中两次打开同一工作流，查看加载和缓存命中次数](../assets/soroi-tui-github-action.gif)
+
+### 更改 Docker 容器状态
+
+```sh
+docker context show
+docker ps -a
+go -C examples/tui run ./lazydocker
 ```
+
+[容器管理器](../examples/tui/lazydocker/)需要 Docker CLI 和可访问的 Docker 引擎。执行操作前请检查当前 Docker 上下文，它可能指向远程主机。引擎中没有容器时，界面显示空列表。
+
+按 **↑/↓** 选择可用于测试的容器。按 **x** 停止、**s** 启动或 **r** 重启。核对名称和 ID 后按 **y** 执行，或按 **Esc** 取消。Rex 录屏中，停止测试代理后运行中的容器从 4 个减少到 3 个，重新启动后恢复到 4 个。
+
+![确认停止和启动操作后，Docker 列表与资源用量同步刷新](../assets/soroi-tui-lazydocker.gif)
 
 ## 使用方式
 
-### 让每盏灯订阅队形
+### 订阅各仓库的工作流
 
-在 [swarm.go](../examples/tui/swarm.go) 中，`s.load` 返回一个 `formation` 值或数据源错误。每次调用 `soroi.Query` 都会立即返回独立的类型化句柄。所有灯共用一个新鲜期为一小时的客户端，查询键都是 `stage/main`。
-
-```go
-s.lights[i] = soroi.Query(s.client, showKey, s.load)
-```
-
-首个响应等待全部句柄注册完毕后才返回。在这个受控场景下，9,999 个订阅加入首次加载。合并次数来自 `client.Stats().MergedRequests`。整个过程不发送网络请求。
-
-### 将更新送入 Bubble Tea
-
-在 [main.go](../examples/tui/main.go) 中，`model.start` 把模型标为忙碌，并为操作 `a` 返回一个 `tea.Cmd`。命令从每个句柄的 `Updates()` 通道等待加载结束后的最新快照。同一时间只有一个命令操作数据源。
+[newMonitor](../examples/tui/github_action/main.go) 为每个仓库创建一个 `soroi.Definition[run]` 并加入查询组。加载函数按需执行。共享执行器最多允许三个 API 读取同时执行，其余请求在队列容量内等待。
 
 ```go
-return func() tea.Msg {
-	result, err := m.swarm.step(m.ctx, a)
-	if err != nil {
-		return err
-	}
-	return result
-}
+specs = append(specs, soroi.Definition[run]{
+    Key:     repo,
+    Fetcher: func(ctx context.Context) (run, error) { return api.latest(ctx, repo) },
+    Options: soroi.QueryOptions{RefetchInterval: interval},
+})
 ```
 
-`Update` 接收一份核对完成的报告或意外错误。[渲染器](../examples/tui/sky.go)把每盏已确认的灯投影为一个点，多个点可能落在同一个盲文字符单元内。动画帧只在本地移动这些点，无需重新加载队形。应用退出时取消命令，关闭客户端及全部订阅。
+`soroi.Queries(client, specs...)` 按仓库顺序发布快照。每行都有独立的加载和错误状态。刷新失败时，已有结果仍然可见，该行会标记为过期。按 **r** 只刷新选中的仓库或当前打开的任务列表。
 
-### 拒绝迟到的响应
+### 仅轮询展开的任务列表
 
-`swarm.advance` 先在数据源中保存下一份队形。随后调用 `soroi.Set`，同步将该值发布到客户端并返回可能的写入错误。
+任务查询键由仓库名称、运行 ID 和重跑次数组成。`expand` 使用选中记录 `current` 的 ID 访问[任务接口](https://docs.github.com/en/rest/actions/workflow-jobs)。
 
 ```go
-s.plan = (s.plan + 1) % (vortex + 1)
-return soroi.Set(s.client, showKey, s.plan)
+m.jobs = soroi.Query(m.client, key, func(ctx context.Context) ([]job, error) {
+    return m.api.jobs(ctx, repo, current.ID)
+}, soroi.QueryOptions{RefetchInterval: m.interval})
 ```
 
-空格直接发布队形。R 先调用 `Invalidate`，等加载函数读到旧队形，再用通道拦住响应，直到新队形发布才放行。示例故意让加载函数在收到取消信号后仍返回旧值。只有收到原因为 `ReasonSet` 的 `EventResultDiscarded` 事件，示例才增加丢弃计数，并检查所有灯是否仍然显示新队形。
+关闭句柄后，详情页停止后续轮询。已经执行的共享请求仍可完成。结果的新鲜期为 30 秒。出现新的运行记录或重跑时，监控台会切换到对应的订阅。顶部计数来自 `client.Stats()`。
 
-## 行为与限制
+### 写入后刷新容器列表和资源用量
 
-X 切换数据源状态并调用 `InvalidateAndWait`。离线刷新返回错误，每个快照的 `HasData` 和 `Stale` 仍为真。再次按 X 恢复数据源并刷新。离线期间禁用推送和竞态演示。
+[newManager](../examples/tui/lazydocker/main.go) 中的 `run` 执行 Docker CLI 命令，`action` 记录确认的操作和容器完整 ID。用户确认后才会执行写入。成功回调等待两个关联查询刷新。
 
-加载次数包含失败和被取代的请求。[事件流](events.zh-CN.md)的缓冲区有容量限制。示例只在一次独立竞态期间订阅事件。高流量应用应依据[查询状态](queries.zh-CN.md)决定显示的数据。
+```go
+m.write = soroi.Mutation(client, func(ctx context.Context, a action) (action, error) {
+    _, err := run(ctx, a.verb, a.target.ID)
+    return a, err
+}, func(ctx context.Context, a action, _ action) error {
+    _, err := client.InvalidateAndWait(ctx, []any{"containers", "stats/" + a.target.ID})
+    return err
+})
+```
+
+容器列表和选中容器的资源用量每五秒刷新一次。切换容器后，先前的资源订阅关闭。如果确认前观察到容器身份或状态变化，管理器会拒绝待执行的操作。若写入成功后同步失败，`MutationResult.SyncErr` 会报告读取错误。按 **f** 可单独重试刷新，避免重复执行写入。
+
+## 配置与限制
+
+- 未设置令牌时，监控台默认手动刷新。设置 `GH_TOKEN` 或 `GITHUB_TOKEN` 后默认每 30 秒轮询一次，优先使用 `GH_TOKEN`。读取私有仓库需要 Actions 读取权限。
+- 使用 `-interval 0` 可关闭轮询。录屏使用已认证的请求和 `-interval 12s`。轮询间隔越短、仓库越多，消耗的 API 请求额度越多。HTTP 错误显示在对应的仓库行。
+- 两个命令退出时都会关闭句柄和客户端。[测试](../examples/tui/)使用本地替身，执行命令为 `go -C examples/tui test -race ./...`。
