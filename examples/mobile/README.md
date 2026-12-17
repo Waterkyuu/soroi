@@ -22,8 +22,8 @@ Run the independent [destination picker](search/) from the repository root.
 go -C examples/mobile run -tags mobile ./search
 ```
 
-Type **Kama**, pause for results, then complete **Kamakura**. Delete the last four letters to revisit **Kama**. Select **Kamakura** in **Kanagawa** to set the destination for this session. The timetable remains a separate example.
+Type **Kama**, continue to **Kamaku** while the first request is in flight, then finish **Kamakura** before the second response arrives. Clear the field after the results appear and type **Kamakura** again. Select the city in **Kanagawa**. The timetable remains a separate example.
 
 The picker sends search terms to [Open-Meteo](https://open-meteo.com/en/docs/geocoding-api) for Japanese locations from [GeoNames](https://www.geonames.org/). Live searches require internet access. The tests run locally.
 
-[Fyne mobile preview recording](../../assets/soroi-mobile-search.gif)
+The [recording](../../assets/soroi-mobile-search.gif) adds a panel below the Fyne mobile preview using the [recorded HTTP and soroi events](../../assets/soroi-mobile-search.csv). Both earlier requests were canceled on the client. The exact timing depends on the connection.

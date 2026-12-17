@@ -1,0 +1,22 @@
+elapsed_us,term,load_id,source,event,outcome
+1367808,kama,3,soroi,load_started,missing
+1618565,kama,3,http,Do,GET geocoding-api.open-meteo.com/v1/search
+2465581,kama,3,httptrace,WroteRequest,ok
+2601126,kama,3,picker,Client.Cancel,edit
+2601261,kama,3,http,returned,context canceled
+2601278,kama,3,soroi,load_finished,applied=false; context canceled
+2601279,kama,3,soroi,result_discarded,cancel
+2734472,kamaku,5,soroi,load_started,missing
+2985269,kamaku,5,http,Do,GET geocoding-api.open-meteo.com/v1/search
+3823109,kamaku,5,httptrace,WroteRequest,ok
+3967790,kamaku,5,picker,Client.Cancel,edit
+3967900,kamaku,5,http,returned,context canceled
+3967914,kamaku,5,soroi,load_finished,applied=false; context canceled
+3967919,kamaku,5,soroi,result_discarded,cancel
+4101113,kamakura,7,soroi,load_started,missing
+4351930,kamakura,7,http,Do,GET geocoding-api.open-meteo.com/v1/search
+5178092,kamakura,7,httptrace,WroteRequest,ok
+5514268,kamakura,7,httptrace,GotFirstResponseByte,
+5514302,kamakura,7,http,returned,200 OK
+5514489,kamakura,7,soroi,load_finished,applied=true
+8467781,kamakura,,soroi,cache_hit,fresh

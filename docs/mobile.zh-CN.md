@@ -40,9 +40,16 @@ go -C examples/mobile run -tags mobile .
 go -C examples/mobile run -tags mobile ./search
 ```
 
-输入 **Kama**，等结果出现后补全为 **Kamakura**。删掉后四个字母，刚才的 **Kama** 搜索结果会立即出现。选中神奈川县（Kanagawa）的镰仓（Kamakura），输入框会清空，选中的城市会显示在 **Your destination** 下方。选择只在本次运行中保留，不会改变车次示例。
+输入 **Kama**，在请求发出后、结果返回前继续输入到 **Kamaku**，再趁第二次请求还在等待响应时补全 **Kamakura**。等结果出现后清空输入框，再输入一次 **Kamakura**。选中神奈川县（Kanagawa）的镰仓后，选择只在本次运行中保留，不会改变车次示例。
 
-<img src="../assets/soroi-mobile-search.gif" width="320" alt="Fyne 手机预览中，从 Kama 搜到 Kamakura，选中神奈川县的镰仓" />
+<img src="../assets/soroi-mobile-search.gif" width="380" alt="两次旧搜索被取消，Kamakura 返回 200 OK，再次搜索命中缓存" />
+
+录屏下方的 **Request activity** 面板按[本次实录的事件记录](../assets/soroi-mobile-search.csv)同步回放，仅在 GIF 中显示。每条横线从调用 `http.Client.Do` 开始，横轴以首次 HTTP 请求为零点。事件记录中的时间以录屏开始为零点，单位为微秒。
+
+- **Kama** 和 **Kamaku** 都在改词前触发了 `httptrace.WroteRequest`。改词后，两次 HTTP 调用均返回 `context canceled`，soroi 以 `ReasonCancel` 丢弃结果。这能确认客户端取消了请求，服务端仍可能处理过请求。
+- **Kamakura** 返回 **200 OK**。再次搜索时，soroi 记录了 `EventCacheHit`，没有发出第四次 HTTP 请求。
+
+防抖期间被取消的输入没有发出 HTTP 请求，因此不计入面板。实际运行时，如果网络响应快于输入，旧请求可能在改词前就已完成。
 
 录屏来自 macOS 上的 Fyne 手机预览。推荐目的地来自本地，搜索词会发送到 [Open-Meteo 地理编码接口](https://open-meteo.com/en/docs/geocoding-api)，地点数据由 [GeoNames](https://www.geonames.org/) 提供。实时搜索需要联网，返回内容可能变化。请求失败时可点击 **Try again** 重试。
 

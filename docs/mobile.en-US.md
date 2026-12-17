@@ -40,9 +40,16 @@ Run the [destination picker](../examples/mobile/search/) independently of the sa
 go -C examples/mobile run -tags mobile ./search
 ```
 
-Type **Kama**, wait for results, then finish **Kamakura**. Delete **kura** to revisit the first results immediately. Select **Kamakura** in **Kanagawa**. The field clears and the selected city appears under **Your destination**. The selection lasts until the app closes and leaves the timetable unchanged.
+Type **Kama** and continue to **Kamaku** while the first request is in flight. Finish **Kamakura** before the second response arrives. Once the results appear, clear the field and type **Kamakura** again. Select the city in **Kanagawa**. The selection lasts until the app closes and leaves the timetable unchanged.
 
-<img src="../assets/soroi-mobile-search.gif" width="320" alt="Fyne mobile preview of searching for Kama, refining the search to Kamakura and choosing the city in Kanagawa" />
+<img src="../assets/soroi-mobile-search.gif" width="380" alt="Two searches are canceled, Kamakura returns 200 OK and the next search for Kamakura hits the cache" />
+
+The **Request activity** panel appears only in the recording. It replays the [captured events](../assets/soroi-mobile-search.csv) in sync with the preview. The bars start at the first call to `http.Client.Do` for each term. The time axis starts with the first HTTP request. The trace records microseconds from the start of the recording.
+
+- **Kama** and **Kamaku** both reached `httptrace.WroteRequest` before the next edit. Each HTTP call returned `context canceled`, and soroi discarded the result with `ReasonCancel`. This confirms client-side cancellation. The server may still have processed the request.
+- **Kamakura** returned **200 OK**. Repeating the search produced `EventCacheHit` without a fourth HTTP request.
+
+Edits during the debounce interval send no HTTP request and do not count toward the totals. Faster responses may finish before cancellation on another run.
 
 The recording uses Fyne’s mobile preview on macOS. Search terms go to the [Open-Meteo geocoding API](https://open-meteo.com/en/docs/geocoding-api), which uses [GeoNames](https://www.geonames.org/) data. Suggestions are local. Live results require internet access and may change. **Try again** repeats a failed search.
 
