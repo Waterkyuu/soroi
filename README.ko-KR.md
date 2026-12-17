@@ -191,9 +191,9 @@ Go 저장소 6개와 Rust 저장소 6개를 모니터링합니다. 시작할 때
 
 #### [Docker 컨테이너 관리자](./examples/tui/lazydocker/)
 
-테스트 프록시를 중지한 뒤 다시 시작합니다. 사용자가 확인한 Docker 명령이 성공할 때마다 `soroi.Mutation`의 성공 콜백이 컨테이너 목록과 선택한 컨테이너의 리소스 사용량을 갱신합니다. 실행 중인 컨테이너가 **4개에서 3개로 줄었다가 다시 4개**가 됩니다.
+**↑/↓** 키로 컨테이너를 전환하면서 `QUERIES` 패널을 확인하세요. 목록 구독은 유지되고 리소스 통계 구독 대상은 `docs-preview`에서 `edge-proxy`로 바뀝니다. 프록시를 중지한 뒤 다시 시작하면 `AFTER STOP`과 `AFTER START` 열에서 `containers`와 `stats/edge-proxy`에만 `Refreshed`가 표시됩니다.
 
-![Rex에서 Docker 컨테이너를 중지하고 다시 시작하는 모습](./assets/soroi-tui-lazydocker.gif)
+![Rex에서 컨테이너 구독을 전환하고 프록시 중지와 시작 후 관련 쿼리 두 개를 갱신하는 모습](./assets/soroi-tui-lazydocker.gif)
 
 ### 웹 서버
 

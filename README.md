@@ -191,9 +191,9 @@ Watch six Go and six Rust repositories. At startup, soroi’s `Executor` runs **
 
 #### [Docker container manager](./examples/tui/lazydocker/)
 
-Stop the test proxy and start it again. After each confirmed Docker command succeeds, `soroi.Mutation` refreshes the list and the selected container’s resource usage. The running count changes from **4 to 3 and back to 4**.
+Use **↑/↓** to switch containers and watch `QUERIES`. The list stays subscribed while the stats subscription moves from `docs-preview` to `edge-proxy`. After the proxy stops and starts again, only `containers` and `stats/edge-proxy` show `Refreshed` under `AFTER STOP` and `AFTER START`.
 
-![Stopping and starting a Docker container in Rex](./assets/soroi-tui-lazydocker.gif)
+![Switching Docker subscriptions and refreshing two related queries in Rex](./assets/soroi-tui-lazydocker.gif)
 
 ### Web server
 

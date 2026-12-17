@@ -191,9 +191,9 @@ Go と Rust のリポジトリを 6 件ずつ監視します。起動時に soro
 
 #### [Docker コンテナ管理](./examples/tui/lazydocker/)
 
-テスト用のプロキシを停止し、もう一度起動します。確認したコマンドが成功するたびに、`soroi.Mutation` の成功コールバックがコンテナ一覧と選択中のコンテナのリソース使用量を更新します。稼働数は **4 台から 3 台に減り、再び 4 台に戻ります**。
+**↑/↓** でコンテナを切り替え、`QUERIES` を確認します。一覧の購読は続き、リソース統計の購読先が `docs-preview` から `edge-proxy` に変わります。プロキシを停止してから起動すると、`AFTER STOP` と `AFTER START` の両方で `containers` と `stats/edge-proxy` だけに `Refreshed` と表示されます。
 
-![Rex で Docker コンテナを停止して起動する様子](./assets/soroi-tui-lazydocker.gif)
+![Rex でコンテナの購読先を切り替え、停止と起動の後に関連する 2 件のクエリを更新](./assets/soroi-tui-lazydocker.gif)
 
 ### Web サーバー
 

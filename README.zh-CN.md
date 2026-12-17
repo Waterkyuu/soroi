@@ -191,9 +191,9 @@ Retro · 10 in stock
 
 #### [Docker 容器管理器](./examples/tui/lazydocker/)
 
-先停止测试代理，再重新启动。每次确认的 Docker 命令执行成功后，`soroi.Mutation` 的成功回调都会刷新容器列表和选中容器的资源用量。运行中的容器从 **4 个减少到 3 个，再恢复到 4 个**。
+按 **↑/↓** 切换容器，观察 `QUERIES` 面板。容器列表始终保持订阅，资源统计的订阅从 `docs-preview` 切换到 `edge-proxy`。停止代理再启动，查看 `AFTER STOP` 和 `AFTER START`，只有 `containers` 和 `stats/edge-proxy` 显示 `Refreshed`。
 
-![在 Rex 中停止并启动 Docker 容器，列表和资源用量随之刷新](./assets/soroi-tui-lazydocker.gif)
+![在 Rex 中切换容器订阅，启停代理后刷新两个关联查询](./assets/soroi-tui-lazydocker.gif)
 
 ### Web 服务器
 

@@ -191,9 +191,9 @@ Suivez six dépôts Go et six dépôts Rust. Au démarrage, l’`Executor` de so
 
 #### [Gestion des conteneurs Docker](./examples/tui/lazydocker/)
 
-Arrêtez le proxy de test, puis relancez-le. Après chaque commande confirmée et réussie, `soroi.Mutation` actualise la liste et les métriques du conteneur sélectionné. Le nombre de conteneurs actifs passe de **4 à 3, puis revient à 4**.
+Changez de conteneur avec **↑/↓** et observez le panneau `QUERIES`. L’abonnement à la liste reste actif, tandis que celui aux statistiques passe de `docs-preview` à `edge-proxy`. Après l’arrêt puis le démarrage du proxy, seules les lignes `containers` et `stats/edge-proxy` affichent `Refreshed` dans les colonnes `AFTER STOP` et `AFTER START`.
 
-![Arrêt puis démarrage d’un conteneur Docker dans Rex](./assets/soroi-tui-lazydocker.gif)
+![Changement d’abonnement et actualisation de deux requêtes Docker dans Rex](./assets/soroi-tui-lazydocker.gif)
 
 ### Serveur web
 
