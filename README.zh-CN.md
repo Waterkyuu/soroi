@@ -183,11 +183,17 @@ Retro · 10 in stock
 
 ### TUI
 
-<sub>本示例使用 Bubble Tea v2.3.0 构建终端界面。</sub>
+#### [GitHub Actions 监控台](./examples/tui/github_action/)
 
-Swarm 把 10,000 个独立订阅画成 10,000 个光点。启动时只加载**一次**。按空格切换队形，按 `R` 观察 soroi 如何丢弃迟到的旧响应。
+用 `soroi.Queries` 同时查看五个仓库最近一次推送触发的工作流。按 **Enter** 加载任务列表，按 **Esc** 返回并停止轮询这些任务。趁数据仍然新鲜再次打开，缓存命中增加 1 次，加载次数保持在 **6**。
 
-![旧响应抵达时，光点仍保持新队形](./assets/soroi-tui-swarm.gif)
+![在 Rex 中两次展开同一工作流，第二次直接命中缓存](./assets/soroi-tui-github-action.gif)
+
+#### [Docker 容器管理器](./examples/tui/lazydocker/)
+
+先停止测试代理，再重新启动。每次确认的 Docker 命令执行成功后，`soroi.Mutation` 的成功回调都会刷新容器列表和选中容器的资源用量。运行中的容器从 **4 个减少到 3 个，再恢复到 4 个**。
+
+![在 Rex 中停止并启动 Docker 容器，列表和资源用量随之刷新](./assets/soroi-tui-lazydocker.gif)
 
 ### Web 服务器
 

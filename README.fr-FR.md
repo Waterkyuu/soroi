@@ -183,11 +183,17 @@ Dans le [sélecteur de destination](./examples/mobile/search/), la saisie passe 
 
 ### TUI
 
-<sub>Cette interface de terminal utilise Bubble Tea v2.3.0.</sub>
+#### [Suivi de GitHub Actions](./examples/tui/github_action/)
 
-Chacun des 10 000 points lumineux de Swarm a son propre abonnement. Tous partagent **un seul chargement initial**. La touche Espace change la formation. La touche `R` montre comment soroi écarte une réponse tardive.
+Suivez la dernière exécution déclenchée par un push dans cinq dépôts avec `soroi.Queries`. **Entrée** charge les tâches et **Échap** arrête leur actualisation périodique. Si vous rouvrez la même exécution avant expiration, le compteur d’accès au cache augmente et le nombre de chargements reste à **6**.
 
-![Swarm conserve la nouvelle formation à l’arrivée d’une ancienne réponse](./assets/soroi-tui-swarm.gif)
+![Deux ouvertures de la même exécution GitHub Actions dans Rex](./assets/soroi-tui-github-action.gif)
+
+#### [Gestion des conteneurs Docker](./examples/tui/lazydocker/)
+
+Arrêtez le proxy de test, puis relancez-le. Après chaque commande confirmée et réussie, `soroi.Mutation` actualise la liste et les métriques du conteneur sélectionné. Le nombre de conteneurs actifs passe de **4 à 3, puis revient à 4**.
+
+![Arrêt puis démarrage d’un conteneur Docker dans Rex](./assets/soroi-tui-lazydocker.gif)
 
 ### Serveur web
 

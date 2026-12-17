@@ -183,11 +183,17 @@ Retro · 10 in stock
 
 ### TUI
 
-<sub>이 터미널 인터페이스는 Bubble Tea v2.3.0으로 만들었습니다.</sub>
+#### [GitHub Actions 모니터](./examples/tui/github_action/)
 
-Swarm의 불빛 10,000개는 각자 구독을 갖지만 처음에 데이터를 **한 번만** 불러옵니다. 스페이스바로 대형을 바꾸거나 `R`을 눌러 soroi가 뒤늦게 도착한 응답을 버리는 과정을 확인할 수 있습니다.
+`soroi.Queries`로 저장소 5개의 최신 push 워크플로 실행을 확인합니다. **Enter**로 작업 목록을 불러오고 **Esc**로 작업 폴링을 중단합니다. 데이터가 유효한 동안 같은 실행을 다시 열면 캐시 적중 횟수만 1 증가하고 로드 횟수는 **6회**로 유지됩니다.
 
-![이전 응답이 도착해도 새 대형을 유지하는 Swarm](./assets/soroi-tui-swarm.gif)
+![Rex에서 같은 GitHub Actions 실행을 두 번 여는 모습](./assets/soroi-tui-github-action.gif)
+
+#### [Docker 컨테이너 관리자](./examples/tui/lazydocker/)
+
+테스트 프록시를 중지한 뒤 다시 시작합니다. 사용자가 확인한 Docker 명령이 성공할 때마다 `soroi.Mutation`의 성공 콜백이 컨테이너 목록과 선택한 컨테이너의 리소스 사용량을 갱신합니다. 실행 중인 컨테이너가 **4개에서 3개로 줄었다가 다시 4개**가 됩니다.
+
+![Rex에서 Docker 컨테이너를 중지하고 다시 시작하는 모습](./assets/soroi-tui-lazydocker.gif)
 
 ### 웹 서버
 

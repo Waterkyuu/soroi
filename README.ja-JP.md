@@ -183,11 +183,17 @@ Retro · 10 in stock
 
 ### TUI
 
-<sub>端末のユーザーインターフェースには Bubble Tea v2.3.0 を使用しています。</sub>
+#### [GitHub Actions モニター](./examples/tui/github_action/)
 
-Bubble Tea で作った Swarm では、10,000 個の光点がそれぞれ独立して購読し、初回の読み込みを **1 回**で済ませます。スペースキーで隊形を変え、`R` で遅れて届いた応答が破棄される様子を確認できます。
+`soroi.Queries` で 5 つのリポジトリの push による最新の実行を監視します。**Enter** でジョブを読み込み、**Esc** でジョブのポーリングを停止します。有効期間内に同じ実行を開くと、キャッシュヒットが 1 回増え、読み込み回数は **6 回**のままです。
 
-![古い応答が届いても新しい隊形を維持する Swarm](./assets/soroi-tui-swarm.gif)
+![Rex で同じ GitHub Actions の実行を 2 回開く様子](./assets/soroi-tui-github-action.gif)
+
+#### [Docker コンテナ管理](./examples/tui/lazydocker/)
+
+テスト用のプロキシを停止し、もう一度起動します。確認したコマンドが成功するたびに、`soroi.Mutation` の成功コールバックがコンテナ一覧と選択中のコンテナのリソース使用量を更新します。稼働数は **4 台から 3 台に減り、再び 4 台に戻ります**。
+
+![Rex で Docker コンテナを停止して起動する様子](./assets/soroi-tui-lazydocker.gif)
 
 ### Web サーバー
 

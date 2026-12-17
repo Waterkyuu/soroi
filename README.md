@@ -183,11 +183,17 @@ Watch the [destination picker](./examples/mobile/search/) as **Kama** becomes **
 
 ### TUI
 
-<sub>This terminal interface is built with Bubble Tea v2.3.0.</sub>
+#### [GitHub Actions monitor](./examples/tui/github_action/)
 
-Each of the 10,000 lights in Swarm has its own subscription. They share **one initial load**. Press **Space** to change formation or **R** to see soroi discard a late response.
+Track the latest push in five repositories with `soroi.Queries`. Press **Enter** to load a run’s jobs and **Esc** to stop polling them. Open the run again while the data is fresh. The cache hit counter increases and the load count stays at **6**.
 
-![Swarm keeps the new formation when an old response arrives](./assets/soroi-tui-swarm.gif)
+![Opening the same GitHub Actions run twice in Rex](./assets/soroi-tui-github-action.gif)
+
+#### [Docker container manager](./examples/tui/lazydocker/)
+
+Stop the test proxy and start it again. After each confirmed Docker command succeeds, `soroi.Mutation` refreshes the list and the selected container’s resource usage. The running count changes from **4 to 3 and back to 4**.
+
+![Stopping and starting a Docker container in Rex](./assets/soroi-tui-lazydocker.gif)
 
 ### Web server
 
