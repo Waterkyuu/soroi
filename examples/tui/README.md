@@ -1,34 +1,43 @@
-# Swarm
+# Terminal dashboards
 
-10,000 lights. One source load. Press **R** to let a delayed response race a newer formation, then check which one all 10,000 subscribers received.
+Run either Bubble Tea dashboard from this directory with Go 1.26 or later and a UTF-8 terminal of at least 80 columns by 24 rows. The drawings use Unicode block characters. Press **q** to quit.
 
-![Swarm changes from Saturn to a helix, retains it through an outage and rejects an old reply after a heart appears](../../assets/soroi-tui-swarm.gif)
-
-[Watch the 17-second terminal recording (MP4)](../../assets/soroi-tui-swarm.mp4)
-
-## Run
-
-Use Go 1.26+ and a UTF-8 terminal with Braille glyphs. The screen needs at least 70 columns and 20 rows. The recording uses 100 by 32. Run from the repository root.
+## GitHub Actions
 
 ```sh
-cd examples/tui
-go run .
+go run ./github_action
 ```
 
-| Key | Action | Watch for |
-| --- | --- | --- |
-| Space | Push the next formation with `soroi.Set` | The shape changes while the load count stays fixed. |
-| X | Cut the simulated feed and refresh | The lights turn amber and keep moving with stale data. |
-| X again | Restore the feed and refresh | One shared load clears the errors. |
-| R | Pause a refresh, push a new plan and release the old reply | The discard count increases and the new plan stays visible. |
-| Q | Quit | The client closes all subscriptions. |
+The default watchlist contains five public repositories. Supply one or more `owner/repo` arguments to replace it. The monitor only reads from GitHub. For automatic polling with an authenticated GitHub CLI session, run the following command.
 
-Only reconnect and quit are available offline. Use `go run . -demo` for a single automatic show. Redirecting stdout runs the same six stages as a plain-text replay without animation delays. The recording uses keyboard controls and adds a final Space to return to Saturn.
+```sh
+GH_TOKEN="$(gh auth token)" go run ./github_action -interval 30s Waterkyuu/soroi cli/cli
+```
 
-## What the counters mean
+Use **↑/↓** to select a repository and **Enter** to inspect the latest push run. Scroll through the jobs, then press **Esc** to close the subscription. Reopen the same attempt within 30 seconds and compare the load and cache hit counters. Press **r** to refresh the current row or open job list.
 
-[The feed](swarm.go) holds the first response until all 10,000 independent `Query` handles have subscribed to one key. Each command checks every handle's `Updates()` channel. Loads and merges come from `client.Stats()`. Discards count only `EventResultDiscarded` events with `ReasonSet` during the controlled race.
+![Opening the same GitHub Actions run twice in Rex](../../assets/soroi-tui-github-action.gif)
 
-[Bubble Tea](main.go) runs one query command at a time. [The projection](sky.go) moves lights locally between updates. Multiple points can share a terminal cell. The simulation needs no network service and makes no throughput claim.
+## Docker
 
-Run `go test -race ./...` in this directory. The [English guide](../../docs/tui.en-US.md) and [Chinese guide](../../docs/tui.zh-CN.md) explain the command loop and ordering guarantees.
+```sh
+docker context show
+docker ps -a
+go run ./lazydocker
+```
+
+The Docker CLI must be on your PATH and connected to a running engine. The dashboard uses the active Docker context, which may point to a remote host. Use **↑/↓** to select a container and **f** to refresh. Only the focused container has a resource subscription.
+
+**s** starts a container, **x** stops it and **r** restarts it. These commands change real containers. Verify the name and ID before pressing **y**. Press **Esc** to cancel. If the command succeeds but the refresh fails, use **f** to retry the reads.
+
+![Stopping and starting a test proxy in Rex](../../assets/soroi-tui-lazydocker.gif)
+
+Both recordings capture live Rex terminal output. See the [English guide](../../docs/tui.en-US.md) or [Chinese guide](../../docs/tui.zh-CN.md) for query lifetimes, polling and error handling.
+
+## Tests
+
+```sh
+go test -race ./...
+```
+
+The tests use a local HTTP server and an injected Docker command. They need neither credentials nor a running daemon.
