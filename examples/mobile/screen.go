@@ -2,151 +2,222 @@ package main
 
 import (
 	_ "embed"
+	"fmt"
 
 	"fyne.io/fyne/v2"
 	"fyne.io/fyne/v2/canvas"
+	"fyne.io/fyne/v2/container"
 	"fyne.io/fyne/v2/widget"
-
-	"github.com/Waterkyuu/soroi"
 )
 
 const (
-	// paper fills the gutters and the cutouts along the ticket edge.
-	paper = 0xf1f3f7
-	// navy carries the route and primary action.
-	navy = 0x102442
-	// muted distinguishes captions from departure details.
-	muted = 0x536682
-	// white keeps the QR quiet zone clear of the illustration.
+	// black is the edge-to-edge background on the train detail screen.
+	black = 0x000000
+	// white is the list canvas and the text color on dark surfaces.
 	white = 0xffffff
+	// graphite is the primary text color on light surfaces.
+	graphite = 0x1d1d1f
+	// gray distinguishes secondary labels from departure times.
+	gray = 0x7a7a7a
+	// blue identifies available actions on white.
+	blue = 0x0066cc
+	// onDark makes links legible on the black detail screen.
+	onDark = 0x2997ff
+	// rowHeight sets the vertical rhythm of the timetable in design points.
+	rowHeight = 88
 )
 
-// landscape is the original illustration on the trip overview.
+// coast is the Kamakura seaside photograph shared by both screens.
 //
-//go:embed fuji.svg
-var landscape []byte
+//go:embed kamakura.jpg
+var coast []byte
 
-// screen renders both views from the same snapshot. A refresh error can coexist with a usable ticket.
-func (j *journey) screen() fyne.CanvasObject {
-	state := j.query.Snapshot()
+// photo crops the coastal image to the full width without distorting the train.
+func (s *sheet) photo() {
+	img := canvas.NewImageFromResource(fyne.NewStaticResource("kamakura.jpg", coast))
+	img.FillMode = canvas.ImageFillCover
+	s.add(img, 0, 144, 360, 174)
+}
+
+// show restores the list offset before listening for user scrolls, so navigation cannot trigger a page load.
+func (j *journey) show(w fyne.Window) {
+	if j.selected != nil {
+		w.SetContent(j.details(*j.selected))
+		return
+	}
+	w.SetContent(j.departures())
+	if j.onlySaved {
+		return
+	}
+	list := j.scroll
+	zoom := list.Size().Width / 360
+	list.ScrollToOffset(fyne.NewPos(0, j.offset*zoom))
+	list.OnScrolled = func(pos fyne.Position) {
+		scale := list.Size().Width / 360
+		if scale <= 0 {
+			return
+		}
+		j.offset = pos.Y / scale
+		remaining := list.Content.MinSize().Height - pos.Y - list.Size().Height
+		if remaining <= 16*scale && j.query.Snapshot().Err == nil {
+			j.more()
+		}
+	}
+}
+
+// departures filters the pages in memory so the Saved tab never needs its own timetable fetch.
+func (j *journey) departures() fyne.CanvasObject {
 	s := &sheet{}
-	if j.ticket && state.HasData {
-		s.block(navy, 0, 0, 360, 324, 0)
-		back := newButton(func() {
-			j.ticket = false
+	s.text("Kumo Rail", graphite, 20, 24, 150, 17, fyne.TextAlignLeading, true)
+	s.text("Sat, 21 Mar", 0x333333, 190, 24, 150, 14, fyne.TextAlignTrailing, false)
+	s.block(0xe0e0e0, 0, 47, 360, 1, 0)
+	s.text("Kamakura", graphite, 0, 82, 360, 40, fyne.TextAlignCenter, true)
+	s.text("From Fujisawa on the Enoden Line", 0x333333, 0, 118, 360, 14, fyne.TextAlignCenter, false)
+	s.photo()
+
+	state := j.query.Snapshot()
+	rows := &sheet{zoom: 1}
+	var height float32
+	var count int
+	for _, p := range state.Data.Pages {
+		for _, t := range p.trains {
+			saved := j.saved(t)
+			if saved {
+				count++
+			} else if j.onlySaved {
+				continue
+			}
+			j.row(rows, t, height, saved)
+			height += rowHeight
+		}
+	}
+	s.block(0xe0e0e0, 0, 370, 360, 1, 0)
+	for i, label := range []string{"Departures", fmt.Sprintf("Saved (%d)", count)} {
+		saved := i == 1
+		x := float32(i) * 180
+		color := uint32(gray)
+		if saved == j.onlySaved {
+			color = blue
+			s.block(blue, x+31, 368, 118, 3, 1)
+		}
+		s.text(label, color, x, 344, 180, 17, fyne.TextAlignCenter, true)
+		s.touch(label, x, 318, 180, 52, func() {
+			j.onlySaved, j.saveErr = saved, nil
 			j.render()
 		})
-		back.label = "Back to trip"
-		s.text("‹", white, 10, 32, 34, 36, fyne.TextAlignCenter, false)
-		s.add(back, 0, 8, 52, 54)
-		s.text("Boarding pass", white, 50, 35, 184, 20, fyne.TextAlignLeading, true)
-		s.text(state.Data.reference, 0xc4d9f6, 219, 35, 116, 14, fyne.TextAlignTrailing, true)
-	} else {
-		s.add(canvas.NewImageFromResource(fyne.NewStaticResource("fuji.svg", landscape)), 0, 0, 360, 300)
-		s.block(0xf74e3c, 22, 24, 23, 23, 12)
-		s.block(0xffe9c9, 22, 36, 23, 2, 0)
-		s.block(0xffe9c9, 23, 40, 21, 2, 0)
-		s.text("Kumo Rail", navy, 52, 34, 165, 20, fyne.TextAlignLeading, true)
-		s.text("Sat, 21 Mar", navy, 217, 35, 120, 14, fyne.TextAlignTrailing, true)
 	}
 
-	top := float32(248)
-	if j.ticket {
-		top = 72
-	}
-	s.block(0xdfe4ec, 16, top+3, 328, 614-top, 23)
-	s.block(white, 16, top, 328, 614-top, 23)
-	if !state.HasData {
-		s.text("Tokyo to Kyoto", navy, 24, 362, 312, 25, fyne.TextAlignCenter, true)
-		s.text("No ticket saved yet", muted, 24, 404, 312, 16, fyne.TextAlignCenter, false)
-	} else {
-		if j.ticket {
-			qr := canvas.NewImageFromResource(fyne.NewStaticResource("pass.png", state.Data.code))
-			qr.ScaleMode = canvas.ImageScalePixels
-			s.add(qr, 78, 75, 204, 204)
-		}
-		s.details(state)
-	}
-
-	message, label, fg, bg := notice(state, j.ticket)
-	s.block(bg, 32, 544, 296, 50, 13)
-	s.block(fg, 46, 565, 8, 8, 4)
-	s.text(message, fg, 64, 568, 258, 13, fyne.TextAlignLeading, true)
-	fill := uint32(navy)
-	if state.Fetching {
-		s.add(widget.NewProgressBarInfinite(), 42, 590, 276, 3)
-		fill = muted
-	}
-	s.block(fill, 16, 634, 328, 62, 19)
-	s.text(label, white, 16, 664, 328, 17, fyne.TextAlignCenter, true)
-	j.action.label = label
-	s.add(j.action, 16, 634, 328, 62)
-	return s.content()
-}
-
-// details keeps times, seat and platform in the same places as the rider opens the code.
-func (s *sheet) details(state soroi.Snapshot[booking]) {
-	y := float32(288)
-	s.text("Nozomi 215", navy, 36, y, 168, 17, fyne.TextAlignLeading, true)
-	s.block(0xe9f0fc, 231, y-14, 93, 28, 14)
-	s.text("Reserved", 0x345f9d, 231, y-1, 93, 12, fyne.TextAlignCenter, true)
-	s.text("Tokyo", muted, 36, 340, 108, 16, fyne.TextAlignLeading, false)
-	s.text("Kyoto", muted, 216, 340, 108, 16, fyne.TextAlignTrailing, false)
-	s.text("09:03", navy, 34, 376, 111, 32, fyne.TextAlignLeading, true)
-	s.text("11:15", navy, 215, 376, 111, 32, fyne.TextAlignTrailing, true)
-	s.text("2h 12m", muted, 131, 355, 98, 12, fyne.TextAlignCenter, false)
-	s.block(0x90a6c0, 145, 378, 70, 2, 1)
-	for _, x := range []float32{142, 210} {
-		s.block(0x275699, x, 374, 10, 10, 5)
-		s.block(white, x+2, 376, 6, 6, 3)
-	}
-	for x := float32(36); x < 320; x += 10 {
-		s.block(0xcdd7e2, x, 427, 5, 1, 0)
-	}
-	s.block(paper, 5, 417, 22, 22, 11)
-	s.block(paper, 333, 417, 22, 22, 11)
-	pass := state.Data
-	platform, accent := "Platform", uint32(navy)
 	switch {
-	case state.Err != nil || state.Fetching:
-		platform, accent = "Last platform", 0x934312
-	case pass.previous != "":
-		accent = 0x1543b0
-	}
-	values := []string{pass.platform, "06", "12A"}
-	for i, name := range []string{platform, "Car", "Seat"} {
-		x := 29 + float32(i)*102
-		if i > 0 {
-			accent = navy
-			s.block(0xe0e6ed, x-1, 464, 1, 45, 0)
-		}
-		s.text(name, muted, x, 469, 98, 13, fyne.TextAlignCenter, false)
-		s.text(values[i], accent, x, 500, 98, 24, fyne.TextAlignCenter, true)
-	}
-}
-
-// notice distinguishes a saved ticket from a confirmed platform, including during a retry.
-func notice(state soroi.Snapshot[booking], ticket bool) (string, string, uint32, uint32) {
-	switch {
-	case !state.HasData && state.Fetching:
-		return "Finding your booking", "Loading…", 0x305e97, 0xe9f1fc
-	case !state.HasData:
-		return "Unable to load ticket", "Try again", 0x944214, 0xffeed6
+	case j.onlySaved && count == 0:
+		rows.text("No saved trains", graphite, 0, 116, 360, 21, fyne.TextAlignCenter, true)
+		rows.text("Tap a star to save a departure.", gray, 0, 149, 360, 14, fyne.TextAlignCenter, false)
+	case j.onlySaved:
 	case state.Fetching:
-		return "Checking platform…", "Refreshing…", 0x305e97, 0xe9f1fc
-	case state.Err != nil:
-		action := "Show ticket"
-		if ticket {
-			action = "Retry connection"
+		rows.text("Loading trains…", gray, 0, height+22, 360, 14, fyne.TextAlignCenter, false)
+		rows.add(widget.NewProgressBarInfinite(), 115, height+39, 130, 3)
+	case state.Err != nil || state.HasNextPage:
+		label := "Later trains"
+		if state.Err != nil {
+			label = "Retry"
 		}
-		return "Offline · Verify platform at station", action, 0x934312, 0xffeed6
+		rows.text(label, blue, 0, height+24, 360, 14, fyne.TextAlignCenter, false)
+		rows.touch(label, 0, height, 360, 48, j.more)
+	default:
+		rows.text("End of timetable", gray, 0, height+24, 360, 14, fyne.TextAlignCenter, false)
 	}
-	label := "Show ticket"
-	if ticket {
-		label = "Back to trip"
+	rows.listHeight = height + 52
+	j.scroll = container.NewVScroll(container.New(rows, rows.items...))
+	s.add(j.scroll, 0, 371, 360, 349)
+	if j.saveErr != nil {
+		s.block(graphite, 62, 653, 236, 44, 22)
+		s.text("Couldn’t update saved trains", white, 62, 675, 236, 14, fyne.TextAlignCenter, false)
 	}
-	if state.Data.previous != "" {
-		return "Platform changed from " + state.Data.previous + " to " + state.Data.platform, label, 0x1543b0, 0xe5eeff
+	return s.content(white)
+}
+
+// touch binds the visible control to a labeled, finger-sized target.
+func (s *sheet) touch(label string, x, y, width, height float32, run func()) {
+	b := newButton(run)
+	b.label = label
+	s.add(b, x, y, width, height)
+}
+
+// times centers the arrow independently of the fallback glyph's spacing.
+func (s *sheet) times(t train, rgb uint32, center, y, size float32) {
+	s.text(t.at(0), rgb, center-4*size, y, 3*size, size, fyne.TextAlignTrailing, true)
+	s.text("→", rgb, center-size, y, 2*size, size, fyne.TextAlignCenter, false)
+	s.text(t.at(34), rgb, center+size, y, 3*size, size, fyne.TextAlignLeading, true)
+}
+
+// row separates navigation from the star's direct save action.
+func (j *journey) row(s *sheet, t train, y float32, saved bool) {
+	s.times(t, graphite, 100, y+30, 21)
+	note := "34 min  ·  Direct"
+	if j.pending != nil && j.pending.train == t {
+		note = "Updating…"
 	}
-	return "On time · Platform confirmed", label, 0x116454, 0xe1f5ec
+	s.text(note, gray, 22, y+58, 252, 14, fyne.TextAlignLeading, false)
+	s.block(0xe0e0e0, 22, y+87, 316, 1, 0)
+	s.touch(t.at(0)+" to Kamakura", 0, y, 284, rowHeight, func() {
+		j.selected, j.saveErr = &t, nil
+		j.render()
+	})
+	fill, label := "none", "Save train"
+	if saved {
+		fill, label = "#0066cc", "Remove from saved"
+	}
+	s.star(297, y+30, fill)
+	s.touch(label, 284, y+9, 68, 70, func() { j.toggle(t) })
+}
+
+// star draws the same outline for saved and unsaved departures.
+func (s *sheet) star(x, y float32, fill string) {
+	icon := `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24">
+<path d="M12 2L15 9L22.5 9.6L16.8 14.6L18.6 22L12 18L5.4 22L7.2 14.6L1.5 9.6L9 9Z"
+stroke="#0066cc" stroke-width="1.6" stroke-linejoin="round" fill="` + fill + `"/></svg>`
+	s.add(canvas.NewImageFromResource(fyne.NewStaticResource("star"+fill+".svg", []byte(icon))), x, y, 25, 25)
+}
+
+// details shows intermediate times for the selected departure and its current bookmark state.
+func (j *journey) details(t train) fyne.CanvasObject {
+	s := &sheet{}
+	s.text("‹  Back", onDark, 20, 26, 110, 17, fyne.TextAlignLeading, false)
+	s.touch("Back", 0, 0, 130, 56, func() {
+		j.selected = nil
+		j.render()
+	})
+	s.text("Sat, 21 Mar", 0xcccccc, 190, 26, 150, 14, fyne.TextAlignTrailing, false)
+	s.times(t, white, 180, 82, 34)
+	s.text("Enoden Line  ·  34 min  ·  Direct", 0xcccccc, 0, 118, 360, 14, fyne.TextAlignCenter, false)
+	s.photo()
+	s.text("Key stops", white, 24, 354, 310, 21, fyne.TextAlignLeading, true)
+	s.block(gray, 32, 400, 2, 192, 1)
+	minutes := []int{0, 11, 19, 29, 34}
+	for i, station := range []string{"Fujisawa", "Enoshima", "Kamakura-kokomae", "Hase", "Kamakura"} {
+		y := float32(400 + 48*i)
+		end := i == 0 || i == len(minutes)-1
+		s.block(white, 28, y-5, 10, 10, 5)
+		if !end {
+			s.block(black, 30, y-3, 6, 6, 3)
+		}
+		s.text(station, white, 54, y, 213, 17, fyne.TextAlignLeading, end)
+		s.text(t.at(minutes[i]), white, 262, y, 74, 17, fyne.TextAlignTrailing, end)
+	}
+	label := "Save train"
+	if j.saved(t) {
+		label = "Remove from saved"
+	}
+	if j.pending != nil && j.pending.train == t {
+		label = "Removing…"
+		if j.saved(t) {
+			label = "Saved · Syncing…"
+		}
+	}
+	if j.saveErr != nil {
+		s.text("Change failed. Try again.", white, 0, 622, 360, 14, fyne.TextAlignCenter, false)
+	}
+	s.block(blue, 67, 641, 226, 48, 24)
+	s.text(label, white, 67, 665, 226, 17, fyne.TextAlignCenter, false)
+	s.touch(label, 67, 641, 226, 48, func() { j.toggle(t) })
+	return s.content(black)
 }

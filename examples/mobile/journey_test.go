@@ -3,101 +3,140 @@ package main
 import (
 	"context"
 	"errors"
+	"sync/atomic"
 	"testing"
 
+	"fyne.io/fyne/v2"
 	"fyne.io/fyne/v2/test"
 
 	"github.com/Waterkyuu/soroi"
 )
 
-// TestBookingFeed verifies that a failed station check cannot replace the issued pass.
-func TestBookingFeed(t *testing.T) {
-	load := demoFeed(0)
+// TestTimetable checks that every cursor continues where the previous page ended.
+func TestTimetable(t *testing.T) {
 	ctx := context.Background()
-	first, err := load(ctx)
-	if err != nil || first.platform != "16" || len(first.code) == 0 {
-		t.Fatalf("missing initial ticket: %v", err)
+	load := timetable(0)
+	first, err := load(ctx, 0)
+	if err != nil || first.next == 0 {
+		t.Fatalf("first page: %v", err)
 	}
-	if _, err := load(ctx); err == nil {
-		t.Fatal("expected a failed platform check")
+	next, err := load(ctx, first.next)
+	if err != nil || first.trains[len(first.trains)-1].depart >= next.trains[0].depart {
+		t.Fatalf("out of order departures: %v", err)
 	}
-	next, err := load(ctx)
-	if err != nil || next.platform != "18" || next.reference != first.reference {
-		t.Fatalf("unexpected replacement: %v", err)
+	last, err := load(ctx, next.next)
+	if err != nil || last.next != 0 || len(last.trains) != 5 {
+		t.Fatalf("last page = %v, err = %v", last, err)
 	}
-
+	if _, err := load(ctx, 14); err == nil {
+		t.Fatal("unexpected partial page cursor")
+	}
 	ctx, cancel := context.WithCancel(ctx)
 	cancel()
-	if _, err := load(ctx); !errors.Is(err, context.Canceled) {
-		t.Fatalf("canceled check returned %v", err)
+	if _, err := load(ctx, 0); !errors.Is(err, context.Canceled) {
+		t.Fatalf("canceled page: %v", err)
 	}
 }
 
-// TestTicketJourney drives the real Fyne actions through a failed refresh and a platform change.
-func TestTicketJourney(t *testing.T) {
+// settled waits for the latest page without relying on rendering or network timing.
+func settled(t *testing.T, j *journey, pages int) soroi.InfiniteSnapshot[page, int] {
+	t.Helper()
+	for state := range j.query.Updates() {
+		if !state.Fetching && (state.Err != nil || len(state.Data.Pages) >= pages) {
+			return state
+		}
+	}
+	t.Fatal("closed departure list")
+	return soroi.InfiniteSnapshot[page, int]{}
+}
+
+// TestBrowseAndSave drives the list, detail page and saved filter through actual touch targets.
+func TestBrowseAndSave(t *testing.T) {
 	app := test.NewApp()
 	defer app.Quit()
-	trip := newJourney(demoFeed(0))
-	defer trip.client.Close()
-	window := app.NewWindow("Ticket")
-	trip.render = func() { window.SetContent(trip.screen()) }
-	trip.render()
-	window.Show()
+	window := app.NewWindow("Kumo Rail")
 	defer window.Close()
-	settle := func() soroi.Snapshot[booking] {
-		t.Helper()
-		for state := range trip.query.Updates() {
-			if !state.Fetching {
-				trip.render()
-				return state
-			}
-		}
-		t.Fatal("subscription ended before the check completed")
-		return soroi.Snapshot[booking]{}
+	window.SetPadded(false)
+	window.Resize(fyne.NewSize(360, 720))
+	var calls atomic.Int32
+	load := timetable(0)
+	j := newJourney(func(ctx context.Context, cursor int) (page, error) {
+		calls.Add(1)
+		return load(ctx, cursor)
+	}, saveTrain(0))
+	defer j.client.Close()
+	done := make(chan func(), 1)
+	j.dispatch = func(fn func()) { done <- fn }
+	j.render = func() { j.show(window) }
+	first := settled(t, j, 1)
+	j.render()
+	window.Show()
+	j.scroll.ScrollToBottom()
+	offset := j.scroll.Offset.Y
+	if offset <= 0 {
+		t.Fatal("first page should scroll")
 	}
-	first := settle()
-	if !first.HasData || first.Data.platform != "16" || trip.action.label != "Show ticket" {
-		t.Fatal("expected a confirmed trip")
+	second := settled(t, j, 2)
+	j.render()
+	if second.Err != nil || len(second.Data.Pages) != 2 || j.scroll.Offset.Y != offset {
+		t.Fatalf(
+			"append: %v, pages=%d, offset=%g, want %g",
+			second.Err,
+			len(second.Data.Pages),
+			j.scroll.Offset.Y,
+			offset,
+		)
 	}
-	test.Tap(trip.action)
-	offline := settle()
-	if !trip.ticket || offline.Err == nil || !offline.HasData || offline.Data.platform != "16" {
-		t.Fatal("ticket was lost during the outage")
+	tap := func(x, y float32) { test.TapCanvas(window.Canvas(), fyne.NewPos(x, y)) }
+	j.scroll.Scrolled(&fyne.ScrollEvent{Scrolled: fyne.Delta{DY: offset - 4*rowHeight}})
+	offset = j.scroll.Offset.Y
+	tap(140, 503)
+	if j.selected == nil || *j.selected != second.Data.Pages[1].trains[0] {
+		t.Fatal("missing departure detail")
 	}
-	if trip.action.label != "Retry connection" {
-		t.Fatal("the rider cannot retry the failed platform check")
+	chosen := *j.selected
+	tap(180, 660)
+	if j.pending == nil || !j.saved(chosen) {
+		t.Fatal("save should appear before confirmation")
 	}
-	if len(offline.Data.code) == 0 || !offline.UpdatedAt.Equal(first.UpdatedAt) {
-		t.Fatal("the saved ticket changed during the outage")
+	tap(32, 35)
+	if j.selected != nil || j.scroll.Offset.Y != offset {
+		t.Fatal("lost the list position on return")
 	}
-	test.Tap(trip.action)
-	updated := settle()
-	if updated.Err != nil || updated.Data.platform != "18" || trip.action.label != "Back to trip" {
-		t.Fatal("recovery did not publish the platform change")
+	(<-done)()
+	tap(256, 345)
+	if !j.onlySaved || !j.saved(chosen) || j.saved(first.Data.Pages[0].trains[0]) {
+		t.Fatal("saved filter should show only the chosen departure")
 	}
-	test.Tap(trip.action)
-	if trip.ticket || trip.query.Snapshot().Data.platform != "18" || trip.client.Stats().Loads != 3 {
-		t.Fatal("returning to the trip should reuse the new platform without reloading")
+	tap(310, 413)
+	(<-done)()
+	if j.saved(chosen) {
+		t.Fatal("tapping the star should remove the saved departure")
+	}
+	tap(85, 345)
+	if j.scroll.Offset.Y != offset || calls.Load() != 2 {
+		t.Fatal("returning to all departures should reuse both pages and the scroll position")
 	}
 }
 
-// TestMissingTicket requires a successful load before the UI can offer a boarding pass.
-func TestMissingTicket(t *testing.T) {
+// TestSaveRollback ensures a rejected change restores the confirmed state even after leaving details.
+func TestSaveRollback(t *testing.T) {
 	app := test.NewApp()
 	defer app.Quit()
-	trip := newJourney(func(context.Context) (booking, error) {
-		return booking{}, errors.New("unreachable")
+	j := newJourney(timetable(0), func(context.Context, bookmark) (bool, error) {
+		return false, errors.New("write rejected")
 	})
-	defer trip.client.Close()
-	for state := range trip.query.Updates() {
-		if state.Fetching {
-			continue
-		}
-		trip.screen()
-		if state.HasData || trip.action.label != "Try again" {
-			t.Fatal("a cold failure must not offer a ticket")
-		}
-		return
+	defer j.client.Close()
+	done := make(chan func(), 1)
+	j.dispatch = func(fn func()) { done <- fn }
+	j.render = func() {}
+	item := settled(t, j, 1).Data.Pages[0].trains[0]
+	j.toggle(item)
+	if !j.saved(item) {
+		t.Fatal("no optimistic save")
 	}
-	t.Fatal("missing failure notification")
+	(<-done)()
+	if j.saved(item) || j.pending != nil || j.saveErr == nil {
+		t.Fatal("failed write should restore the previous state and surface the error")
+	}
 }
