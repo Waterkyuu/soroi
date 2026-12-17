@@ -171,7 +171,7 @@ Retro · 10 in stock
 
 在 [Kumo Rail](./examples/mobile/) 查看从藤泽到镰仓的车次。滑到列表底部，`soroi.InfiniteQuery` 自动加载接下来的五班车。点开 **09:00** 这班车，收藏后返回，星标已经亮了。列表停在刚才的位置，无需重新加载。
 
-<img src="./assets/soroi-mobile.gif" width="320" alt="滑动加载去镰仓的车次，收藏 09:00 的列车，返回原来的浏览位置" />
+<img src="./assets/soroi-mobile.gif" width="380" alt="滑动加载去镰仓的车次，收藏 09:00 的列车，返回原来的浏览位置" />
 
 #### 实时搜索目的地
 

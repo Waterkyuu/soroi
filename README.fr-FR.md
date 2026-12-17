@@ -171,7 +171,7 @@ La vue d’ensemble, le sélecteur de projets et l’aperçu s’abonnent à `pr
 
 Consultez les départs de Fujisawa vers Kamakura dans [Kumo Rail](./examples/mobile/). En bas de la liste, `soroi.InfiniteQuery` charge les cinq trains suivants. Ajoutez le train de **09:00** aux favoris et revenez à la liste. Une étoile bleue apparaît et vous retrouvez votre position sans recharger les horaires.
 
-<img src="./assets/soroi-mobile.gif" width="320" alt="Chargement des trains suivants vers Kamakura, ajout du départ de 09:00 aux favoris et retour au même endroit" />
+<img src="./assets/soroi-mobile.gif" width="380" alt="Chargement des trains suivants vers Kamakura, ajout du départ de 09:00 aux favoris et retour au même endroit" />
 
 #### Recherche de destination en temps réel
 
