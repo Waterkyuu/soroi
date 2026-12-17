@@ -1,13 +1,14 @@
 package main
 
 import (
-	_ "embed"
 	"fmt"
 
 	"fyne.io/fyne/v2"
 	"fyne.io/fyne/v2/canvas"
 	"fyne.io/fyne/v2/container"
 	"fyne.io/fyne/v2/widget"
+
+	"github.com/Waterkyuu/soroi/examples/mobile/internal/rail"
 )
 
 const (
@@ -27,19 +28,10 @@ const (
 	rowHeight = 88
 )
 
-// coast is the Kamakura seaside photograph shared by both screens.
-//
-//go:embed kamakura.jpg
-var coast []byte
-
 // header fixes the route photo and date in place across navigation.
 func (j *journey) header(s *sheet) {
 	if j.selected == nil {
-		icon := `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24">
-<path fill="#1d1d1f" d="M3 6Q3 1 12 1T21 6V15Q21 18 17.5 19L21 23H18L16.2 21H7.8L6 23H3L6.5 19Q3 18 3 15Z"/>
-<path fill="#fff" d="M5 6H11V12H5ZM13 6H19V12H13ZM9 3H15V4H9Z"/>
-<circle cx="7" cy="15.5" r="1.3" fill="#fff"/><circle cx="17" cy="15.5" r="1.3" fill="#fff"/></svg>`
-		s.add(canvas.NewImageFromResource(fyne.NewStaticResource("rail.svg", []byte(icon))), 18, 14, 24, 24)
+		s.add(canvas.NewImageFromResource(rail.Mark), 18, 14, 24, 24)
 		s.text("Kumo Rail", graphite, 49, 26, 130, 17, fyne.TextAlignLeading, true)
 	} else {
 		s.text("‹", blue, 18, 23, 18, 32, fyne.TextAlignLeading, false)
@@ -51,7 +43,7 @@ func (j *journey) header(s *sheet) {
 	}
 	s.text("Sat, 21 Mar", graphite, 190, 26, 150, 14, fyne.TextAlignTrailing, false)
 
-	img := canvas.NewImageFromResource(fyne.NewStaticResource("kamakura.jpg", coast))
+	img := canvas.NewImageFromResource(rail.Coast)
 	img.FillMode = canvas.ImageFillCover
 	s.add(img, 0, 52, 360, 164)
 }
