@@ -171,7 +171,7 @@ The overview, project picker, and quick preview each subscribe to `projects/page
 
 Scroll through trains from Fujisawa to Kamakura in [Kumo Rail](./examples/mobile/). `soroi.InfiniteQuery` loads five more departures as you reach the bottom. Save the **09:00** train and go back. The star appears immediately, and you can keep browsing from the same spot without reloading the list.
 
-<img src="./assets/soroi-mobile.gif" width="320" alt="Loading later trains to Kamakura, saving the 09:00 departure and returning to the same spot" />
+<img src="./assets/soroi-mobile.gif" width="380" alt="Loading later trains to Kamakura, saving the 09:00 departure and returning to the same spot" />
 
 #### Live destination search
 

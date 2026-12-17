@@ -22,7 +22,7 @@ The timetable and save service run locally. The times are illustrative. Restarti
 | Tap **Back** | The list stays in place with a blue star beside 09:00. | 2 |
 | Switch to **Saved (1)** and back to **Departures** | The filter shows only 09:00. The full list returns to the same position. | 2 |
 
-<img src="../assets/soroi-mobile.gif" width="320" alt="Fyne mobile preview showing the next departures, the 09:00 train and the saved list" />
+<img src="../assets/soroi-mobile.gif" width="380" alt="Fyne mobile preview showing the next departures, the 09:00 train and the saved list" />
 
 Recorded in Fyne’s mobile preview on macOS. The request count covers timetable reads only. Saving a train makes a separate write.
 

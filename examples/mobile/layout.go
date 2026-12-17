@@ -7,6 +7,8 @@ import (
 	"fyne.io/fyne/v2/canvas"
 	"fyne.io/fyne/v2/container"
 	"fyne.io/fyne/v2/widget"
+
+	"github.com/Waterkyuu/soroi/examples/mobile/internal/rail"
 )
 
 // button gives the full width of the action a single touch target.
@@ -40,7 +42,7 @@ func (b *button) AccessibilityLabel() string { return b.label }
 // AccessibilityRole identifies this touch target as a button to screen readers.
 func (b *button) AccessibilityRole() fyne.AccessibleRole { return fyne.AccessibleRoleButton }
 
-// sheet lays out a 360 by 720 point phone screen within the available safe area.
+// sheet lays out a 360 by 504 point timetable below the route photo.
 type sheet struct {
 	// listHeight is nonzero for the scrolling list, whose content may extend below the screen.
 	listHeight float32
@@ -80,15 +82,19 @@ func (s *sheet) MinSize([]fyne.CanvasObject) fyne.Size {
 	if s.listHeight > 0 {
 		return fyne.NewSize(1, s.listHeight*s.zoom)
 	}
-	return fyne.NewSize(180, 360)
+	return fyne.NewSize(180, 252)
 }
 
-// Layout centers the controls and lets the photograph span the whole window.
+// Layout fits the rows to the available height while keeping the header's side margins.
 func (s *sheet) Layout(items []fyne.CanvasObject, size fyne.Size) {
-	scale := min(size.Width/360, size.Height/720)
-	left, top := (size.Width-360*scale)/2, (size.Height-720*scale)/2
+	inset := rail.SideInset * rail.Scale()
+	if size.Width <= 2*inset {
+		return
+	}
+	stretch := (size.Width - 2*inset) / (360 - 2*rail.SideInset)
+	scale := min(stretch, size.Height/504)
 	if s.listHeight > 0 {
-		scale, left, top = s.zoom, 0, 0
+		scale = s.zoom
 	}
 	for i, obj := range items {
 		b := s.bounds[i]
@@ -97,17 +103,22 @@ func (s *sheet) Layout(items []fyne.CanvasObject, size fyne.Size) {
 			v.TextSize = b.detail * scale
 		case *canvas.Rectangle:
 			v.CornerRadius = b.detail * scale
-		}
-		if scroll, ok := obj.(*container.Scroll); ok {
-			rows := scroll.Content.(*fyne.Container).Layout.(*sheet)
+		case *container.Scroll:
+			rows := v.Content.(*fyne.Container).Layout.(*sheet)
 			rows.zoom = scale
-		} else if b.size.Width == 360 {
-			obj.Move(fyne.NewPos(0, top+b.origin.Y*scale))
-			obj.Resize(fyne.NewSize(size.Width, b.size.Height*scale))
-			continue
 		}
-		obj.Move(fyne.NewPos(left+b.origin.X*scale, top+b.origin.Y*scale))
-		obj.Resize(fyne.NewSize(b.size.Width*scale, b.size.Height*scale))
+		x := inset + (b.origin.X-rail.SideInset)*stretch
+		width := b.size.Width * stretch
+		switch b.size.Width {
+		case 360:
+			x, width = 0, size.Width
+		case b.size.Height:
+			// Keep the stars and stop markers square on wider screens.
+			x += (width - b.size.Width*scale) / 2
+			width = b.size.Width * scale
+		}
+		obj.Move(fyne.NewPos(x, b.origin.Y*scale))
+		obj.Resize(fyne.NewSize(width, b.size.Height*scale))
 	}
 }
 
@@ -133,6 +144,7 @@ func (s *sheet) text(value string, rgb uint32, x, mid, width, size float32, alig
 }
 
 // content keeps a single white canvas behind every screen, including the safe area.
-func (s *sheet) content() fyne.CanvasObject {
-	return container.NewStack(canvas.NewRectangle(ink(white)), container.New(s, s.items...))
+func (s *sheet) content(header fyne.CanvasObject) fyne.CanvasObject {
+	body := container.New(s, s.items...)
+	return container.NewStack(canvas.NewRectangle(ink(white)), container.NewBorder(header, nil, nil, nil, body))
 }

@@ -26,26 +26,22 @@ const (
 	hairline = 0xe0e0e0
 	// rowHeight sets the vertical rhythm of the timetable in design points.
 	rowHeight = 88
+	// viewportHeight is the visible part of the departure list in design points.
+	viewportHeight = 349
 )
 
-// header fixes the route photo and date in place across navigation.
-func (j *journey) header(s *sheet) {
-	if j.selected == nil {
-		s.add(canvas.NewImageFromResource(rail.Mark), 18, 14, 24, 24)
-		s.text("Kumo Rail", graphite, 49, 26, 130, 17, fyne.TextAlignLeading, true)
-	} else {
-		s.text("‹", blue, 18, 23, 18, 32, fyne.TextAlignLeading, false)
-		s.text("Back", blue, 37, 26, 90, 17, fyne.TextAlignLeading, false)
-		s.touch("Back", 0, 0, 120, 52, func() {
+// header keeps the date and route visible when the passenger opens a departure.
+func (j *journey) header() fyne.CanvasObject {
+	var back fyne.CanvasObject
+	if j.selected != nil {
+		button := newButton(func() {
 			j.selected = nil
 			j.render()
 		})
+		button.label = "Back"
+		back = button
 	}
-	s.text("Sat, 21 Mar", graphite, 190, 26, 150, 14, fyne.TextAlignTrailing, false)
-
-	img := canvas.NewImageFromResource(rail.Coast)
-	img.FillMode = canvas.ImageFillCover
-	s.add(img, 0, 52, 360, 164)
+	return rail.Header("Sat, 21 Mar", back)
 }
 
 // show restores the list offset before listening for user scrolls, so navigation cannot trigger a page load.
@@ -59,10 +55,10 @@ func (j *journey) show(w fyne.Window) {
 		return
 	}
 	list := j.scroll
-	zoom := list.Size().Width / 360
+	zoom := list.Size().Height / viewportHeight
 	list.ScrollToOffset(fyne.NewPos(0, j.offset*zoom))
 	list.OnScrolled = func(pos fyne.Position) {
-		scale := list.Size().Width / 360
+		scale := list.Size().Height / viewportHeight
 		if scale <= 0 {
 			return
 		}
@@ -77,9 +73,8 @@ func (j *journey) show(w fyne.Window) {
 // departures filters the pages in memory so the Saved tab never needs its own timetable fetch.
 func (j *journey) departures() fyne.CanvasObject {
 	s := &sheet{}
-	j.header(s)
-	s.text("Kamakura", graphite, 20, 249, 320, 34, fyne.TextAlignLeading, true)
-	s.text("From Fujisawa  ·  Enoden Line", 0x333333, 21, 283, 318, 15, fyne.TextAlignLeading, false)
+	s.text("Kamakura", graphite, 20, 33, 320, 34, fyne.TextAlignLeading, true)
+	s.text("From Fujisawa  ·  Enoden Line", 0x333333, 21, 67, 318, 15, fyne.TextAlignLeading, false)
 
 	state := j.query.Snapshot()
 	rows := &sheet{zoom: 1}
@@ -97,17 +92,17 @@ func (j *journey) departures() fyne.CanvasObject {
 			height += rowHeight
 		}
 	}
-	s.block(parchment, 20, 313, 320, 44, 22)
+	s.block(parchment, 20, 97, 320, 44, 22)
 	for i, label := range []string{"Departures", fmt.Sprintf("Saved (%d)", count)} {
 		saved := i == 1
 		x := 20 + float32(i)*160
 		active := saved == j.onlySaved
 		if active {
-			s.block(hairline, x+3, 316, 154, 38, 19)
-			s.block(white, x+4, 317, 152, 36, 18)
+			s.block(hairline, x+3, 100, 154, 38, 19)
+			s.block(white, x+4, 101, 152, 36, 18)
 		}
-		s.text(label, graphite, x, 335, 160, 15, fyne.TextAlignCenter, active)
-		s.touch(label, x, 313, 160, 44, func() {
+		s.text(label, graphite, x, 119, 160, 15, fyne.TextAlignCenter, active)
+		s.touch(label, x, 97, 160, 44, func() {
 			j.onlySaved, j.saveErr = saved, nil
 			j.render()
 		})
@@ -133,12 +128,12 @@ func (j *journey) departures() fyne.CanvasObject {
 	}
 	rows.listHeight = height + 52
 	j.scroll = container.NewVScroll(container.New(rows, rows.items...))
-	s.add(j.scroll, 0, 371, 360, 349)
+	s.add(j.scroll, 0, 155, 360, viewportHeight)
 	if j.saveErr != nil {
-		s.block(parchment, 62, 653, 236, 44, 22)
-		s.text("Couldn’t update saved trains", graphite, 62, 675, 236, 14, fyne.TextAlignCenter, false)
+		s.block(parchment, 62, 437, 236, 44, 22)
+		s.text("Couldn’t update saved trains", graphite, 62, 459, 236, 14, fyne.TextAlignCenter, false)
 	}
-	return s.content()
+	return s.content(j.header())
 }
 
 // touch binds the visible control to a labeled, finger-sized target.
@@ -197,15 +192,14 @@ stroke="#0066cc" stroke-width="2" stroke-linejoin="round" fill="` + fill + `"/><
 // details shows intermediate times for the selected departure and its current bookmark state.
 func (j *journey) details(t train) fyne.CanvasObject {
 	s := &sheet{}
-	j.header(s)
-	j.route(s, t, 258)
-	s.block(hairline, 20, 316, 320, 0.7, 0)
-	s.text("Key stops", graphite, 20, 351, 160, 21, fyne.TextAlignLeading, true)
-	s.text("Enoden Line", gray, 180, 351, 160, 14, fyne.TextAlignTrailing, false)
-	s.block(0xcccccc, 28, 398, 2, 192, 1)
+	j.route(s, t, 42)
+	s.block(hairline, 20, 100, 320, 0.7, 0)
+	s.text("Key stops", graphite, 20, 135, 160, 21, fyne.TextAlignLeading, true)
+	s.text("Enoden Line", gray, 180, 135, 160, 14, fyne.TextAlignTrailing, false)
+	s.block(0xcccccc, 28, 182, 2, 192, 1)
 	minutes := []int{0, 11, 19, 29, 34}
 	for i, station := range []string{"Fujisawa", "Enoshima", "Kamakura-kokomae", "Hase", "Kamakura"} {
-		y := float32(398 + 48*i)
+		y := float32(182 + 48*i)
 		end := i == 0 || i == len(minutes)-1
 		if end {
 			s.block(graphite, 23, y-6, 12, 12, 6)
@@ -227,10 +221,10 @@ func (j *journey) details(t train) fyne.CanvasObject {
 		}
 	}
 	if j.saveErr != nil {
-		s.text("Change failed. Try again.", graphite, 0, 622, 360, 14, fyne.TextAlignCenter, false)
+		s.text("Change failed. Try again.", graphite, 0, 406, 360, 14, fyne.TextAlignCenter, false)
 	}
-	s.block(blue, 20, 640, 320, 50, 25)
-	s.text(label, white, 20, 665, 320, 17, fyne.TextAlignCenter, false)
-	s.touch(label, 20, 640, 320, 50, func() { j.toggle(t) })
-	return s.content()
+	s.block(blue, 20, 424, 320, 50, 25)
+	s.text(label, white, 20, 449, 320, 17, fyne.TextAlignCenter, false)
+	s.touch(label, 20, 424, 320, 50, func() { j.toggle(t) })
+	return s.content(j.header())
 }

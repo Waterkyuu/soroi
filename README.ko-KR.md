@@ -171,7 +171,7 @@ Retro · 10 in stock
 
 [Kumo Rail](./examples/mobile/)에서 후지사와발 가마쿠라행 열차를 찾아보세요. 목록 끝까지 스크롤하면 `soroi.InfiniteQuery`가 다음 열차 다섯 편을 불러옵니다. **09:00** 열차를 즐겨찾기에 추가하고 돌아오면 별표가 켜져 있습니다. 목록을 다시 불러올 필요 없이 보던 위치에서 계속 살펴볼 수 있습니다.
 
-<img src="./assets/soroi-mobile.gif" width="320" alt="가마쿠라행 열차를 더 불러오고 09:00 열차를 즐겨찾기에 추가한 뒤 보던 위치로 돌아가는 모습" />
+<img src="./assets/soroi-mobile.gif" width="380" alt="가마쿠라행 열차를 더 불러오고 09:00 열차를 즐겨찾기에 추가한 뒤 보던 위치로 돌아가는 모습" />
 
 #### 실시간 목적지 검색
 
