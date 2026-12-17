@@ -219,13 +219,13 @@ In the [waveform editor](./examples/next/), select seconds 4–8, zoom in, loop 
 
 [Watch with sound](./assets/soroi-next.mp4)
 
-### Local Go backend
+### Local Go Server
 
-<sub>This example uses Wails v3.1.0 to connect a React 19 interface to a local Go backend.</sub>
+<sub>Wails v3.1.0 connects two React 19 windows to one Go service in the desktop process.</sub>
 
-In Disk Inspector, five panels share one folder scan. Open a second window and add a 100 MB file. One rescan updates both windows.
+In the [Git client](./examples/wails/), stage `shortcuts.ts` on the left. The right window immediately shows **2 staged** and the commit history stays unchanged. Click **Commit staged (2)**. The working tree clears, the new commit appears at the top of History, and both windows show the same HEAD.
 
-![Disk Inspector updates two windows after a single rescan](./assets/soroi-wails.gif)
+![The Git workspace and history share status and refresh together after a commit](./assets/soroi-wails.gif)
 
 ### MCP
 

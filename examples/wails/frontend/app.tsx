@@ -1,384 +1,336 @@
-import { useEffect, useState, useRef } from "react"
+import { useEffect, useState } from "react"
 import { createRoot } from "react-dom/client"
-import { Events } from "@wailsio/runtime"
+import { Call, Events } from "@wailsio/runtime"
 import {
   Activity,
-  ArrowUpRight,
-  ChevronDown,
-  ChevronRight,
-  ChevronUp,
-  CircleAlert,
-  Copy,
-  Files,
-  Folder,
+  Check,
+  CircleCheck,
+  FileCode2,
   FolderOpen,
-  HardDrive,
-  LayoutDashboard,
-  Layers3,
-  PanelsTopLeft,
-  Play,
+  GitBranch,
+  GitCommitHorizontal,
+  GitFork,
+  History,
+  Minus,
   Plus,
   RefreshCw,
-  Search,
-  File,
-  ChartNoAxesColumn,
-  FolderPlus,
-  FileVideo,
-  FileImage,
+  Rows3,
+  X,
 } from "lucide-react"
-import { disk, size, type Trace, type View, type Item } from "./disk"
-import { Treemap } from "./treemap"
 import "./style.css"
 
-const sections = [
-  ["Overview", LayoutDashboard],
-  ["Files", Files],
-  ["Categories", ChartNoAxesColumn],
-  ["Largest files", ArrowUpRight],
-  ["Possible copies", Copy],
-] as const
+type Change = { Path: string; Index: string; Work: string }
+type Revision = { ID: string; Subject: string; Author: string }
+type Snapshot = {
+  Status: { Branch: string; Head: string; Files: Change[] | null }
+  Patch: string
+  Log: Revision[] | null
+  Version: string
+  Busy: boolean
+  Error: string
+}
+type Receipt = { Refreshed: string[]; Warning: string }
+type Action = "stage" | "unstage" | "commit"
+const historyWindow = new URLSearchParams(location.search).has("history")
 
-function Inspector({ events, open, toggle }: { events: Trace[]; open: boolean; toggle: () => void }) {
-  const last = events[0]
+function Patch({ text }: { text: string }) {
+  if (!text)
+    return (
+      <div className="empty">
+        <Rows3 />
+        Stage a file to review its changes.
+      </div>
+    )
+  // Only strip file headers before the first hunk. Source lines can also start with +++ or ---.
+  let inHunk = false
+  const lines = text
+    .trimEnd()
+    .split("\n")
+    .filter((line) => {
+      if (line.startsWith("diff --git ")) inHunk = false
+      if (line.startsWith("@@")) inHunk = true
+      return inHunk || !/^(index |--- |\+\+\+ )/.test(line)
+    })
+  const additions = lines.filter((line) => line.startsWith("+")).length
+  const deletions = lines.filter((line) => line.startsWith("-")).length
   return (
-    <footer>
-      <button className="inspector" onClick={toggle} aria-expanded={open}>
-        <Activity size={17} /> <strong>soroi Inspector</strong>
-        {(
-          [
-            ["reads", "Queries"],
-            ["hits", "Cache hits"],
-            ["merged", "Merged"],
-            ["scans", "Disk scans"],
-            ["retries", "Retries"],
-          ] as const
-        ).map(([key, label]) => (
-          <span key={key}>
-            {label} <b>{last?.[key] ?? 0}</b>
-          </span>
-        ))}
-        {open ? <ChevronDown /> : <ChevronUp />}
-      </button>
-      {open && (
-        <div className="trace">
-          <div>
-            <span>Time</span>
-            <span>Event</span>
-            <span>Query key</span>
-            <span>Duration</span>
-          </div>
-          {events.map((e) => (
-            <div key={e.seq}>
-              <time>{e.time}</time>
-              <b className={e.kind}>{e.kind.replaceAll("_", " ")}</b>
-              <span>folder/{e.key}</span>
-              <span>{e.ms ? e.ms.toFixed(2) + " ms" : "–"}</span>
-            </div>
-          ))}
-        </div>
-      )}
-    </footer>
+    <div className="diff">
+      <div className="diffbar">
+        <Rows3 size={16} /> Staged diff <span className="grow" />
+        <span className="added">+{additions}</span>
+        <span className="removed">−{deletions}</span>
+      </div>
+      <pre tabIndex={0}>
+        {lines.map((line, i) => {
+          if (line.startsWith("diff --git "))
+            return <b key={i}>{line.slice(11).replace(/^a\//, "").split(" b/")[0]}</b>
+          const style = line.startsWith("+")
+            ? "plus"
+            : line.startsWith("-")
+              ? "minus"
+              : line.startsWith("@@")
+                ? "hunk"
+                : ""
+          return (
+            <span key={i} className={style}>
+              {line + "\n"}
+            </span>
+          )
+        })}
+      </pre>
+    </div>
   )
 }
 
-function FileList({ rows, total }: { rows: Item[]; total: number }) {
-  return rows.length === 0 ? (
-    <p className="muted py-4">No matching files.</p>
-  ) : (
-    rows.map(({ Path, Bytes }) => {
-      const Icon = /\.(mov|mp4)$/i.test(Path)
-        ? FileVideo
-        : /\.(png|psd|jpg)$/i.test(Path)
-          ? FileImage
-          : File
-      return (
-        <div className="file" key={Path} title={Path}>
-          <Icon />
-          <strong className="truncate">{Path.split(/[\\/]/).pop()}</strong>
-          <span className="truncate">{Path.split(/[\\/]/).slice(0, -1).join("/") || "Root"}</span>
-          <i>
-            <i style={{ width: (total ? (Bytes / total) * 100 : 0) + "%" }} />
-          </i>
-          <strong>{size(Bytes)}</strong>
+function Timeline({ rows, staged, working }: { rows: Revision[]; staged: number; working: number }) {
+  return (
+    <>
+      <div className="summary">
+        <div>
+          <i />
+          {working} unstaged
         </div>
-      )
-    })
+        <div>
+          <i />
+          {staged} staged
+        </div>
+        {working + staged === 0 && (
+          <strong>
+            <Check />
+            Clean
+          </strong>
+        )}
+      </div>
+      <div className="timeline">
+        {rows.map((row, i) => (
+          <article key={row.ID} className={i === 0 ? "latest" : ""}>
+            <div className="rail">
+              <GitCommitHorizontal />
+            </div>
+            <div className="entry">
+              <div className="subject">{row.Subject}</div>
+              <div className="byline">
+                <span className="avatar">{row.Author.slice(0, 1).toUpperCase()}</span>
+                <span className="author">{row.Author}</span>
+                <code>{row.ID.slice(0, 7)}</code>
+                {i === 0 && <b>HEAD</b>}
+              </div>
+            </div>
+          </article>
+        ))}
+      </div>
+    </>
   )
 }
 
 function App() {
-  const [id, setId] = useState(Number(new URLSearchParams(location.search).get("folder")))
-  const [folders, setFolders] = useState<string[]>([])
-  const [expanded, setExpanded] = useState(false)
-  const [tour, setTour] = useState("")
-  const watches = useRef(Promise.resolve())
-  const [page, setPage] = useState(0)
-  const [state, setState] = useState<View>()
-  const [events, setEvents] = useState<Trace[]>([])
-  const [failure, setFailure] = useState(false)
-  const [busy, setBusy] = useState(false)
+  const [name, setName] = useState("")
+  const [data, setData] = useState<Snapshot>()
   const [message, setMessage] = useState("")
-  const [search, setSearch] = useState("")
-
-  useEffect(() => {
-    const stop = Events.On("trace", ({ data }) =>
-      setEvents((previous) => [data, ...previous].sort((a, b) => b.seq - a.seq).slice(0, 60)),
-    )
-    const simulation = Events.On("simulation", ({ data }) => setFailure(data))
-    disk
-      .simulating()
-      .then(setFailure)
-      .catch((e) => setMessage(String(e)))
-    disk
-      .folders()
-      .then(setFolders)
-      .catch((e) => setMessage(String(e)))
-    return () => {
-      stop()
-      simulation()
-    }
-  }, [])
-
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState("")
+  const [notice, setNotice] = useState<{ verb: Action; result: Receipt }>()
   useEffect(() => {
     const token = crypto.getRandomValues(new Uint32Array(4)).join("-")
     let last = 0
-    const stop = Events.On("report:" + token, ({ data }) => {
-      const [snapshot, seq] = data as [View, number]
+    const stop = Events.On("git:" + token, ({ data }) => {
+      const [view, seq] = data as [Snapshot, number]
       if (seq <= last) return
       last = seq
-      setState(snapshot)
+      setData(view)
     })
-    // Keep fast folder switches in order even when native calls run concurrently.
-    watches.current = watches.current.then(() => disk.watch(id, token)).catch((e) => setMessage(String(e)))
-    return stop
-  }, [id])
+    const receipt = Events.On("refreshed", ({ data }) => {
+      const [verb, result] = data as [Action, Receipt]
+      setNotice({ verb, result })
+      setError(result.Warning)
+    })
+    Call.ByName("main.Git.Watch", token)
+      .then(setName)
+      .catch((e) => setError(String(e)))
+    return () => {
+      stop()
+      receipt()
+    }
+  }, [])
 
-  function select(next: number) {
-    if (next !== id) setState(undefined)
-    setMessage("")
-    setSearch("")
-    setPage(0)
-    setId(next)
-  }
-
-  async function act(action: () => Promise<void>) {
+  async function invoke(method: "Choose" | "History" | "Refresh" | "Apply", verb?: Action, path = "") {
+    if (busy) return
     setBusy(true)
-    setMessage("")
+    setError("")
     try {
-      await action()
+      if (method === "Apply") {
+        await Call.ByName("main.Git.Apply", verb, path, message, data?.Version)
+        if (verb === "commit") setMessage("")
+      } else {
+        await Call.ByName("main.Git." + method)
+        if (method === "Refresh") setNotice(undefined)
+      }
     } catch (e) {
-      setMessage(String(e))
+      setError(String(e))
     } finally {
       setBusy(false)
     }
   }
 
-  async function choose() {
-    const index = await disk.choose()
-    if (index < 0) return
-    setFolders(await disk.folders())
-    select(index)
-  }
-
-  async function play() {
-    const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
-    setExpanded(false)
-    select(0)
-    try {
-      setTour("Five panels share one folder scan. Follow the counters below.")
-      await pause(3000)
-      select(1)
-      setTour("A different folder gets its own query key.")
-      await pause(2600)
-      select(0)
-      setTour("Back to Studio. Fresh results need no disk scan.")
-      await pause(2900)
-      await disk.generate(0)
-      setTour("Added 100 MB. One rescan updates all five panels.")
-      await pause(3100)
-      await disk.simulate(true)
-      setTour("Scan interrupted. The last report stays visible through three retries.")
-      setExpanded(true)
-      await pause(4700)
-      await disk.simulate(false)
-      setTour("Scans restored. All panels share the fresh report.")
-      await pause(2700)
-    } finally {
-      setTour("")
-    }
-  }
-
-  const data = state?.HasData ? state.Report : undefined
-  const entries = data?.Largest ?? []
-  const rows =
-    page === 4
-      ? (data?.Candidates ?? [])
-      : page === 1
-        ? entries
-            .filter((i) => i.Path.toLowerCase().includes(search.toLowerCase()))
-            .sort((a, b) => a.Path.localeCompare(b.Path))
-        : page === 0
-          ? entries.slice(0, 4)
-          : entries
-  const name = folders[id] ?? "Folder"
-  const loading = state?.Fetching
-  const status = !state || loading ? "Scanning" : state?.Error ? (data ? "Stale" : "Failed") : "Ready"
-
+  const files = data?.Status.Files ?? []
+  const staged = files.filter((file) => file.Index !== ".")
+  const working = files.filter((file) => file.Work !== ".")
+  const blocked = busy || !data || data.Busy || !!data.Error
+  const head = data?.Status.Head.slice(0, 7)
+  const clean = files.length === 0
   return (
-    <>
-      <div className="workspace">
-        <aside>
-          <div className="brand">
-            <Layers3 size={26} /> soroi
-          </div>
-          <div className="label">Browse</div>
-          {sections.map(([title, Icon], i) => (
-            <button
-              key={title}
-              className={page === i ? "selected" : ""}
-              disabled={!!tour}
-              onClick={() => setPage(i)}
-            >
-              <Icon />
-              {title}
+    <main>
+      <header>
+        <div className="mark">
+          <GitFork />
+        </div>
+        <div className="name" title={name}>
+          {name || "Soroi Git"}
+        </div>
+        <div className="branch">
+          <GitBranch />
+          {data?.Status.Branch}
+        </div>
+        <code key={head}>{head}</code>
+        <span className="grow" />
+        {!historyWindow && (
+          <button
+            className="icon"
+            title="Open a trusted repository"
+            disabled={busy}
+            onClick={() => invoke("Choose")}
+          >
+            <FolderOpen />
+          </button>
+        )}
+        <button className="icon" title="Refresh repository" disabled={busy} onClick={() => invoke("Refresh")}>
+          <RefreshCw className={data?.Busy ? "spin" : ""} />
+        </button>
+      </header>
+      <section>
+        <div className="heading">
+          <h1>{historyWindow ? "History" : "Changes"}</h1>
+          {!historyWindow && <span className="count">{files.length}</span>}
+          <span className="grow" />
+          {historyWindow ? (
+            <span className="live">
+              <i />
+              {data?.Error ? "Read failed" : data?.Busy ? "Syncing" : "Linked"}
+            </span>
+          ) : (
+            <button id="history" disabled={busy} onClick={() => invoke("History")}>
+              <History />
+              Open history
             </button>
-          ))}
-          <div className="label">Locations</div>
-          <div className="locations">
-            {folders.map((title, i) => (
-              <button
-                key={i}
+          )}
+        </div>
+        {!data?.Status.Head ? (
+          <div className="empty">
+            {data?.Error || error ? "Repository unavailable" : "Reading repository…"}
+          </div>
+        ) : historyWindow ? (
+          <Timeline rows={data.Log ?? []} staged={staged.length} working={working.length} />
+        ) : clean ? (
+          <div className="empty clean" key={head}>
+            <div className="success">
+              <Check />
+            </div>
+            <h2>Working tree clean</h2>
+            <span>
+              <GitCommitHorizontal />
+              HEAD <code>{head}</code>
+            </span>
+          </div>
+        ) : (
+          <>
+            <div className="files">
+              {files.map((file) => (
+                <div className="file" key={file.Path}>
+                  <FileCode2 />
+                  <strong title={file.Path}>{file.Path}</strong>
+                  {file.Work !== "." && (
+                    <span className="pending">
+                      {file.Work === "?" ? "New" : file.Work === "D" ? "Deleted" : "Modified"}
+                    </span>
+                  )}
+                  {file.Index !== "." && (
+                    <span className="staged">
+                      <Check />
+                      Staged
+                    </span>
+                  )}
+                  <span className="grow" />
+                  {file.Index !== "." && (
+                    <button disabled={blocked} onClick={() => invoke("Apply", "unstage", file.Path)}>
+                      <Minus />
+                      Unstage
+                    </button>
+                  )}
+                  {file.Work !== "." && (
+                    <button
+                      className="stage"
+                      disabled={blocked}
+                      onClick={() => invoke("Apply", "stage", file.Path)}
+                    >
+                      <Plus />
+                      Stage
+                    </button>
+                  )}
+                </div>
+              ))}
+            </div>
+            <Patch text={data.Patch} />
+            <form
+              onSubmit={(e) => {
+                e.preventDefault()
+                if (!blocked && staged.length && message.trim()) invoke("Apply", "commit")
+              }}
+            >
+              <input
+                aria-label="Commit message"
+                placeholder="Commit message"
+                value={message}
                 disabled={busy}
-                className={id === i ? "active" : ""}
-                onClick={() => select(i)}
-              >
-                {id === i ? <FolderOpen /> : <Folder />}
-                <span className="truncate">{title}</span>
-                {i < 2 && <small>DEMO</small>}
+                onChange={(e) => setMessage(e.target.value)}
+              />
+              <button id="commit" disabled={blocked || !staged.length || !message.trim()}>
+                <GitCommitHorizontal />
+                Commit staged ({staged.length})
               </button>
+            </form>
+          </>
+        )}
+      </section>
+      {(error || data?.Error) && (
+        <aside role="alert">
+          {error || data?.Error}
+          {error && (
+            <button onClick={() => setError("")}>
+              <X />
+            </button>
+          )}
+        </aside>
+      )}
+      <footer>
+        <strong>
+          <Activity />
+          soroi
+        </strong>
+        {notice ? (
+          <div className="after" key={notice.verb}>
+            <span>After {notice.verb}</span>
+            {notice.result.Refreshed.map((key) => (
+              <b key={key}>
+                <CircleCheck />
+                {key === "index" ? "Staged diff" : key}
+              </b>
             ))}
           </div>
-          <button disabled={busy} onClick={() => act(choose)}>
-            <FolderPlus />
-            Select folder
-          </button>
-          <div className="demo mt-auto">
-            <div className="label">Demo controls</div>
-            <button className="play" disabled={busy || failure || !state} onClick={() => act(play)}>
-              <Play />
-              {tour ? "Playing demo…" : "Play demo"}
-            </button>
-            <button
-              className="generate"
-              disabled={busy || id !== 0 || loading}
-              title="Create a 100 MB file in Studio only"
-              onClick={() => act(async () => setMessage(await disk.generate(id)))}
-            >
-              <Plus />
-              Add 100 MB
-            </button>
-            <button
-              role="switch"
-              aria-checked={failure}
-              disabled={busy}
-              onClick={() => act(() => disk.simulate(!failure))}
-            >
-              Fail scans <i className="switch" />
-            </button>
-          </div>
-        </aside>
-        <main>
-          <header>
-            <HardDrive />
-            <span className="truncate">{name}</span>
-            <ChevronRight />
-            <strong>{sections[page][0]}</strong>
-            <button className="ml-auto" disabled={busy} onClick={() => act(() => disk.open(id))}>
-              <PanelsTopLeft />
-              New window
-            </button>
-            <button disabled={busy || loading} onClick={() => act(() => disk.refresh(id))}>
-              <RefreshCw className={loading ? "animate-spin" : ""} />
-              Rescan
-            </button>
-          </header>
-          <article>
-            <div className="heading">
-              <h1 className="truncate">{name}</h1>
-              <span className={"badge " + status}>{status}</span>
-            </div>
-            {(tour || message || state?.Error || failure) && (
-              <div className={tour && !failure ? "notice guide" : "notice"} role="status">
-                {tour ? <Activity /> : <CircleAlert />}
-                {tour || message || (failure ? "Simulated failure" : state?.Error)}
-                {!tour && state?.Error && data && " · Showing the last successful scan."}
-                {failure && !tour && (
-                  <button onClick={() => act(() => disk.simulate(false))}>Restore scans</button>
-                )}
-              </div>
-            )}
-            <div className="metrics">
-              <div>
-                <small>Logical size</small>
-                <b>{data ? size(data.Bytes) : "–"}</b>
-              </div>
-              <div>
-                <small>Files</small>
-                <b>{data?.Files.toLocaleString() ?? "–"}</b>
-              </div>
-              <div>
-                <small>Folders</small>
-                <b>{data?.Folders.toLocaleString() ?? "–"}</b>
-              </div>
-            </div>
-            {data && (
-              <>
-                {(page === 0 || page === 2) && (
-                  <section>
-                    <h2>
-                      Storage by type <small>{data.Categories?.length ?? 0} categories</small>
-                    </h2>
-                    <Treemap items={data.Categories ?? []} total={data.Bytes} />
-                  </section>
-                )}
-                {page !== 2 && (
-                  <section className="list">
-                    <h2>
-                      {page === 0 ? "Largest files" : sections[page][0]}
-                      {page === 0 && (
-                        <button disabled={!!tour} onClick={() => setPage(3)}>
-                          View all <ChevronRight />
-                        </button>
-                      )}
-                      {page === 1 && (
-                        <label>
-                          <Search />
-                          <input
-                            value={search}
-                            placeholder="Filter files"
-                            onChange={(e) => setSearch(e.target.value)}
-                          />
-                        </label>
-                      )}
-                    </h2>
-                    {page === 4 && (
-                      <p className="muted">
-                        Same name and size. Contents have not been compared. Up to 100 matches.
-                      </p>
-                    )}
-                    {(page === 1 || page === 3) && data.Files > 100 && (
-                      <p className="muted">Showing the 100 largest files.</p>
-                    )}
-                    <FileList rows={rows} total={data.Bytes} />
-                  </section>
-                )}
-              </>
-            )}
-          </article>
-        </main>
-      </div>
-      <Inspector events={events} open={expanded} toggle={() => setExpanded(!expanded)} />
-    </>
+        ) : (
+          <span>{historyWindow ? "Watching status and history" : "Watching status and staged diff"}</span>
+        )}
+      </footer>
+    </main>
   )
 }
 

@@ -3,180 +3,186 @@ package main
 import (
 	"context"
 	"errors"
-	"fmt"
 	"path/filepath"
-	"slices"
 	"sync"
 
 	"github.com/Waterkyuu/soroi"
 	"github.com/wailsapp/wails/v3/pkg/application"
+	"github.com/wailsapp/wails/v3/pkg/events"
 )
 
-// Disk exposes folder IDs to the webview and keeps filesystem paths in Go.
-type Disk struct {
-	// app owns dialogs, windows and cross-window notifications.
+// Git binds the calling Wails window to a repository selected on the native side.
+type Git struct {
+	// app owns the native directory picker and the window manager.
 	app *application.App
-	// backend is shared across all windows.
-	backend *inspector
-	// mu protects folder registration and per-window handle replacement.
+	// backend shares query state between related windows.
+	backend *backend
+	// mu protects the window registry during calls and close events.
 	mu sync.Mutex
-	// folders starts with two samples and grows only through native directory selection.
-	folders []string
-	// watches holds one current query group per open window.
-	watches map[uint]*soroi.QueriesHandle[view]
+	// windows maps a native ID to its repository and live subscription.
+	windows map[uint]*pane
 }
 
-// open initializes a window with the same folder ID as its source.
-func (d *Disk) open(id int) {
-	d.app.Window.NewWithOptions(application.WebviewWindowOptions{
-		Title: "Disk Inspector", URL: fmt.Sprintf("/?folder=%d", id),
-		Width: 1120, Height: 760, MinWidth: 900, MinHeight: 660,
-		BackgroundColour: application.NewRGB(19, 22, 29),
+// pane owns a single workspace or history subscription until window close.
+type pane struct {
+	// window routes results to this webview only.
+	window application.Window
+	// repo is the trusted working tree root.
+	repo string
+	// history limits write operations to the workspace.
+	history bool
+	// group is installed by Watch after the frontend has registered listeners.
+	group *soroi.QueriesHandle[snapshot]
+}
+
+// open starts a workspace or positions a companion history window beside its owner.
+func (g *Git) open(repo string, owner application.Window) {
+	options := application.WebviewWindowOptions{
+		Title: "Changes — " + filepath.Base(repo), URL: "/", Width: 650, Height: 716, MinWidth: 530, MinHeight: 560,
+		BackgroundColour: application.NewRGB(250, 250, 252),
+	}
+	if owner != nil {
+		options.Title = "History — " + filepath.Base(repo)
+		options.URL = "/?history=1"
+		options.Width, options.MinWidth = 460, 400
+		x, y := owner.Position()
+		if screen, err := owner.GetScreen(); err == nil && screen != nil {
+			area := screen.WorkArea
+			x = max(area.X, min(x, area.X+area.Width-owner.Width()-options.Width-20))
+			owner.SetPosition(x, y)
+			options.InitialPosition = application.WindowXY
+			options.X = min(x+owner.Width()+20, area.X+area.Width-options.Width)
+			options.Y = y
+		}
+	}
+	w := g.app.Window.NewWithOptions(options)
+	g.mu.Lock()
+	g.windows[w.ID()] = &pane{window: w, repo: repo, history: owner != nil}
+	g.mu.Unlock()
+	w.OnWindowEvent(events.Common.WindowClosing, func(*application.WindowEvent) {
+		g.mu.Lock()
+		p := g.windows[w.ID()]
+		delete(g.windows, w.ID())
+		g.mu.Unlock()
+		if p != nil && p.group != nil {
+			p.group.Close()
+		}
 	})
 }
 
-// release stops forwarding updates when the native window closes.
-func (d *Disk) release(id uint) {
-	d.mu.Lock()
-	defer d.mu.Unlock()
-	if group := d.watches[id]; group != nil {
-		group.Close()
+// caller resolves the native window identity rather than accepting a path from JavaScript.
+func (g *Git) caller(ctx context.Context) (*pane, error) {
+	w, ok := ctx.Value(application.WindowKey).(application.Window)
+	if !ok {
+		return nil, errors.New("missing window")
 	}
-	delete(d.watches, id)
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	p := g.windows[w.ID()]
+	if p == nil {
+		return nil, errors.New("window closed")
+	}
+	copy := *p
+	return &copy, nil
 }
 
-// folder resolves a registered directory without accepting arbitrary webview paths.
-func (d *Disk) folder(id int) (string, error) {
-	d.mu.Lock()
-	defer d.mu.Unlock()
-	if id < 0 || id >= len(d.folders) {
-		return "", errors.New("unknown folder")
-	}
-	return d.folders[id], nil
-}
-
-// Folders lists display names for the two samples and user-selected locations.
-func (d *Disk) Folders() []string {
-	d.mu.Lock()
-	defer d.mu.Unlock()
-	names := make([]string, len(d.folders))
-	for i, folder := range d.folders {
-		names[i] = filepath.Base(folder)
-	}
-	return names
-}
-
-// Choose opens the native directory picker. Cancellation leaves the current selection intact.
-func (d *Disk) Choose() (int, error) {
-	path, err := d.app.Dialog.OpenFile().CanChooseFiles(false).CanChooseDirectories(true).PromptForSingleSelection()
-	if path == "" || err != nil {
-		return -1, err
-	}
-	d.mu.Lock()
-	defer d.mu.Unlock()
-	if i := slices.Index(d.folders, path); i >= 0 {
-		return i, nil
-	}
-	d.folders = append(d.folders, path)
-	return len(d.folders) - 1, nil
-}
-
-// NewWindow starts another independent view backed by the same query cache.
-func (d *Disk) NewWindow(id int) error {
-	if _, err := d.folder(id); err != nil {
+// Choose opens a separate workspace for a local repository selected by the user.
+func (g *Git) Choose(ctx context.Context) error {
+	path, err := g.app.Dialog.OpenFile().CanChooseFiles(false).CanChooseDirectories(true).PromptForSingleSelection()
+	if err != nil || path == "" {
 		return err
 	}
-	d.open(id)
-	return nil
-}
-
-// Watch replaces the caller's group and routes snapshots to its new listener.
-func (d *Disk) Watch(ctx context.Context, id int, token string) error {
-	folder, err := d.folder(id)
+	root, err := rootPath(ctx, path)
 	if err != nil {
 		return err
 	}
-	window, ok := ctx.Value(application.WindowKey).(application.Window)
-	if !ok {
-		return errors.New("missing window")
+	if _, err = g.backend.readStatus(ctx, root); err != nil {
+		return err
 	}
-	d.mu.Lock()
-	defer d.mu.Unlock()
-	old, open := d.watches[window.ID()]
-	if !open {
-		return errors.New("window closed")
+	g.open(root, nil)
+	return nil
+}
+
+// History opens another native window on the same working tree.
+func (g *Git) History(ctx context.Context) error {
+	p, err := g.caller(ctx)
+	if err != nil {
+		return err
 	}
-	if old != nil {
-		old.Close()
+	g.open(p.repo, p.window)
+	return nil
+}
+
+// Watch starts the subscription only after React is listening for snapshots.
+func (g *Git) Watch(ctx context.Context, token string) (string, error) {
+	p, err := g.caller(ctx)
+	if err != nil {
+		return "", err
 	}
-	group := d.backend.watch(folder)
-	d.watches[window.ID()] = group
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	current := g.windows[p.window.ID()]
+	if current == nil {
+		return "", errors.New("window closed")
+	}
+	if current.group != nil {
+		current.group.Close()
+	}
+	group := g.backend.watch(p.repo, p.history)
+	current.group = group
 	go func() {
-		var sequence uint64
+		var seq uint64
 		for state := range group.Updates() {
-			sequence++
-			d.app.Event.Emit("report:"+token, state, sequence)
+			seq++
+			p.window.EmitEvent("git:"+token, state, seq)
 		}
 	}()
-	return nil
+	return filepath.Base(p.repo), nil
 }
 
-// Refresh requests one post-invalidation scan for the active folder.
-func (d *Disk) Refresh(ctx context.Context, id int) error {
-	path, err := d.folder(id)
+// Refresh reloads observed queries after an external Git command.
+func (g *Git) Refresh(ctx context.Context) error {
+	p, err := g.caller(ctx)
 	if err != nil {
 		return err
 	}
-	_, err = d.backend.client.InvalidateAndWait(ctx, path)
+	_, err = g.backend.client.InvalidateAndWait(ctx, []any{p.repo + "/status", p.repo + "/index", p.repo + "/history"})
 	return err
 }
 
-// Generate reports a successful write separately from a failed refresh.
-func (d *Disk) Generate(ctx context.Context, id int) (string, error) {
-	path, err := d.folder(id)
+// Apply checks the displayed version and publishes only refresh receipts to sibling windows.
+// The file list and commits always come from each window's own subscription.
+func (g *Git) Apply(ctx context.Context, verb, path, message, version string) error {
+	p, err := g.caller(ctx)
 	if err != nil {
-		return "", err
+		return err
 	}
-	result, err := d.backend.generate.Mutate(ctx, path)
+	if p.history || p.group == nil {
+		return errors.New("open the workspace to edit the index")
+	}
+	seen := p.group.Snapshot()
+	if seen.Version != version {
+		return errors.New("repository changed, refresh and review again")
+	}
+	op := operation{repo: p.repo, verb: verb, path: path, message: message, seen: seen}
+	result, err := g.backend.write.Mutate(ctx, op)
 	if err != nil {
-		return "", err
+		return err
 	}
+	notice := *result.Data
 	if result.SyncErr != nil {
-		return "File created. Refresh failed. Retry the scan.", nil
+		notice.Warning = "Git succeeded. Refresh to retry the failed reads."
 	}
-	return "Added 100 MB to Studio", nil
-}
-
-// Simulate toggles the shared failure and refreshes observed folders in every window.
-func (d *Disk) Simulate(enabled bool) error {
-	d.backend.fail.Store(enabled)
-	d.app.Event.Emit("simulation", enabled)
-	return d.backend.client.Invalidate(soroi.QueryFilter{}, soroi.InvalidateOptions{RefetchAfterLoad: true})
-}
-
-// Simulating initializes a newly opened window's failure switch.
-func (d *Disk) Simulating() bool { return d.backend.fail.Load() }
-
-// trace keeps diagnostics independent of the report update stream.
-func (d *Disk) trace(events <-chan soroi.Event) {
-	for e := range events {
-		if e.Kind == soroi.EventClientClosed {
-			return
+	g.mu.Lock()
+	targets := []application.Window{}
+	for _, other := range g.windows {
+		if other.repo == p.repo {
+			targets = append(targets, other.window)
 		}
-		stats := d.backend.client.Stats()
-
-		label := e.Kind.String()
-		if e.Kind == soroi.EventLoadFinished {
-			label = "success"
-			if e.Err != nil {
-				label = "failed"
-			}
-		}
-		d.app.Event.Emit("trace", map[string]any{
-			"seq": e.Sequence, "time": e.Time.Format("15:04:05"), "kind": label,
-			"key": filepath.Base(fmt.Sprint(e.Key)), "ms": float64(e.Duration.Microseconds()) / 1000,
-			"hits": stats.CacheHits, "merged": stats.MergedRequests, "retries": stats.Retries,
-			"reads": stats.CacheHits + stats.CacheMisses, "scans": d.backend.scans.Load(),
-		})
 	}
+	g.mu.Unlock()
+	for _, target := range targets {
+		target.EmitEvent("refreshed", verb, notice)
+	}
+	return nil
 }

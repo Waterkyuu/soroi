@@ -1,5 +1,5 @@
 {
-  "name": "soroi-disk-inspector",
+  "name": "soroi-git",
   "private": true,
   "type": "module",
   "packageManager": "pnpm@11.10.0",

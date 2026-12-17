@@ -219,13 +219,13 @@ En el [editor de formas de onda](./examples/next/), selecciona el intervalo de 4
 
 [Ver con sonido](./assets/soroi-next.mp4)
 
-### Servicio local en Go
+### Servidor local en Go
 
-<sub>Wails v3.1.0 conecta la interfaz React 19 con el servicio local en Go.</sub>
+<sub>Wails v3.1.0 conecta dos ventanas de React 19 con un servicio en Go dentro del mismo proceso de escritorio.</sub>
 
-Disk Inspector conecta una interfaz React con un servicio local en Go a través de Wails. Cinco paneles comparten un recorrido del directorio. Al abrir una segunda ventana y añadir un archivo de 100 MB, basta otro recorrido para actualizar ambas ventanas.
+En el [cliente Git](./examples/wails/), prepara `shortcuts.ts` en la ventana izquierda. La derecha muestra **2 staged** sin cambiar el historial. Pulsa **Commit staged (2)**. La lista de cambios se vacía, el nuevo commit encabeza el historial y ambas ventanas muestran el mismo HEAD.
 
-![Disk Inspector actualiza dos ventanas con un solo recorrido adicional](./assets/soroi-wails.gif)
+![Dos ventanas comparten el estado de Git y se actualizan tras el commit](./assets/soroi-wails.gif)
 
 ### MCP
 

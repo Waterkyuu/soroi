@@ -1,33 +1,35 @@
-# Disk Inspector
+# Local Go Server
 
-Five panels ask for the same folder. The first window walks the disk once. A second window reuses the report. Add a file in either window and both update after one more walk.
+Soroi Git opens a working tree and its commit history in separate Wails windows. Both windows subscribe to the same Git status. Stage a file and the counts change in both windows. Commit it and the new HEAD appears in both without a manual refresh.
 
-![Disk Inspector showing shared scans, cache hits, a write and three retries](../../assets/soroi-wails.gif)
+![Staging a shortcut and committing both files updates Changes and History](../../assets/soroi-wails.gif)
 
-[Watch the 24-second recording](../../assets/soroi-wails.mp4) · [English guide](../../docs/wails.en-US.md) · [简体中文](../../docs/wails.zh-CN.md)
+[Watch the recording](../../assets/soroi-wails.mp4) · [English guide](../../docs/wails.en-US.md) · [简体中文](../../docs/wails.zh-CN.md)
 
 ## Run
 
-Use Go 1.26+, Node.js 24, pnpm 11 and the system build dependencies for Wails v3. Run from the repository root.
+Install Git 2.28 or later, Go 1.26 or later, Node.js 24, pnpm 11 and the native Wails v3 build dependencies. Run from the repository root.
 
 ```sh
 pnpm --dir examples/wails/frontend install --frozen-lockfile
 pnpm --dir examples/wails/frontend start
 ```
 
-Choose **Play demo** to replay the recording. The **soroi Inspector** bar shows five queries, four merged requests and one disk scan at startup. Watch the disk scan count stay flat when returning to Studio. The report grows from 704 MB to 804 MB and remains visible through three simulated retries.
+The application creates a temporary Git repository named `soundboard` with four commits. The Go service runs inside the Wails process. It needs no HTTP server or remote repository.
 
-For a manual test, restart, click **New window** in Studio and select **Add 100 MB** once. Both windows should show 804 MB after two scans in total. **Fail scans** affects all windows. Select **Restore scans** to resume normal reads.
+1. Click **Open history**. The new window shows one staged and one unstaged file.
+2. Click **Stage** beside `shortcuts.ts`. The right window shows two staged files. The log stays unchanged.
+3. Review **Staged diff**, enter `Enable track crossfade` and click **Commit staged (2)**. The left window shows a clean tree. The right window shows the new commit at the top. Both show the same short hash.
 
-**Select folder** opens a read-only view of a local directory. The Go backend only writes to its private Studio sample. File sizes are logical lengths. The app removes both temporary sample directories on normal exit.
+The footer lists the queries that actually refreshed after the last write. **Unstage** keeps the working copy intact. Use the folder button to open a trusted local repository with an existing commit. Actions there modify its real index and history. Only the sample is removed on normal exit. Use the refresh button after external edits.
 
-## Follow the data
+## Implementation and tests
 
-- [scan.go](scan.go) collects metadata and builds an immutable report.
-- [inspector.go](inspector.go) groups subscriptions by folder and refreshes the affected key after a mutation.
-- [service.go](service.go) owns window subscriptions and forwards snapshots and diagnostic events to [React](frontend/app.tsx).
+- [Git commands](git.go) read the working tree, index and recent history.
+- [Query groups and mutations](repository.go) share status by repository path and refresh history only after a commit.
+- [Window service](service.go) forwards snapshots to each React view and closes subscriptions with their windows.
 
-Build the webview before testing the Go module because the application embeds its assets.
+Build the embedded frontend before testing. The [tests](repository_test.go) run Git in temporary directories.
 
 ```sh
 pnpm --dir examples/wails/frontend build

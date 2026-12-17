@@ -219,13 +219,13 @@ Go 저장소 6개와 Rust 저장소 6개를 모니터링합니다. 시작할 때
 
 [소리와 함께 보기](./assets/soroi-next.mp4)
 
-### 로컬 Go 서비스
+### 로컬 Go 서버
 
-<sub>Wails v3.1.0으로 React 19 화면과 로컬 Go 서비스를 연결했습니다.</sub>
+<sub>Wails v3.1.0으로 두 React 19 창을 같은 데스크톱 프로세스의 Go 서비스에 연결합니다.</sub>
 
-Disk Inspector의 패널 5개가 폴더를 한 번 스캔한 결과를 공유합니다. 두 번째 창을 열고 100MB 파일을 추가하면 한 번만 더 스캔해 두 창을 갱신합니다.
+[Git 클라이언트](./examples/wails/) 왼쪽에서 `shortcuts.ts`를 스테이징하면 오른쪽에 **2 staged**가 표시되고 커밋 기록은 그대로 유지됩니다. **Commit staged (2)** 를 누르면 변경 목록이 비워지고 기록 맨 위에 새 커밋이 나타납니다. 두 창에 같은 HEAD가 표시됩니다.
 
-![한 번의 추가 스캔으로 두 창을 갱신하는 Disk Inspector](./assets/soroi-wails.gif)
+![Git 상태를 공유하는 두 창에서 커밋 후 변경 목록과 기록이 함께 갱신되는 모습](./assets/soroi-wails.gif)
 
 ### MCP
 
