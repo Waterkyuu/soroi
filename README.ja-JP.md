@@ -1,7 +1,5 @@
 <div align="center">
-  <img src="./assets/soroi-ribbon.png" alt="Soroi" width="160" />
-
-  <h1>Soroi</h1>
+  <h1><img src="./assets/soroi-ocean.webp" width="100%" alt="soroi"/></h1>
   <p lang="ja"><em>揃い（そろい）</em></p>
 
   <p><strong>データ取得、リクエストの重複排除、キャッシュの読み書き、リトライ、自動バッチ処理を管理</strong></p>

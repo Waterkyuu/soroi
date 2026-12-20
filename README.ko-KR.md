@@ -1,7 +1,5 @@
 <div align="center">
-  <img src="./assets/soroi-ribbon.png" alt="Soroi" width="160" />
-
-  <h1>Soroi</h1>
+  <h1><img src="./assets/soroi-ocean.webp" width="100%" alt="soroi"/></h1>
   <p lang="ja"><em>揃い（そろい）</em></p>
 
   <p><strong>데이터 조회, 중복 요청 제거, 캐시 읽기와 쓰기, 재시도, 자동 일괄 처리를 관리합니다</strong></p>
