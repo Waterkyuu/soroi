@@ -17,8 +17,6 @@
   <p><a href="#기능">기능</a> · <a href="#설치">설치</a></p>
 </div>
 
-![터미널에서 실행한 성능 테스트](./assets/soroi-benchmark-console.gif)
-
 ## 설치
 
 ```sh

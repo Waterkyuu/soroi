@@ -17,8 +17,6 @@
   <p><a href="#fonctionnalités">Fonctionnalités</a> · <a href="#installation">Installation</a></p>
 </div>
 
-![Console de mesure des performances](./assets/soroi-benchmark-console.gif)
-
 ## Installation
 
 ```sh

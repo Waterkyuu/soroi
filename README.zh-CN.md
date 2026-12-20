@@ -17,8 +17,6 @@
   <p><a href="#功能">功能</a> · <a href="#安装">安装</a></p>
 </div>
 
-![性能压测终端](./assets/soroi-benchmark-console.gif)
-
 ## 安装
 
 ```sh

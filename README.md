@@ -17,8 +17,6 @@
   <p><a href="#features">Features</a> · <a href="#install">Install</a></p>
 </div>
 
-![Performance console](./assets/soroi-benchmark-console.gif)
-
 ## Install
 
 ```sh

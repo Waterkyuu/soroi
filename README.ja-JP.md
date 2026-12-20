@@ -17,8 +17,6 @@
   <p><a href="#機能">機能</a> · <a href="#インストール">インストール</a></p>
 </div>
 
-![パフォーマンス測定用のターミナル画面](./assets/soroi-benchmark-console.gif)
-
 ## インストール
 
 ```sh
