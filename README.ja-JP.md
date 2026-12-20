@@ -1,7 +1,5 @@
 <div align="center">
-  <img src="./assets/soroi-ribbon.png" alt="Soroi" width="160" />
-
-  <h1>Soroi</h1>
+  <h1><img src="./assets/soroi-ocean.webp" width="100%" alt="soroi"/></h1>
   <p lang="ja"><em>揃い（そろい）</em></p>
 
   <p><strong>データ取得、リクエストの重複排除、キャッシュの読み書き、リトライ、自動バッチ処理を管理</strong></p>
@@ -16,8 +14,6 @@
   <p><a href="./README.md">English</a> · <a href="./README.zh-CN.md">简体中文</a> · <strong>日本語</strong> · <a href="./README.ko-KR.md">한국어</a> · <a href="./README.es-ES.md">Español</a> · <a href="./README.fr-FR.md">Français</a></p>
   <p><a href="#機能">機能</a> · <a href="#インストール">インストール</a></p>
 </div>
-
-![パフォーマンス測定用のターミナル画面](./assets/soroi-benchmark-console.gif)
 
 ## インストール
 

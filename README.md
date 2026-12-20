@@ -1,7 +1,5 @@
 <div align="center">
-  <img src="./assets/soroi-ribbon.png" alt="Soroi" width="160" />
-
-  <h1>Soroi</h1>
+  <h1><img src="./assets/soroi-ocean.webp" width="100%" alt="soroi"/></h1>
   <p lang="ja"><em>揃い（そろい）</em></p>
 
   <p><strong>Manage data queries, request deduplication, cache reads and writes, retries, and automatic batching</strong></p>
@@ -16,8 +14,6 @@
   <p><strong>English</strong> · <a href="./README.zh-CN.md">简体中文</a> · <a href="./README.ja-JP.md">日本語</a> · <a href="./README.ko-KR.md">한국어</a> · <a href="./README.es-ES.md">Español</a> · <a href="./README.fr-FR.md">Français</a></p>
   <p><a href="#features">Features</a> · <a href="#install">Install</a></p>
 </div>
-
-![Performance console](./assets/soroi-benchmark-console.gif)
 
 ## Install
 

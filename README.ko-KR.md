@@ -1,7 +1,5 @@
 <div align="center">
-  <img src="./assets/soroi-ribbon.png" alt="Soroi" width="160" />
-
-  <h1>Soroi</h1>
+  <h1><img src="./assets/soroi-ocean.webp" width="100%" alt="soroi"/></h1>
   <p lang="ja"><em>揃い（そろい）</em></p>
 
   <p><strong>데이터 조회, 중복 요청 제거, 캐시 읽기와 쓰기, 재시도, 자동 일괄 처리를 관리합니다</strong></p>
@@ -16,8 +14,6 @@
   <p><a href="./README.md">English</a> · <a href="./README.zh-CN.md">简体中文</a> · <a href="./README.ja-JP.md">日本語</a> · <strong>한국어</strong> · <a href="./README.es-ES.md">Español</a> · <a href="./README.fr-FR.md">Français</a></p>
   <p><a href="#기능">기능</a> · <a href="#설치">설치</a></p>
 </div>
-
-![터미널에서 실행한 성능 테스트](./assets/soroi-benchmark-console.gif)
 
 ## 설치
 

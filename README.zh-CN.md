@@ -1,7 +1,5 @@
 <div align="center">
-  <img src="./assets/soroi-ribbon.png" alt="Soroi" width="160" />
-
-  <h1>Soroi</h1>
+  <h1><img src="./assets/soroi-ocean.webp" width="100%" alt="soroi"/></h1>
   <p lang="ja"><em>[揃い（そろい）]</em></p>
 
   <p><strong>管理数据查询、请求去重、缓存读写、重试与自动批处理</strong></p>
@@ -16,8 +14,6 @@
   <p><a href="./README.md">English</a> · <strong>简体中文</strong> · <a href="./README.ja-JP.md">日本語</a> · <a href="./README.ko-KR.md">한국어</a> · <a href="./README.es-ES.md">Español</a> · <a href="./README.fr-FR.md">Français</a></p>
   <p><a href="#功能">功能</a> · <a href="#安装">安装</a></p>
 </div>
-
-![性能压测终端](./assets/soroi-benchmark-console.gif)
 
 ## 安装
 

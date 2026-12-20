@@ -1,7 +1,5 @@
 <div align="center">
-  <img src="./assets/soroi-ribbon.png" alt="Soroi" width="160" />
-
-  <h1>Soroi</h1>
+  <h1><img src="./assets/soroi-ocean.webp" width="100%" alt="soroi"/></h1>
   <p lang="ja"><em>揃い（そろい）</em></p>
 
   <p><strong>Gestiona consultas, deduplicación de solicitudes, lecturas y escrituras en caché, reintentos y procesamiento automático por lotes</strong></p>
@@ -16,8 +14,6 @@
   <p><a href="./README.md">English</a> · <a href="./README.zh-CN.md">简体中文</a> · <a href="./README.ja-JP.md">日本語</a> · <a href="./README.ko-KR.md">한국어</a> · <strong>Español</strong> · <a href="./README.fr-FR.md">Français</a></p>
   <p><a href="#funciones">Funciones</a> · <a href="#instalación">Instalación</a></p>
 </div>
-
-![Consola de pruebas de rendimiento](./assets/soroi-benchmark-console.gif)
 
 ## Instalación
 
