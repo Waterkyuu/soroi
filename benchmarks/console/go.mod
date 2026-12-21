@@ -3,7 +3,7 @@ module github.com/Waterkyuu/soroi/benchmarks/console
 go 1.26.0
 
 require (
-	charm.land/bubbletea/v2 v2.3.0
+	charm.land/bubbletea/v2 v2.4.1
 	github.com/Waterkyuu/soroi v0.0.0
 	github.com/charmbracelet/x/ansi v0.12.1
 	github.com/waterkyuu/go-intl v0.2.0
