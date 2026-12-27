@@ -1,10 +1,11 @@
 import { defineConfig } from "astro/config";
 import starlight from "@astrojs/starlight";
+import { docsUrl } from "./scripts/site.mts";
 import { locales } from "./src/locales";
 
 export default defineConfig({
-	site: "https://waterkyuu.github.io",
-	base: "/soroi",
+	site: docsUrl.origin,
+	base: docsUrl.pathname,
 	trailingSlash: "always",
 	outDir: "./build",
 	publicDir: "../assets",
@@ -19,7 +20,7 @@ export default defineConfig({
 					tag: "meta",
 					attrs: {
 						property: "og:image",
-						content: "https://waterkyuu.github.io/soroi/soroi-ribbon.png",
+						content: new URL("soroi-ribbon.png", docsUrl).href,
 					},
 				},
 				{ tag: "meta", attrs: { property: "og:image:alt", content: "soroi logo" } },
@@ -27,7 +28,7 @@ export default defineConfig({
 					tag: "meta",
 					attrs: {
 						name: "twitter:image",
-						content: "https://waterkyuu.github.io/soroi/soroi-ribbon.png",
+						content: new URL("soroi-ribbon.png", docsUrl).href,
 					},
 				},
 				{ tag: "meta", attrs: { name: "twitter:image:alt", content: "soroi logo" } },

@@ -5,6 +5,12 @@ import path from "node:path";
 import { gunzipSync } from "node:zlib";
 import { chapters } from "../scripts/prepare-docs.mts";
 
+// Check the public URLs independently of the website configuration.
+const site =
+	process.env.CF_PAGES === "1"
+		? "https://soroi.waterkyuu.com/"
+		: "https://waterkyuu.github.io/soroi/";
+const base = new URL(site).pathname;
 const build = path.resolve("build");
 const pagesPerLanguage = chapters.length + 1;
 
@@ -25,12 +31,9 @@ async function assertDestination(destination: string, currentFile: string) {
 		destination.startsWith("mailto:")
 	)
 		return;
-	const url = new URL(
-		destination,
-		"https://waterkyuu.github.io/soroi/" + path.relative(build, currentFile),
-	);
-	assert.ok(url.pathname.startsWith("/soroi/"), `Link escaped the repository base: ${destination}`);
-	let relative = decodeURIComponent(url.pathname.slice("/soroi/".length));
+	const url = new URL(destination, site + path.relative(build, currentFile));
+	assert.ok(url.pathname.startsWith(base), `Link escaped the repository base: ${destination}`);
+	let relative = decodeURIComponent(url.pathname.slice(base.length));
 	if (relative.endsWith("/") || !relative) relative += "index.html";
 	const content = await readFile(path.join(build, relative), "utf8");
 	if (url.hash) {
@@ -47,8 +50,8 @@ test("every published page has server-rendered content and working internal link
 	assert.match(chinese, /<html\b[^>]*lang="zh-CN"/);
 	assert.ok(chinese.includes("Go 查询，简单一点。"));
 	for (const slug of ["queries", "query-options", "batching", "execution", "observability"]) {
-		assert.ok(english.includes(`href="/soroi/docs/${slug}/"`));
-		assert.ok(chinese.includes(`href="/soroi/zh-CN/docs/${slug}/"`));
+		assert.ok(english.includes(`href="${base}docs/${slug}/"`));
+		assert.ok(chinese.includes(`href="${base}zh-CN/docs/${slug}/"`));
 	}
 	const files = await htmlFiles(build);
 	assert.equal(
@@ -96,7 +99,12 @@ test("content pages publish distinct localized metadata and a usable sharing ima
 			const title = html.match(/<title>([^<]+)<\/title>/)?.[1];
 			assert.ok(title && title !== "soroi | soroi", `Missing descriptive title: ${prefix}${route}`);
 			const metadata = [...html.matchAll(/<meta\b[^>]*>/g)].map((match) => match[0]);
-			assert.match(html, /<link\b[^>]*rel="shortcut icon"[^>]*href="\/soroi\/soroi-ribbon\.png"/);
+			assert.ok(
+				html
+					.match(/<link\b[^>]*rel="shortcut icon"[^>]*>/)?.[0]
+					.includes(`href="${base}soroi-ribbon.png"`),
+			);
+			assert.ok(html.includes(`rel="canonical" href="${site}${prefix}${route}"`));
 			const descriptionTags = metadata.filter((tag) => tag.includes('name="description"'));
 			assert.equal(descriptionTags.length, 1);
 			const description = descriptionTags[0].match(/content="([^"]+)"/)?.[1];
@@ -108,9 +116,7 @@ test("content pages publish distinct localized metadata and a usable sharing ima
 			for (const attribute of ['property="og:image"', 'name="twitter:image"']) {
 				const images = metadata.filter((tag) => tag.includes(attribute));
 				assert.equal(images.length, 1);
-				assert.ok(
-					images[0].includes('content="https://waterkyuu.github.io/soroi/soroi-ribbon.png"'),
-				);
+				assert.ok(images[0].includes(`content="${site}soroi-ribbon.png"`));
 			}
 			const cards = metadata.filter((tag) => tag.includes('name="twitter:card"'));
 			assert.equal(cards.length, 1);
@@ -150,7 +156,7 @@ test("Pagefind publishes localized documentation search without a Go source inde
 	for (const fragment of fragments) {
 		assert.ok(fragment.url.startsWith("/") && !fragment.url.includes("business-benchmarks"));
 		assert.ok(fragment.content.length > 0);
-		const url = `/soroi${fragment.url}`;
+		const url = `${base}${fragment.url.slice(1)}`;
 		await assertDestination(url, path.join(build, "index.html"));
 		for (const { id } of fragment.anchors) {
 			await assertDestination(`${url}#${encodeURIComponent(id)}`, path.join(build, "index.html"));
@@ -200,8 +206,8 @@ test("language menus link to the equivalent page in both locales without a nativ
 			for (const [, menu] of menus) {
 				assert.ok(!menu.includes("<select"));
 				assert.ok(menu.includes("<summary"));
-				assert.ok(menu.includes(`href="/soroi/${route}"`));
-				assert.ok(menu.includes(`href="/soroi/zh-CN/${route}"`));
+				assert.ok(menu.includes(`href="${base}${route}"`));
+				assert.ok(menu.includes(`href="${base}zh-CN/${route}"`));
 				assert.equal([...menu.matchAll(/aria-current="true"/g)].length, 1);
 				assert.ok(menu.includes(`lang="${prefix ? "zh-CN" : "en"}" aria-current="true"`));
 			}
@@ -251,14 +257,14 @@ test("feature guides are discoverable in the sidebar and render the maintained A
 			["batching", ["NewBatcher", "LoadMany", "MaxBatchSize", "ErrBatchResultMissing"]],
 			["performance-console", ["B/op", "benchmarks/console", "Fetch"]],
 		] as const) {
-			const route = `/soroi/${prefix}docs/${slug}/`;
+			const route = `${base}${prefix}docs/${slug}/`;
 			assert.ok(queries.includes(`href="${route}"`), `Missing ${locale} ${slug} sidebar link`);
 			const guide = await readFile(path.join(build, prefix, `docs/${slug}/index.html`), "utf8");
 			for (const declaration of declarations)
 				assert.ok(guide.includes(declaration), `${slug} missing ${declaration}`);
 			assert.ok(guide.includes(`docs/${slug}.${locale === "en" ? "en-US" : "zh-CN"}.md`));
 			if (slug === "performance-console") {
-				assert.ok(guide.includes('src="/soroi/soroi-benchmark-console.gif"'));
+				assert.ok(guide.includes(`src="${base}soroi-benchmark-console.gif"`));
 				assert.match(
 					guide,
 					/href="https:\/\/github.com\/Waterkyuu\/soroi\/tree\/[^" ]+\/benchmarks\/console\/"/,
@@ -284,16 +290,16 @@ test("both sidebars group feature guides and exclude example and command tutoria
 			"",
 		);
 		const sidebar = [...navigation.matchAll(/<nav\b[^>]*>([\s\S]*?)<\/nav>/g)].find((match) =>
-			match[1].includes(`/soroi/${prefix}docs/queries/`),
+			match[1].includes(`${base}${prefix}docs/queries/`),
 		);
 		assert.ok(sidebar);
 		const links = [...sidebar[1].matchAll(/href="([^" ]+)"/g)]
 			.map((match) => match[1])
-			.filter((href) => href.startsWith(`/soroi/${prefix}docs/`));
+			.filter((href) => href.startsWith(`${base}${prefix}docs/`));
 		assert.equal(links.length, chapters.length);
 		for (const chapter of chapters) {
 			const slug = chapter.id === "getting-started" ? "" : `${chapter.id}/`;
-			assert.ok(links.includes(`/soroi/${prefix}docs/${slug}`));
+			assert.ok(links.includes(`${base}${prefix}docs/${slug}`));
 		}
 		const groups = prefix
 			? ["查询与订阅", "缓存与写入", "失效与刷新", "跨实例共享", "并发控制与可观测性"]

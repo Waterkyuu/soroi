@@ -1,6 +1,7 @@
 import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { docsUrl } from "./site.mts";
 
 export interface Chapter {
 	id: string;
@@ -213,11 +214,11 @@ export function prepareMarkdown(
 	// Keep repository-only benchmark references out of the published guides.
 	const body = source
 		.replace(/^- \[[^\n]+\]\(business-benchmarks\.(?:en-US|zh-CN)\.md\)[^\n]*(?:\n|$)/gm, "")
-		.replace(/\]\(\.\.\/assets\/([a-z0-9-]+\.gif)\)/g, "](/soroi/$1)")
+		.replace(/\]\(\.\.\/assets\/([a-z0-9-]+\.gif)\)/g, `](${docsUrl.pathname}$1)`)
 		.replace(/^# .+\n*/, "")
 		.replace(/^\[(?:English|简体中文)\].*$/gm, "")
 		.replace(/\]\(([^)]+)\.(?:en-US|zh-CN)\.md(#[^)]*)?\)/g, (_, name, anchor) => {
-			const prefix = locale === "en" ? "/soroi/docs/" : "/soroi/zh-CN/docs/";
+			const prefix = docsUrl.pathname + (locale === "en" ? "docs/" : "zh-CN/docs/");
 			const route = name === "getting-started" ? "" : `${name}/`;
 			return `](${prefix}${route}${anchor ?? ""})`;
 		})
