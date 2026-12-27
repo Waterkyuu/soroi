@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { chapters, prepareMarkdown } from "./prepare-docs.mts";
 
 test("both languages retain code and resolve repository links for the website", () => {
+	const base = process.env.CF_PAGES === "1" ? "/" : "/soroi/";
 	const source =
 		"# Guide\n\n[English](queries.en-US.md) · [缓存](cache.zh-CN.md)\n\n[Cache](cache.en-US.md#expiry)\n[Test](../e2e/query_lifecycle_test.go)\n[Console](../benchmarks/console/)\n![Replay](../assets/soroi-benchmark-console.gif)\n```go\nsoroi.Get[User](client, key)\n```\n";
 	for (const locale of ["zh-CN", "en"]) {
@@ -11,14 +12,14 @@ test("both languages retain code and resolve repository links for the website", 
 		assert.ok(!result.includes("# Guide"));
 		assert.ok(!result.includes("[English]"));
 		assert.ok(
-			result.includes(`[Cache](/soroi/${locale === "en" ? "" : "zh-CN/"}docs/cache/#expiry)`),
+			result.includes(`[Cache](${base}${locale === "en" ? "" : "zh-CN/"}docs/cache/#expiry)`),
 		);
 		assert.match(
 			result,
 			/https:\/\/github.com\/Waterkyuu\/soroi\/blob\/main\/e2e\/query_lifecycle_test.go/,
 		);
 		assert.ok(result.includes("soroi.Get[User](client, key)"));
-		assert.ok(result.includes("![Replay](/soroi/soroi-benchmark-console.gif)"));
+		assert.ok(result.includes(`![Replay](${base}soroi-benchmark-console.gif)`));
 		assert.ok(
 			result.includes(
 				"[Console](https://github.com/Waterkyuu/soroi/tree/main/benchmarks/console/)",
