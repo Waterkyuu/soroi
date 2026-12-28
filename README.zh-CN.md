@@ -1,6 +1,6 @@
 <div align="center">
   <h1><img src="./assets/soroi-ocean.webp" width="100%" alt="soroi"/></h1>
-  <p lang="ja"><em>[揃い（そろい）]</em></p>
+  <p lang="ja"><em>揃い（そろい）</em></p>
 
   <p><strong>管理数据查询、请求去重、缓存读写、重试与自动批处理</strong></p>
   <p>面向 Go 1.22 及以上版本的类型安全查询客户端，核心库零外部依赖</p>
