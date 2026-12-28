@@ -40,22 +40,46 @@
 
 	<svg viewBox="0 0 1440 620" preserveAspectRatio="none">
 		<defs>
-			<path id="ribbon-back" pathLength="1" d="M-125 428 C280 873 -115 127 34 25 C179 -74 128 433 270 383 S251 -164 681 131" />
+			<path
+				id="ribbon-back"
+				pathLength="1"
+				d="M-125 428 C280 873 -115 127 34 25 C179 -74 128 433 270 383 S251 -164 681 131"
+			/>
 			<!-- Reveal the tapered face and its highlight along the same curve. -->
 			<mask id="ribbon-reveal">
-				<path pathLength="1" stroke="white" stroke-width="148" stroke-linecap="round" d="M-112 322 C137 531 181 102 318 28 S520 286 810 66" />
+				<path
+					pathLength="1"
+					stroke="white"
+					stroke-width="148"
+					stroke-linecap="round"
+					d="M-112 322 C137 531 181 102 318 28 S520 286 810 66"
+				/>
 			</mask>
 		</defs>
 		<g class="curves">
 			<g stroke="url(#ribbon-mist)" stroke-linecap="round">
 				<use href="#ribbon-back" stroke-width="108" filter="url(#ribbon-glow)" />
 				<use href="#ribbon-back" stroke-width="88" />
-				<use href="#ribbon-back" stroke="url(#ribbon-light)" stroke-width="18" transform="translate(-16 0)" filter="url(#ribbon-soft)" />
+				<use
+					href="#ribbon-back"
+					stroke="url(#ribbon-light)"
+					stroke-width="18"
+					transform="translate(-16 0)"
+					filter="url(#ribbon-soft)"
+				/>
 			</g>
 			<g mask="url(#ribbon-reveal)">
-				<path id="ribbon-fold" fill="url(#ribbon-sky)" d="M-110 282 C100 535 177 90 296 -3 C447 -121 510 325 805 68 C522 339 448 -35 330 54 C182 165 149 518 -110 367 Z" />
+				<path
+					id="ribbon-fold"
+					fill="url(#ribbon-sky)"
+					d="M-110 282 C100 535 177 90 296 -3 C447 -121 510 325 805 68 C522 339 448 -35 330 54 C182 165 149 518 -110 367 Z"
+				/>
 				<use href="#ribbon-fold" filter="url(#ribbon-glow)" />
-				<path fill="url(#ribbon-light)" filter="url(#ribbon-soft)" d="M-110 363 C158 492 163 130 320 32 C168 172 160 541 -110 363 M380 16 C496 39 542 262 804 68 C549 304 464 36 380 16" />
+				<path
+					fill="url(#ribbon-light)"
+					filter="url(#ribbon-soft)"
+					d="M-110 363 C158 492 163 130 320 32 C168 172 160 541 -110 363 M380 16 C496 39 542 262 804 68 C549 304 464 36 380 16"
+				/>
 			</g>
 		</g>
 	</svg>
@@ -77,11 +101,11 @@
 		z-index: -1;
 	}
 	.curves {
-		transform: scaleY(.94);
+		transform: scaleY(0.94);
 	}
 	@media (max-width: 600px) {
 		.curves {
-			transform: scale(1.48, .54);
+			transform: scale(1.48, 0.54);
 		}
 	}
 	@media (prefers-reduced-motion: no-preference) {
@@ -89,14 +113,18 @@
 		mask path {
 			/* Keep the next rounded dash beyond the tip during the reveal. */
 			stroke-dasharray: 1 2;
-			animation: draw 2.4s cubic-bezier(.42, 0, .32, 1) backwards;
+			animation: draw 2.4s cubic-bezier(0.42, 0, 0.32, 1) backwards;
 		}
 		mask path {
 			animation-delay: 240ms;
 		}
 	}
 	@keyframes draw {
-		from { stroke-dashoffset: 1; }
-		to { stroke-dashoffset: 0; }
+		from {
+			stroke-dashoffset: 1;
+		}
+		to {
+			stroke-dashoffset: 0;
+		}
 	}
 </style>

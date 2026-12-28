@@ -28,7 +28,17 @@ const { chinese = false } = Astro.props;
 const base = import.meta.env.BASE_URL;
 const docs = `${base}${chinese ? "zh-CN/" : ""}docs/`;
 const guides = chapters.filter((chapter) =>
-	["queries", "query-options", "batching", "cache", "shared-cache", "invalidation", "mutations", "execution", "observability"].includes(chapter.id),
+	[
+		"queries",
+		"query-options",
+		"batching",
+		"cache",
+		"shared-cache",
+		"invalidation",
+		"mutations",
+		"execution",
+		"observability",
+	].includes(chapter.id),
 );
 const features = [
 	{
@@ -46,7 +56,9 @@ const features = [
 		body: chinese
 			? "设置结果可复用多久。创建订阅时若数据已过期，页面可以先显示已有值，等待后台刷新。"
 			: "Set how long results stay fresh. When a view subscribes to stale data, it can display the cached value during the background refresh.",
-		href: chinese ? "cache/#新鲜期闲置回收与最大数据年龄" : "cache/#freshness-idle-eviction-and-maximum-age",
+		href: chinese
+			? "cache/#新鲜期闲置回收与最大数据年龄"
+			: "cache/#freshness-idle-eviction-and-maximum-age",
 		icon: "M20 7v5h-5M4 17v-5h5M6 7a7 7 0 0 1 11-2l3 3M4 16l3 3a7 7 0 0 0 11-2",
 	},
 	{
@@ -64,7 +76,11 @@ const features = [
 <div class="home">
 	<section class="home-intro" aria-labelledby="_top">
 		<HeroRibbon />
-		<div class="home-eyebrow">{chinese ? "开源 · Go 1.22+ · 核心库零依赖" : "Open source · Go 1.22+ · Zero core dependencies"}</div>
+		<div class="home-eyebrow">
+			{chinese
+				? "开源 · Go 1.22+ · 核心库零依赖"
+				: "Open source · Go 1.22+ · Zero core dependencies"}
+		</div>
 		<h1 id="_top">{chinese ? "Go 查询，简单一点。" : "Go queries, made simple."}</h1>
 		<p>
 			{chinese
@@ -72,43 +88,80 @@ const features = [
 				: "One client. Many data types. Build ambitious applications with shared caching, request deduplication, automatic batching, background refresh, and observability."}
 		</p>
 		<div class="home-actions">
-			<a class="home-button" href={docs}>{chinese ? "开始使用" : "Get started"}</a>
-			<a class="home-secondary" href="https://github.com/Waterkyuu/soroi">{chinese ? "查看 GitHub" : "View on GitHub"}</a>
+			<a class="home-button" href={docs}>
+				{chinese ? "开始使用" : "Get started"}
+			</a>
+			<a class="home-secondary" href="https://github.com/Waterkyuu/soroi">
+				{chinese ? "查看 GitHub" : "View on GitHub"}
+			</a>
 		</div>
 		<div class="install-snippet">
 			<Code code={'import "github.com/Waterkyuu/soroi"'} lang="go" frame="none" />
 		</div>
 	</section>
 
-	<section class="home-showcase" id="query-example" aria-label={chinese ? "查询示例" : "Query example"}>
+	<section
+		class="home-showcase"
+		id="query-example"
+		aria-label={chinese ? "查询示例" : "Query example"}
+	>
 		<div class="home-workspace">
 			<div class="home-editor">
 				<div class="home-editor-bar">
-					<div class="home-window-controls" aria-hidden="true"><i></i><i></i><i></i></div>
+					<div class="home-window-controls" aria-hidden="true">
+						<i></i>
+						<i></i>
+						<i></i>
+					</div>
 					<span>queries.go</span>
 					<span class="home-editor-language">Go</span>
 				</div>
 				<Code code={queryCode} lang="go" frame="none" />
 			</div>
 			<aside class="home-query-preview" aria-labelledby="snapshot-title">
-				<div class="home-snapshot-label" id="snapshot-title">{chinese ? "成功读取后的结果示意" : "Example after successful reads"}</div>
-				<div class="home-query-key"><strong>{chinese ? "同一个 Client" : "One Client"}</strong></div>
-				<div class="home-typed-result"><code>user</code><span>User</span></div>
-				<div class="home-typed-result"><code>orders</code><span>[]Order</span></div>
+				<div class="home-snapshot-label" id="snapshot-title">
+					{chinese ? "成功读取后的结果示意" : "Example after successful reads"}
+				</div>
+				<div class="home-query-key">
+					<strong>{chinese ? "同一个 Client" : "One Client"}</strong>
+				</div>
+				<div class="home-typed-result">
+					<code>user</code>
+					<span>User</span>
+				</div>
+				<div class="home-typed-result">
+					<code>orders</code>
+					<span>[]Order</span>
+				</div>
 				<div class="home-cache-hit">
 					<span>{chinese ? "再次读取 user:42" : "Read user:42 again"}</span>
 					<strong>{chinese ? "缓存命中" : "Cache hit"}</strong>
-					<p>{chinese ? "新鲜期内复用已有 User，不再调用 loadUser。" : "Reuse the fresh User without another loadUser call."}</p>
+					<p>
+						{chinese
+							? "新鲜期内复用已有 User，不再调用 loadUser。"
+							: "Reuse the fresh User without another loadUser call."}
+					</p>
 				</div>
 				<dl class="home-query-state">
-					<div><dt>{chinese ? "读取次数" : "Reads"}</dt><dd>3</dd></div>
-					<div><dt>Stats().Loads</dt><dd>2</dd></div>
-					<div><dt>Stats().CacheHits</dt><dd>1</dd></div>
+					<div>
+						<dt>{chinese ? "读取次数" : "Reads"}</dt>
+						<dd>3</dd>
+					</div>
+					<div>
+						<dt>Stats().Loads</dt>
+						<dd>2</dd>
+					</div>
+					<div>
+						<dt>Stats().CacheHits</dt>
+						<dd>1</dd>
+					</div>
 				</dl>
 			</aside>
 		</div>
 		<p class="home-showcase-note">
-			{chinese ? "片段沿用调用方的 ctx 和两个加载函数。" : "The snippet uses the caller’s ctx and two application loaders."}
+			{chinese
+				? "片段沿用调用方的 ctx 和两个加载函数。"
+				: "The snippet uses the caller’s ctx and two application loaders."}
 			<code>loadUser → (User, error)</code> · <code>loadOrders → ([]Order, error)</code>
 			<a href={docs}>{chinese ? "从第一次读取开始" : "Start with one read"}</a>
 		</p>
@@ -117,13 +170,32 @@ const features = [
 	<section class="home-features" aria-labelledby="features-title">
 		<div class="home-section-heading">
 			<span class="home-eyebrow">{chinese ? "围绕数据，构建应用" : "Built around your data"}</span>
-			<h2 id="features-title">{chinese ? "数据的生命周期，\n一个客户端就够。" : "The data lifecycle.\nOne client."}</h2>
-			<p>{chinese ? "从首次读取到更新后的刷新，让查询逻辑保持清晰。" : "From the first read to the next refresh, keep your query logic together."}</p>
+			<h2 id="features-title">
+				{chinese ? "数据的生命周期，\n一个客户端就够。" : "The data lifecycle.\nOne client."}
+			</h2>
+			<p>
+				{chinese
+					? "从首次读取到更新后的刷新，让查询逻辑保持清晰。"
+					: "From the first read to the next refresh, keep your query logic together."}
+			</p>
 		</div>
 		<div class="home-feature-grid">
 			{features.map((feature) => (
 				<a class="home-feature" href={docs + feature.href}>
-					<div class="home-feature-icon" aria-hidden="true"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d={feature.icon} /></svg></div>
+					<div class="home-feature-icon" aria-hidden="true">
+						<svg
+							width="24"
+							height="24"
+							viewBox="0 0 24 24"
+							fill="none"
+							stroke="currentColor"
+							stroke-width="1.5"
+							stroke-linecap="round"
+							stroke-linejoin="round"
+						>
+							<path d={feature.icon} />
+						</svg>
+					</div>
 					<code>{feature.api}</code>
 					<h3>{feature.title}</h3>
 					<p>{feature.body}</p>
@@ -138,7 +210,10 @@ const features = [
 				<span class="home-eyebrow">{chinese ? "文档与指南" : "Documentation & guides"}</span>
 				<h2 id="guides-title">{chinese ? "下一步，由你定义。" : "Build what comes next."}</h2>
 			</div>
-			<a class="home-secondary" href={docs + (chinese ? "#按任务选择-api" : "#choosing-an-api-by-task")}>
+			<a
+				class="home-secondary"
+				href={docs + (chinese ? "#按任务选择-api" : "#choosing-an-api-by-task")}
+			>
 				{chinese ? "按任务选择 API" : "Choose an API"}
 			</a>
 		</div>
@@ -156,8 +231,18 @@ const features = [
 	<section class="home-cta" aria-labelledby="cta-title">
 		<DotField />
 		<h2 id="cta-title">{chinese ? "从你的第一个查询开始。" : "Your next query starts here."}</h2>
-		<p>{chinese ? "几行 Go 代码，把数据查询交给 soroi。" : "A few lines of Go. A better home for your data queries."}</p>
-		<a class="home-button" href={docs}>{chinese ? "开始使用 soroi" : "Get started with soroi"}</a>
+		<p>
+			{chinese
+				? "几行 Go 代码，把数据查询交给 soroi。"
+				: "A few lines of Go. A better home for your data queries."}
+		</p>
+		<a class="home-button" href={docs}>
+			{chinese ? "开始使用 soroi" : "Get started with soroi"}
+		</a>
 	</section>
-	<footer class="home-footer"><span>soroi · MIT</span><a href="https://github.com/Waterkyuu/soroi">GitHub</a><a href={docs}>{chinese ? "文档" : "Documentation"}</a></footer>
+	<footer class="home-footer">
+		<span>soroi · MIT</span>
+		<a href="https://github.com/Waterkyuu/soroi">GitHub</a>
+		<a href={docs}>{chinese ? "文档" : "Documentation"}</a>
+	</footer>
 </div>

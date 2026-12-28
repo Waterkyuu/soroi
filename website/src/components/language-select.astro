@@ -119,30 +119,48 @@ const locales = Object.entries(configuredLocales).map(([code, locale]) => ({
 			const summary = this.querySelector("summary")!;
 			const links = [...this.querySelectorAll("a")];
 
-			this.addEventListener("keydown", (event) => {
-				if (event.key === "Escape" && details.open) {
+			this.addEventListener(
+				"keydown",
+				(event) => {
+					if (event.key === "Escape" && details.open) {
+						event.preventDefault();
+						event.stopPropagation();
+						details.open = false;
+						summary.focus();
+						return;
+					}
+					if (!["ArrowDown", "ArrowUp", "Home", "End"].includes(event.key)) return;
 					event.preventDefault();
-					event.stopPropagation();
-					details.open = false;
-					summary.focus();
-					return;
-				}
-				if (!["ArrowDown", "ArrowUp", "Home", "End"].includes(event.key)) return;
-				event.preventDefault();
-				details.open = true;
-				const index = links.indexOf(document.activeElement as HTMLAnchorElement);
-				const next = event.key === "Home" ? 0
-					: event.key === "End" ? links.length - 1
-					: event.key === "ArrowDown" ? (index + 1) % links.length
-					: (index < 0 ? links.length - 1 : (index - 1 + links.length) % links.length);
-				links[next]?.focus();
-			}, { signal });
-			document.addEventListener("pointerdown", (event) => {
-				if (!this.contains(event.target as Node)) details.open = false;
-			}, { signal });
-			this.addEventListener("focusout", (event) => {
-				if (!this.contains(event.relatedTarget as Node | null)) details.open = false;
-			}, { signal });
+					details.open = true;
+					const index = links.indexOf(document.activeElement as HTMLAnchorElement);
+					const next =
+						event.key === "Home"
+							? 0
+							: event.key === "End"
+								? links.length - 1
+								: event.key === "ArrowDown"
+									? (index + 1) % links.length
+									: index < 0
+										? links.length - 1
+										: (index - 1 + links.length) % links.length;
+					links[next]?.focus();
+				},
+				{ signal },
+			);
+			document.addEventListener(
+				"pointerdown",
+				(event) => {
+					if (!this.contains(event.target as Node)) details.open = false;
+				},
+				{ signal },
+			);
+			this.addEventListener(
+				"focusout",
+				(event) => {
+					if (!this.contains(event.relatedTarget as Node | null)) details.open = false;
+				},
+				{ signal },
+			);
 		}
 
 		disconnectedCallback() {
