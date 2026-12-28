@@ -23,11 +23,23 @@ for (let row = 0; row < 36; row++) {
 ---
 
 <div class="dot-field" data-dot-field aria-hidden="true">
-	<svg class="dots-gray" viewBox="0 0 1200 420" preserveAspectRatio="xMidYMid slice" fill="none" stroke-linecap="round">
+	<svg
+		class="dots-gray"
+		viewBox="0 0 1200 420"
+		preserveAspectRatio="xMidYMid slice"
+		fill="none"
+		stroke-linecap="round"
+	>
 		<path d={paths.fine} stroke-width="2.6" opacity="0.24" />
 		<path d={paths.bold} stroke-width="4.4" opacity="0.42" />
 	</svg>
-	<svg class="dots-blue" viewBox="0 0 1200 420" preserveAspectRatio="xMidYMid slice" fill="none" stroke-linecap="round">
+	<svg
+		class="dots-blue"
+		viewBox="0 0 1200 420"
+		preserveAspectRatio="xMidYMid slice"
+		fill="none"
+		stroke-linecap="round"
+	>
 		<path d={paths.fine} stroke-width="2.6" opacity="0.55" />
 		<path d={paths.bold} stroke-width="4.4" opacity="0.85" />
 	</svg>
@@ -53,7 +65,11 @@ for (let row = 0; row < 36; row++) {
 	.dots-blue {
 		stroke: var(--color-text-link);
 		opacity: 0;
-		mask-image: radial-gradient(circle 140px at var(--pointer-x, 50%) var(--pointer-y, 50%), #000 15%, transparent 100%);
+		mask-image: radial-gradient(
+			circle 140px at var(--pointer-x, 50%) var(--pointer-y, 50%),
+			#000 15%,
+			transparent 100%
+		);
 		transition: opacity 150ms ease;
 	}
 	.dot-field[data-active] .dots-blue {
@@ -72,13 +88,17 @@ for (let row = 0; row < 36; row++) {
 		if (!panel) continue;
 
 		// Only recolor dots near the pointer; the rest of the field remains gray.
-		panel.addEventListener("pointermove", (event: PointerEvent) => {
-			if (event.pointerType === "touch") return;
-			const bounds = field.getBoundingClientRect();
-			field.style.setProperty("--pointer-x", `${event.clientX - bounds.left}px`);
-			field.style.setProperty("--pointer-y", `${event.clientY - bounds.top}px`);
-			field.toggleAttribute("data-active", true);
-		}, { passive: true });
+		panel.addEventListener(
+			"pointermove",
+			(event: PointerEvent) => {
+				if (event.pointerType === "touch") return;
+				const bounds = field.getBoundingClientRect();
+				field.style.setProperty("--pointer-x", `${event.clientX - bounds.left}px`);
+				field.style.setProperty("--pointer-y", `${event.clientY - bounds.top}px`);
+				field.toggleAttribute("data-active", true);
+			},
+			{ passive: true },
+		);
 		panel.addEventListener("pointerleave", () => {
 			field.removeAttribute("data-active");
 		});
