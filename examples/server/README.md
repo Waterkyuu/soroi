@@ -5,7 +5,7 @@ Visitors follow a shared link to the Retro skateboard while other shoppers brows
 Run from the repository root with Go 1.22 or later. The product and brand sources use local data.
 
 ```sh
-go run ./examples/server -port 8080
+go -C examples/server run . -port 8080
 ```
 
 ## Product details and concurrency

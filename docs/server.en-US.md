@@ -9,13 +9,13 @@ A shared link brings shoppers to the same product page. The [Go server](../examp
 Use Go 1.22 or later from the repository root. Local fixtures supply product details and brand names.
 
 ```sh
-go run ./examples/server -port 8080
+go -C examples/server run . -port 8080
 ```
 
 Open [Product details](http://127.0.0.1:8080/) and select **Run traffic**. The browser replays measurements from an isolated HTTP workload. The following command runs the same workload once in the terminal. This sample shows one possible result.
 
 ```sh
-go run ./examples/server
+go -C examples/server run .
 ```
 
 ```text

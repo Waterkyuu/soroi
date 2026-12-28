@@ -9,13 +9,13 @@
 使用 Go 1.22 或更高版本，在仓库根目录运行。示例从本地数据源读取商品详情和品牌名称。
 
 ```sh
-go run ./examples/server -port 8080
+go -C examples/server run . -port 8080
 ```
 
 打开[商品详情演示](http://127.0.0.1:8080/)，点击 **Run traffic**。浏览器回放独立 HTTP 服务采集的指标。也可以在终端运行一次相同的流量示例。以下是一次运行的结果。
 
 ```sh
-go run ./examples/server
+go -C examples/server run .
 ```
 
 ```text
